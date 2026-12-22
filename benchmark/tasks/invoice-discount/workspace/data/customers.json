@@ -1,0 +1,45 @@
+[
+  {
+    "id": "alder",
+    "name": "Alder Studio",
+    "settings": {
+      "payment": {
+        "days": 30
+      }
+    }
+  },
+  {
+    "id": "cedar",
+    "name": "Cedar Foods",
+    "settings": {
+      "discount": {
+        "percent": 5
+      }
+    }
+  },
+  {
+    "id": "birch",
+    "name": "Birch Ltd",
+    "settings": {
+      "discount": {
+        "percent": 10
+      }
+    }
+  },
+  {
+    "id": "fern",
+    "name": "Fern & Co"
+  },
+  {
+    "id": "hazel",
+    "name": "Hazel Oy",
+    "settings": {
+      "tax": {
+        "rate": 0
+      },
+      "discount": {
+        "percent": 0
+      }
+    }
+  }
+]

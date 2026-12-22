@@ -12,12 +12,13 @@ Please open an issue before writing code. Remove private code and personal data 
 
 ## Checking a change
 
-You need Node.js 22 or later. The last command also needs Claude Code 2.1.352 or later.
+You need Node.js 22 or later. The last two commands also need Claude Code 2.1.352 or later, and the last one needs macOS or Linux with Chrome, Chromium, or Edge.
 
 ```bash
 npm run check
 npm test
 npm run check:claude
+npm run check:benchmark
 ```
 
 None of them calls a model, needs an account, or changes your own Claude Code settings. CI runs the same commands.

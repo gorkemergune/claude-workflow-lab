@@ -1,0 +1,104 @@
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  color: #333;
+}
+
+a, button {
+  outline: none;
+}
+
+.top {
+  background: var(--harbour);
+  color: white;
+  padding: 8px;
+  height: 20px;
+  width: 940px;
+}
+
+.links {
+  float: right;
+}
+
+.links a {
+  color: #8fb3c1;
+  font-size: 12px;
+  margin-left: 6px;
+}
+
+.main {
+  width: 900px;
+  padding: 5px 10px;
+}
+
+h1 {
+  font-size: 18px;
+}
+
+.intro {
+  font-size: 13px;
+  color: #999;
+}
+
+.loans {
+  list-style: none;
+  padding: 0;
+}
+
+.loans li {
+  border: 1px solid #ddd;
+  padding: 4px;
+  margin-bottom: 3px;
+  position: relative;
+  height: 52px;
+}
+
+.title {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  width: 420px;
+}
+
+.author {
+  font-size: 11px;
+  color: #aaa;
+}
+
+.due {
+  font-size: 11px;
+}
+
+.badge {
+  position: absolute;
+  left: 60px;
+  top: 34px;
+  font-size: 10px;
+  background: #ffdddd;
+  color: #ff6666;
+}
+
+.loans button {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  font-size: 10px;
+  height: 18px;
+  background: #eee;
+  border: 1px solid #ccc;
+}
+
+.more {
+  font-size: 11px;
+}
+
+.nothing {
+  color: #bbb;
+  font-size: 12px;
+}
+
+.bottom {
+  font-size: 10px;
+  color: #aaa;
+  padding: 10px;
+}

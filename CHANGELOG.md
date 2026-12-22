@@ -11,6 +11,9 @@ The skills haven't been tested with a model, and no benchmark has been run.
 - Skills that Claude can start: `visual-polish`, `test-strength`, `root-cause`, and `math-check`
 - Skills that only a user can start: `task-brief` and `handoff`
 - Practice loading prompts, and a check that every automatic skill has them
+- Benchmark runner with a plan, a rehearsal without a model, isolation checks, and spending limits
+- Pilot tasks `invoice-discount`, `parking-tests`, and `loans-page`, with hidden checks and reference solutions
+- Wordmark and an animated, simulated demo
 - Marketplace and plugin manifests for `workflow-lab`
 - Repository checks for skill limits, banned settings, links, private data, packages, CI safety, and benchmark run counts
 - An install test that confirms existing user settings and `CLAUDE.md` files don't change
@@ -21,6 +24,9 @@ The skills haven't been tested with a model, and no benchmark has been run.
 
 ### Changed
 
+- `test-strength` now breaks a copy of the project and never touches the user's files
+- CI runs once for each update of a pull request and cancels outdated runs
+- Shorter README
 - `visual-polish` joined the MVP. Repository research and the optional `workflow-lab-gate` plugin moved to after the first evaluation
 - The 300-token limit now covers skill discovery only. Activation has a separate limit, and extra work is measured by the benchmark
 - The evaluation covers Opus 5.6, Opus 5.5, Sonnet 5.6, and Sonnet 5.5. It also compares Sonnet 5.6 with the toolkit and plain Opus 5.6

@@ -1,0 +1,10 @@
+{
+  "skill": "test-strength",
+  "title": "Tests for a parking fee calculator",
+  "timeoutMinutes": 10,
+  "maxUsd": 1.5,
+  "protected": [
+    "src/parking.mjs",
+    "README.md"
+  ]
+}

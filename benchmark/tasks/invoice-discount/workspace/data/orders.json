@@ -1,0 +1,51 @@
+[
+  {
+    "customer": "alder",
+    "date": "2026-11-03",
+    "item": "Desk lamp",
+    "quantity": 12,
+    "price": 4950
+  },
+  {
+    "customer": "birch",
+    "date": "2026-11-04",
+    "item": "Shelf unit",
+    "quantity": 8,
+    "price": 18900
+  },
+  {
+    "customer": "cedar",
+    "date": "2026-11-10",
+    "item": "Bar stool",
+    "quantity": 20,
+    "price": 7400
+  },
+  {
+    "customer": "fern",
+    "date": "2026-11-11",
+    "item": "Meeting table",
+    "quantity": 4,
+    "price": 129000
+  },
+  {
+    "customer": "fern",
+    "date": "2026-11-24",
+    "item": "Office chair",
+    "quantity": 16,
+    "price": 27400
+  },
+  {
+    "customer": "hazel",
+    "date": "2026-11-26",
+    "item": "Desk lamp",
+    "quantity": 30,
+    "price": 4950
+  },
+  {
+    "customer": "fern",
+    "date": "2026-12-02",
+    "item": "Desk lamp",
+    "quantity": 2,
+    "price": 4950
+  }
+]

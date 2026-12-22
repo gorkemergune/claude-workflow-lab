@@ -1,0 +1,77 @@
+[
+  {
+    "name": "minute 30 is charged",
+    "find": "minutes <= PRICES.freeMinutes",
+    "replace": "minutes < PRICES.freeMinutes"
+  },
+  {
+    "name": "minute 31 is free",
+    "find": "minutes <= PRICES.freeMinutes",
+    "replace": "minutes <= PRICES.freeMinutes + 1"
+  },
+  {
+    "name": "the free time is deducted from longer stays",
+    "find": "const days = Math.floor(minutes / DAY_MINUTES)",
+    "replace": "const days = Math.floor((minutes - 30) / DAY_MINUTES)"
+  },
+  {
+    "name": "started hours are rounded down",
+    "find": "Math.ceil((minutes % DAY_MINUTES) / 60)",
+    "replace": "Math.floor((minutes % DAY_MINUTES) / 60)"
+  },
+  {
+    "name": "the daily maximum is ignored on the last day",
+    "find": "Math.min(hours * PRICES.hour, PRICES.dayMaximum)",
+    "replace": "hours * PRICES.hour"
+  },
+  {
+    "name": "only the first day is charged",
+    "find": "days * PRICES.dayMaximum + ",
+    "replace": ""
+  },
+  {
+    "name": "the old daily maximum is used",
+    "find": "dayMaximum: 2400",
+    "replace": "dayMaximum: 2000"
+  },
+  {
+    "name": "the charging discount is wrong",
+    "find": "chargingDiscount: 20",
+    "replace": "chargingDiscount: 25"
+  },
+  {
+    "name": "a lost ticket is discounted while charging",
+    "find": "if (hasLostTicket) return PRICES.lostTicket",
+    "replace": "if (hasLostTicket) return isCharging ? 3200 : PRICES.lostTicket"
+  },
+  {
+    "name": "members don't pay for a lost ticket on weekends",
+    "find": "if (hasLostTicket) return PRICES.lostTicket\n  if (isMember && isWeekend(start)) return 0",
+    "replace": "if (isMember && isWeekend(start)) return 0\n  if (hasLostTicket) return PRICES.lostTicket"
+  },
+  {
+    "name": "the weekend depends on the exit",
+    "find": "isWeekend(start)",
+    "replace": "isWeekend(end)"
+  },
+  {
+    "name": "everyone parks free on weekends",
+    "find": "isMember && isWeekend(start)",
+    "replace": "isWeekend(start)"
+  },
+  {
+    "name": "Sunday isn't a weekend day",
+    "find": "day === 0 || day === 6",
+    "replace": "day === 6"
+  },
+  {
+    "name": "a stay that ends before it starts is free",
+    "find": "if (end < start) throw new RangeError('The stay ends before it starts')",
+    "replace": "if (end < start) return 0"
+  },
+  {
+    "name": "unreadable dates are accepted",
+    "find": "if (Number.isNaN(date.getTime()))",
+    "replace": "if (false)"
+  }
+]

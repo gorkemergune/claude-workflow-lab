@@ -201,7 +201,7 @@ export function checkWorkflows(root) {
   const banned = [
     [/\bclaude\s+(?:.*\s)?(?:-p|--print)\b/, 'calls a model'],
     [/\bplugin\s+eval\b/, 'calls a model'],
-    [/benchmark\/run\.mjs/, 'calls a model'],
+    [/--paid\b/, 'calls a model'],
     [/ANTHROPIC_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|\bsecrets\./, 'uses credentials'],
     [/pull_request_target/, 'runs with write access on code from a fork'],
   ]
@@ -239,6 +239,16 @@ export function checkBenchmarkPlan(root) {
 
     const pilotRuns = ids.length * arms.length * pilot.skills.length * pilot.tasksPerSkill * pilot.trials
     expect(pilot.runs === pilotRuns, `pilot.runs should be ${pilotRuns}`)
+    const tasks = pilot.tasks.map((id) => ({ id, ...readJson(root, `benchmark/tasks/${id}/task.json`).data }))
+    for (const skill of pilot.skills) {
+      expect(tasks.filter((task) => task.skill === skill).length === pilot.tasksPerSkill, `needs ${pilot.tasksPerSkill} pilot task(s) for ${skill}`)
+    }
+    expect(tasks.length === pilot.skills.length * pilot.tasksPerSkill, 'has a pilot task for a skill that the pilot lacks')
+    for (const { id } of tasks) {
+      expect(id in pilot.estimate.tasks, `has no estimate for ${id}`)
+      problems.push(...checkTask(root, id))
+    }
+    expect(models.every(({ price }) => ['cacheWrite', 'cacheRead', 'output'].every((key) => price?.[key] > 0)), 'needs a price for every model')
 
     // Compatibility tasks run only with the toolkit, because they test the skills.
     const paired = full.skills.length * full.tasksPerSkill * full.trials + full.unrelated.tasks * full.unrelated.trials
@@ -248,6 +258,29 @@ export function checkBenchmarkPlan(root) {
     expect(full.loadingRunsPerModel === loading, `full.loadingRunsPerModel should be ${loading}`)
   } catch (error) {
     problems.push({ file, message: `is incomplete: ${error.message}` })
+  }
+  return problems
+}
+
+export function checkTask(root, id) {
+  const folder = `benchmark/tasks/${id}`
+  const { data: task, problems } = readJson(root, `${folder}/task.json`)
+  if (!task) return problems
+  const report = (file, message) => problems.push({ file: `${folder}/${file}`, message })
+
+  for (const file of ['prompt.md', 'workspace', 'hidden/grade.mjs', 'hidden/solution']) {
+    if (!existsSync(path.join(root, folder, file))) report(file, 'is missing')
+  }
+  if (!(task.timeoutMinutes > 0 && task.maxUsd > 0)) report('task.json', 'needs "timeoutMinutes" and "maxUsd"')
+  for (const file of task.protected ?? []) {
+    if (!existsSync(path.join(root, folder, 'workspace', file))) report('task.json', `protects ${file}, which doesn't exist`)
+  }
+  // The request must not give away which skill is tested.
+  const visible = walk(root, folder).filter(({ file }) => !file.startsWith(`${folder}/hidden/`) && !file.endsWith('/task.json'))
+  for (const { file } of visible) {
+    if (/workflow-lab|\bskills?\b|benchmark/i.test(readFileSync(path.join(root, file), 'utf8')) || readFileSync(path.join(root, file), 'utf8').includes(task.skill)) {
+      problems.push({ file, message: 'mentions the skill or the benchmark, which Claude could read' })
+    }
   }
   return problems
 }
