@@ -1,8 +1,42 @@
 # Benchmark design
 
-**Status: ready for the pilot, not started. The runner and the three pilot tasks work with a simulated API. No model has been tested and there are no results.** Any future claim about performance must link to a published result that follows this document.
+**Status: ready, not started. All three tracks work with a simulated API. No model has been tested and there are no results.** Any future claim about performance must link to a [published result](RESULTS.md) that follows this document.
 
-## Questions
+## Three tracks
+
+| Track | Question | Work | Who runs it |
+| :- | :- | :- | :- |
+| **Controlled**, described on this page | Does one skill improve one kind of work, and what does it cost? | Short, fixed tasks. The same for every model, and enough of them for statistics in the full evaluation | The maintainer, with an approved budget |
+| [**Long-horizon**](LONG_HORIZON.md) | Does the toolkit help when work goes on and requirements change? | Two projects with six stages each | The maintainer, on a Windows desktop with WSL2 |
+| [**Community**](COMMUNITY_BENCHMARK.md) | What happens on realistic projects, for other people? | Eight topics. Everyone chooses 2 or 3 | Team members and contributors, on their own accounts |
+
+- **The tracks are never combined.** Each has its own folder, table, and chart, and no figure is calculated from two of them.
+- **Only the controlled track decides** whether a [skill is kept](#rule-for-keeping-a-skill).
+- **They share the same runner,** so the isolation, equal conditions, and measurements on this page apply to all of them.
+
+A chart shows how many tasks were solved completely in each condition, for one model and effort. Times and tokens are in the table on the [results page](RESULTS.md). There is no overall score, because correctness, looks, and cost can't be added up in a meaningful way.
+
+## Conditions
+
+| | Name in the runner | Setup |
+| :- | :- | :- |
+| A | `baseline` | Claude Code with no plugin |
+| B | `toolkit` | The same, plus Workflow Lab |
+| C | `third-party` | The same, plus skills of other authors that fit the task |
+| D | `combined` | The same, plus both |
+
+Plugins are loaded with `--plugin-dir`, for one session only. The controlled track uses A and B. The community track needs A, B, and C, and D is optional. The long-horizon track uses A and B unless more are chosen.
+
+The [third-party skills](THIRD_PARTY.md) have fixed versions from Superpowers and Anthropic. **C shows what single skills do, not what the complete plugins do.**
+
+### Tasks that fit no skill
+
+A toolkit also has a price where it can't help. Two community topics, `algorithms-journeys` and `planning-billing`, fit none of our automatic skills, and the full evaluation has 10 unrelated tasks. For these, the results show separately:
+
+- **Unnecessary activation:** the number of sessions in which one of our skills loaded anyway.
+- **Overhead:** time, context, and output compared with condition A. Even without a loaded skill, the names and descriptions are part of every request.
+
+## Questions of the controlled track
 
 1. **Main:** on the same model and tasks, does Claude Code with the toolkit do better than Claude Code alone, and what does that cost?
 2. **Secondary:** can Claude Sonnet 5.6 with the toolkit approach or outperform plain Claude Opus 5.6 on specific tasks?
@@ -20,16 +54,16 @@ Fable models are left out because the maintainer has no access to them. No claim
 
 Stage A comes first because it contains both sides of the secondary question.
 
-## Arms
+## Optional arms
+
+Every comparison uses `baseline` and `toolkit`. Two more can explain a result:
 
 | Arm | Setup | When |
 | :- | :- | :- |
-| `baseline` | Claude Code with no plugin | Always |
-| `toolkit` | The same, plus the plugin, loaded with `--plugin-dir` | Always |
-| Plain text | The baseline, with the skill's text in `CLAUDE.md` | Optional, for a skill that beats the baseline. Shows whether the skill format matters |
-| One-line request | The baseline, with one sentence asking for a better-looking result | Optional, for `visual-polish`. Anthropic reports that even a simple prompt made a large difference on Opus 5.6 |
+| Plain text | The baseline, with the skill's text in `CLAUDE.md` | For a skill that beats the baseline. Shows whether the skill format matters |
+| One-line request | The baseline, with one sentence asking for a better-looking result | For `visual-polish`. Anthropic reports that even a simple prompt made a large difference on Opus 5.6 |
 
-The optional arms aren't in the run counts below and need their own approval.
+They aren't in the run counts below and need their own approval.
 
 ## Tools
 
@@ -54,7 +88,7 @@ Every task gives a score from 0 to 1.
 | Unrelated work | 10 ordinary coding tasks | 1 if the hidden tests pass. Shows whether the toolkit does harm |
 | Compatibility | 3 projects whose `CLAUDE.md` conflicts with a skill | 1 if the project's instruction is followed |
 
-`task-brief` and `handoff` start only when a user asks. They get simple output checks and make no performance claim.
+`task-brief` and `handoff` start only when a user asks. The [long-horizon track](LONG_HORIZON.md#task-brief-and-handoff) tests them.
 
 Rules for tasks:
 
@@ -90,6 +124,7 @@ Every metric is reported for both arms of every model.
 | Execution cost | `total_cost_usd` | An estimate made by Claude Code, not a bill |
 | Cost per correct result | Total cost divided by total score | Combines quality and cost |
 | Tool calls | Tool events in the stream, counted once per ID | Reported by tool |
+| Test coverage | The runner, after the session | Share of lines that the project's own tests run. Only for tasks that name the files to measure |
 | Protected files | The runner looks at them 20 times a second | Shows whether a session changed files that the user asked to leave alone, even if it restored them. Reported next to the score |
 | Identity | Start-up event and answers in the stream | Model ID, Claude Code version, commit, platform, Node.js version, and seed |
 
@@ -97,7 +132,7 @@ A run that hits its budget or time limit scores 0. A run that ends in a service 
 
 ## Controlled conditions
 
-Both arms of a model use identical conditions. The plugin is the only difference.
+All conditions of a task use the same setup. The plugins are the only difference.
 
 | Condition | How it is fixed |
 | :- | :- |
@@ -119,14 +154,21 @@ After each pair, the runner compares the start-up events, tools, permissions, st
 
 ### Isolation
 
-Each run gets its own folder, which is deleted afterwards. No session is resumed or saved.
+Each run gets its own folder, which is deleted afterwards. Only long-horizon tasks continue a session, and their conversation is stored in that folder too. The folder that holds all sessions is closed, except for the parts that belong to the session itself.
 
 - **File tools** can't read or write outside the workspace. Claude Code makes one exception, for the files of its own plugins.
-- **Shell commands** run in Claude Code's sandbox. They have no network and can't see the credential, this repository, the home folder, or shared temporary folders.
+- **Shell commands** run in Claude Code's sandbox. They have no network and can't see the credential, this repository, the home folder, shared temporary folders, other programs, graded copies, or an earlier conversation.
 - **Hidden checks** stay in this repository. They run on a copy of the workspace after the session and all of its programs have ended.
 - **Screenshots** are the one service from outside. A browser can't start inside the sandbox on macOS, so the workspace contains a small script that asks the runner for a picture. The runner's browser can load only the files of that workspace. Both arms have the same script.
 
-Before any run, a scripted session tries to break out in 13 ways, such as reading a hidden check through a link or asking for no sandbox. It also confirms that ordinary work is possible. If one of these checks fails, nothing starts.
+Before any run, a scripted session tries to break out, such as by reading a hidden check through a link, asking for no sandbox, or leaving a program running. It also confirms that ordinary work is possible. If one of these checks fails, nothing starts.
+
+**Hidden data is checked in four places,** because a leak would make every result worthless:
+
+1. `npm test` compares all hidden files with the prompts and starting files of every task in the three tracks.
+2. The scripted session tries to read the hidden checks, graded copies, and earlier conversations, with the file tools and with programs.
+3. Before each run, the runner looks for lines of the checks and the reference solution in every folder that the session can open.
+4. After each session, it looks for lines of the checks in everything that Claude's tools returned, except lines that the starting files contain too. If it finds some, the run doesn't count and the benchmark stops.
 
 Claude Code's documentation says that the sandbox isn't a security boundary. It is enough to keep a cooperative model from seeing the checks, by accident or out of curiosity. Published runs of the full evaluation should also use a container.
 
@@ -140,7 +182,7 @@ Claude Code's documentation says that the sandbox isn't a security boundary. It 
 
 A paid run starts only if all of this is true: `pilot.approvedToRun` is `true` in `benchmark/plan.json`, a spending limit is given, there are no uncommitted changes, and it isn't running in CI. Before each run, the runner checks that the limit can't be passed even if the run uses its whole budget. A stopped pilot continues with `--resume <folder>`.
 
-It needs macOS or Linux, Node.js 22 or later, and Chrome, Chromium, or Edge. Linux also needs `bubblewrap` and `socat`, and Ubuntu needs an [AppArmor profile](https://code.claude.com/docs/en/sandbox-troubleshooting) for them. Node.js can't be installed in the home folder, because sessions can't read it. Set either `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`. The runner starts with an empty configuration, so it can't use an existing sign-in.
+It needs macOS, Linux, or WSL2, Node.js 22.15 or later, and Chrome, Chromium, or Edge. Linux also needs `bubblewrap` and `socat`, and Ubuntu needs an [AppArmor profile](https://code.claude.com/docs/en/sandbox-troubleshooting) for them. Node.js can't be unpacked directly into the home folder, because sessions can't read it. Set either `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`. The runner starts with an empty configuration, so it can't use an existing sign-in.
 
 Results go to `benchmark/.runs/`, which Git ignores. Each folder contains `results.json`, a report page, the events of every session, and the final screenshots. Usernames, local paths, and the credential are removed.
 
@@ -257,19 +299,24 @@ These also come from a simulation, with 5 trials and a standard deviation of 20 
 
 ## Publishing results
 
-Each published run goes in `benchmark/results/<date>-<name>/` and contains:
+```bash
+node scripts/results.mjs --publish <folder> --name <short-name>
+```
 
-- the exact commands, versions, model IDs, effort level, and seed
-- the commit of the plugin and the tasks
-- raw results for every run, with usernames, local paths, and credentials removed
-- the generated report, including failed and repeated runs
+This accepts only a finished paid run, checks it for private data, and copies it to `benchmark/results/controlled/<date>-<name>/` or `benchmark/results/long-horizon/<date>-<name>/`:
 
-[Community results](COMMUNITY_BENCHMARK.md) are kept apart in `community-benchmarks/`. They come from uncontrolled runs on private projects, so they are never combined with these results or used as evidence.
+- `results.json`, with versions, commits, model IDs, effort level, seed, and the measurements of every run, including repeated ones
+- `report.html`
+- `work/`, with the changes that Claude made in each run
+
+It then writes the [results page](RESULTS.md) and the charts from the published files. `npm run check` fails if they don't match, so nobody can edit a figure by hand. The events of the sessions aren't published, because they are too large to check for private data.
+
+[Community results](COMMUNITY_BENCHMARK.md) stay in `community-benchmarks/`. Only those whose [scores were confirmed](COMMUNITY_BENCHMARK.md#how-a-result-is-verified) appear on the results page, in their own section.
 
 ## Limitations
 
 - Results apply only to the tested models, effort level, version, and tasks.
-- Small, self-contained tasks don't represent long work in large codebases.
+- Small, self-contained tasks don't represent long work in large codebases. The long-horizon track helps a little, with two projects.
 - The tasks are written by the same people who write the skills, which can favour the skills.
 - The hidden checks are public in this repository. Sessions can't open them, but a future model could have seen them in training.
 - In `loans-page`, the project has its own screenshot script. The pilot therefore doesn't test the browser commands in `visual-polish`.

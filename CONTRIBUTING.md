@@ -6,20 +6,22 @@ Thank you for your interest. The project is in [early development](docs/ROADMAP.
 
 - Mistakes in [RESEARCH.md](docs/RESEARCH.md), with a link to the official page
 - Problems with the [benchmark design](docs/BENCHMARK.md), especially anything that would favour our own skills
-- A [community benchmark result](docs/COMMUNITY_BENCHMARK.md) from two or three of your own projects
+- A [community benchmark result](docs/COMMUNITY_BENCHMARK.md) for two or three topics
+- A [topic](community-benchmarks/topics/README.md#suggest-a-topic) for the community benchmark
 - Real examples that could become benchmark tasks: bugs, weak tests, wrong calculations, or poor-looking pages that Claude Code produced
 
-Please open an issue before writing code. You don't need one for a community result. Remove private code and personal data from anything you share.
+Please open an issue before writing code. For a community result, [choose your topics](https://github.com/gorkemergune/claude-workflow-lab/issues/new?template=community-benchmark.yml) instead. Remove private code and personal data from anything you share.
 
 ## Checking a change
 
-You need Node.js 22 or later. The last two commands also need Claude Code 2.1.352 or later, and the last one needs macOS or Linux with Chrome, Chromium, or Edge.
+You need Node.js 22.15 or later. The last three commands also need Claude Code 2.1.352 or later, and the last two need macOS, Linux, or WSL2 with Chrome, Chromium, or Edge.
 
 ```bash
 npm run check            # repository rules
 npm test                 # unit tests and task graders
 npm run check:claude     # validate, install and remove the plugin in a temporary folder
-npm run check:benchmark  # rehearse the benchmark with a simulated API
+npm run check:benchmark  # rehearse the controlled benchmark with a simulated API
+npm run check:tracks     # rehearse parts of the community and long-horizon tracks
 ```
 
 None of them calls a model, needs an account, or changes your own Claude Code settings. CI runs the same commands.

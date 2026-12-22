@@ -26,15 +26,23 @@ Start `claude` and ask as usual. Try asking it to test free shipping on orders o
 
 [Examples for all six skills](docs/GUIDE.md) · [Settings and removal](docs/GUIDE.md#what-changes)
 
-## Early development
+## Results
 
-The plugin is unreleased. No model has been evaluated with these skills yet.
+The plugin is unreleased. Three separate tracks compare the same work with and without it, and a skill that shows no measurable benefit will be removed.
 
-The [benchmark](docs/BENCHMARK.md) will compare the same tasks with and without the skills. We'll remove any skill that shows no measurable benefit.
+<!-- results:start -->
 
-## Community benchmark
+No model has been evaluated with these skills yet.
 
-[Run the same tasks](docs/COMMUNITY_BENCHMARK.md) with and without the toolkit on 2–3 of your own projects. Submit one small JSON file in a pull request. We never need your code or session logs.
+| Track | What it tests | Results |
+| :- | :- | :- |
+| [Controlled](docs/BENCHMARK.md) | One skill at a time, on short tasks | None yet |
+| [Long-horizon](docs/LONG_HORIZON.md) | Projects that grow over six stages | None yet |
+| [Community](docs/COMMUNITY_BENCHMARK.md) | Eight small projects, run by contributors | None yet |
+
+<!-- results:end -->
+
+**Take part:** choose 2 or 3 [topics](community-benchmarks/topics/README.md), run them on your own Claude account, and send the comparison in a pull request. [Guide](docs/COMMUNITY_BENCHMARK.md)
 
 ---
 

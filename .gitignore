@@ -7,4 +7,5 @@ CLAUDE.local.md
 
 # Unpublished benchmark output. Published runs go in benchmark/results/.
 benchmark/.runs/
+benchmark/.cache/
 plugins/*/evals/results/

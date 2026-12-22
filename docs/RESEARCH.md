@@ -203,6 +203,7 @@ These points are assumptions until the milestone shown in [ROADMAP.md](ROADMAP.m
 - The browser commands in `visual-polish` on Linux and Windows. They were tested only on macOS. (M3)
 - Whether `claude plugin eval --json` includes token counts. (M4)
 - `--max-turns` is documented but doesn't appear in `claude --help` for 2.1.352. The runner uses `--max-budget-usd` and a time limit instead.
+- Whether the benchmark runner works in WSL2. It was tested on macOS, and CI tests the controlled track on Linux. (Long-horizon track)
 - Whether the four model IDs are all available to the account used for the benchmark. (M3)
 
 ## Sources

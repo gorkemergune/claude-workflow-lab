@@ -4,24 +4,25 @@ Claude Workflow Lab is a set of Claude Code skills and a benchmark for them. Rea
 
 ## Current stage
 
-M1 and M2 in `docs/ROADMAP.md` are built, and so is the benchmark runner of M3. The paid pilot hasn't started, so no model has run the skills yet. Start a milestone only after the maintainer approves it, and update this section when one is finished.
+M1 and M2 in `docs/ROADMAP.md` are built, and so are the runner and the tasks of all three benchmark tracks: controlled (`benchmark/run.mjs`), long-horizon (`benchmark/long-horizon.mjs`), and community (`benchmark/community.mjs`). No paid run has started, so no model has run the skills yet. Start a milestone only after the maintainer approves it, and update this section when one is finished.
 
 ## Commands
 
-Run all four before saying that a change is finished. They are free and need no packages.
+Run the first four before saying that a change is finished, and the last one too if you changed the runner, a topic, or a long-horizon task. They are free and need no packages.
 
 ```bash
 npm run check            # repository rules
 npm test                 # unit tests, including the graders of the benchmark tasks
 npm run check:claude     # validation and an install test in a temporary folder
-npm run check:benchmark  # all 24 benchmark sessions with a simulated API
+npm run check:benchmark  # all 24 sessions of the pilot with a simulated API
+npm run check:tracks     # two community topics and one long-horizon task, simulated
 ```
 
 ## Rules
 
-- **Spending:** `claude -p`, `claude plugin eval`, and `benchmark/run.mjs --paid` use a paid account. Ask before every use. Only the size of the 24-run pilot is approved, not its start. The full evaluation isn't approved.
+- **Spending:** `claude -p`, `claude plugin eval`, and `--paid` in any benchmark script use a paid account. Ask before every use. Only the size of the 24-run pilot is approved, not its start. The full evaluation and the long-horizon track aren't approved. Never run a model on the maintainer's Mac: paid long-horizon runs belong on the Windows desktop.
 - **Publishing:** don't commit, push, tag, or release without the maintainer's approval.
-- **Evidence:** never write a performance claim without a link to a result in `benchmark/results/`. Files in `community-benchmarks/` don't count as evidence. Don't average, rank, or quote them, and never fill in example numbers. Label figures from Anthropic as Anthropic's.
+- **Evidence:** never write a performance claim without a link to a result in `benchmark/results/`. Never combine tracks or models in one figure. Community results don't count as evidence for a skill, and are shown only in their own section. Never fill in example numbers, not even in a chart. Label figures from Anthropic as Anthropic's.
 - **Models:** make no claim about a model that hasn't been tested. Fable models are out of scope. Change the model list only in `benchmark/plan.json`, and keep model names out of skills.
 - **Dependencies:** no packages. Scripts use only what Node.js includes.
 - **Personal data:** remove usernames, local paths, and credentials from committed files.
@@ -37,9 +38,30 @@ npm run check:benchmark  # all 24 benchmark sessions with a simulated API
 
 ## Benchmark tasks
 
+These rules apply to `benchmark/tasks`, `benchmark/long-horizon`, and `community-benchmarks/topics`.
+
 - A session must never see `hidden/`, a skill's name, or the word "benchmark". `npm run check` looks for the last two.
-- The starting files must score 0 and `hidden/solution` must score 1. `npm test` checks both.
+- Tasks are realistic software projects. They need no special hardware, no packages, and no network.
+- Every hidden check follows from the prompt or a file in `workspace/`. Check for behaviour, never for one way of writing the code.
+- The names of hidden checks have a meaning. `keep: ` worked before, and `must: ` can't be missing, such as rejecting forged payments. If one of them fails, the score is 0. `skill: ` is reported but not scored. In long-horizon tasks, `3: ` was asked for by stage 3.
+- The starting files must score 0 and `hidden/solution` must score 1. `npm test` checks both, for every stage of a long-horizon task.
+- Keep at least two topics that fit none of our skills (`"skill": null`). They measure unnecessary activation and overhead, so don't add a request to them that one of our skills covers.
+- In long-horizon tasks, `"brief"` and `"handoff"` add the requests from `benchmark/lib/steps.mjs`. The text must stay the same in every condition.
+- Third-party skills need a fixed version and hash in `benchmark/third-party.json`, and the same facts in `docs/THIRD_PARTY.md`.
+- A grader never imports the project's code into its own process. Use `runChecks` and `startServer` in `benchmark/lib/grading.mjs`.
+- Hidden data must not reach a session. `benchmark/lib/leaks.mjs` looks for it before and after every session.
 - If you change isolation, add a way to break it to `isolationProbes` in `benchmark/lib/scripted.mjs`.
+
+## Community topics
+
+- The projects contain bugs and gaps on purpose. Don't fix them in `workspace/`, and don't hint at them there or in a topic's `README.md`.
+- Confirm every expected value in a hidden check by a calculation of your own before adding or changing it.
+- Keep `docs/COMMUNITY_BENCHMARK.md` simple enough to follow without other documents.
+- Never add a line to `verified.json` without running `node benchmark/community.mjs --verify`. It runs code from strangers, so not on the maintainer's computer.
+
+## Results
+
+- `docs/RESULTS.md`, the block between the `results` comments in `README.md`, and `docs/assets/results-*.svg` are written by `node scripts/results.mjs`. Never edit them by hand.
 
 ## Images
 

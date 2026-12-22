@@ -13,7 +13,13 @@ The skills haven't been tested with a model, and no benchmark has been run.
 - Practice loading prompts, and a check that every automatic skill has them
 - Benchmark runner with a plan, a rehearsal without a model, isolation checks, and spending limits
 - Pilot tasks `invoice-discount`, `parking-tests`, and `loans-page`, with hidden checks and reference solutions
-- Community benchmark: a guide, a result format with a template, a script that checks results, and a pull request template
+- Community benchmark: eight software engineering [topics](community-benchmarks/topics/README.md), one command that compares four conditions, a blind review, and a check that repeats the scores of a submission
+- Long-horizon benchmark: two [projects with six stages](docs/LONG_HORIZON.md), for work that spans several sessions
+- Two more conditions, with [third-party skills](docs/THIRD_PARTY.md) from fixed versions that are checked by hash
+- Long-horizon tasks for `task-brief` and `handoff`, compared with the same request in plain words
+- Separate figures for unnecessary activation and overhead, from tasks that fit none of the skills
+- Checks that hidden evaluation data never reaches a session
+- A [results page](docs/RESULTS.md) and charts that are written from published files, separately for each track
 - Wordmark and an animated, simulated demo, recorded without packages
 - Marketplace and plugin manifests for `workflow-lab`
 - Repository checks for skill limits, banned settings, links, private data, packages, CI safety, and benchmark run counts

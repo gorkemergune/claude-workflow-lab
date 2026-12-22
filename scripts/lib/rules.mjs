@@ -7,8 +7,9 @@ import { checkCommunity } from './community.mjs'
 import { parseFrontmatter } from './frontmatter.mjs'
 import * as limits from './limits.mjs'
 import { PRIVATE } from './private.mjs'
+import { checkResults } from './results.mjs'
 
-const SKIPPED_FOLDERS = new Set(['.git', 'node_modules', '.runs'])
+const SKIPPED_FOLDERS = new Set(['.git', 'node_modules', '.runs', '.cache'])
 const TEXT_FILE = /\.(md|json|mjs|js|ts|yml|yaml|txt|html|css)$/
 
 export function checkRepository(root) {
@@ -20,8 +21,11 @@ export function checkRepository(root) {
     ...checkDependencies(root),
     ...checkWorkflows(root),
     ...checkBenchmarkPlan(root),
+    ...checkThirdParty(root),
+    ...checkTasks(root),
     ...checkLoadingPrompts(root),
     ...checkCommunity(root),
+    ...checkResults(root),
   ]
 }
 
@@ -182,7 +186,7 @@ export function checkDependencies(root) {
     if (/dependencies$/i.test(key)) problems.push({ file, message: `"${key}" isn't allowed; use only what Node.js includes` })
   }
   for (const { file: script } of walk(root)) {
-    if (!/\.m?js$/.test(script) || script.startsWith('benchmark/tasks/')) continue
+    if (!/\.m?js$/.test(script) || /\/workspace\/|\/hidden\/(solution|wrong)\//.test(script)) continue
     const source = readFileSync(path.join(root, script), 'utf8')
     for (const [, name] of source.matchAll(/^\s*(?:import\b[^'"]*?from|export\b[^'"=]*?from|import)\s*['"]([^'"]+)['"]/gm)) {
       if (!name.startsWith('node:') && !name.startsWith('.')) {
@@ -223,7 +227,7 @@ export function checkBenchmarkPlan(root) {
   const expect = (isTrue, message) => isTrue || problems.push({ file, message })
 
   try {
-    const { models, arms, pilot, full, crossModel } = plan
+    const { models, arms, pilot, full, crossModel, longHorizon } = plan
     const ids = models.map((model) => model.id)
     expect(new Set(ids).size === ids.length, 'lists a model twice')
     for (const family of plan.excludedFamilies) {
@@ -243,9 +247,12 @@ export function checkBenchmarkPlan(root) {
     expect(tasks.length === pilot.skills.length * pilot.tasksPerSkill, 'has a pilot task for a skill that the pilot lacks')
     for (const { id } of tasks) {
       expect(id in pilot.estimate.tasks, `has no estimate for ${id}`)
-      problems.push(...checkTask(root, id))
     }
     expect(models.every(({ price }) => ['cacheWrite', 'cacheRead', 'output'].every((key) => price?.[key] > 0)), 'needs a price for every model')
+
+    const long = folders(root, 'benchmark/long-horizon')
+    expect([...longHorizon.tasks].sort().join() === long.sort().join(), 'longHorizon.tasks should name every folder in benchmark/long-horizon')
+    expect(longHorizon.arms.includes('baseline'), 'longHorizon.arms needs the baseline')
 
     // Compatibility tasks run only with the toolkit, because they test the skills.
     const paired = full.skills.length * full.tasksPerSkill * full.trials + full.unrelated.tasks * full.unrelated.trials
@@ -259,23 +266,65 @@ export function checkBenchmarkPlan(root) {
   return problems
 }
 
-export function checkTask(root, id) {
-  const folder = `benchmark/tasks/${id}`
+// Skills of other authors need a fixed version, and a page that says exactly which.
+export function checkThirdParty(root) {
+  const file = 'benchmark/third-party.json'
+  const { data, problems } = readJson(root, file)
+  if (!data) return problems
+  const page = 'docs/THIRD_PARTY.md'
+  const text = existsSync(path.join(root, page)) ? readFileSync(path.join(root, page), 'utf8') : ''
+  for (const [name, source] of Object.entries(data)) {
+    const { repository, version, commit, date, license, licenseFile, skills } = source
+    if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(repository ?? '') || !/^[0-9a-f]{40}$/.test(commit ?? '') || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') || !license || !licenseFile || version === undefined) {
+      problems.push({ file, message: `${name} needs a "repository", "version", full "commit", "date", "license", and "licenseFile"` })
+      continue
+    }
+    for (const [skill, hash] of Object.entries(skills)) {
+      if (!/^[0-9a-f]{64}$/.test(hash)) problems.push({ file, message: `${name}:${skill} needs the hash of its files` })
+      if (!text.includes(`[\`${name}:${skill}\`](${repository}/tree/${commit}/skills/${skill})`)) problems.push({ file: page, message: `doesn't link ${name}:${skill} at its fixed commit` })
+    }
+    for (const fact of [commit, version, date, license].filter(Boolean)) if (!text.includes(fact)) problems.push({ file: page, message: `doesn't state ${fact} for ${name}` })
+  }
+  return problems
+}
+
+// The tasks of all three tracks.
+export function checkTasks(root) {
+  const track = (folder) => folders(root, folder).map((id) => `${folder}/${id}`)
+  return [...track('benchmark/tasks'), ...track('benchmark/long-horizon'), ...track('community-benchmarks/topics')].flatMap((folder) => checkTask(root, folder))
+}
+
+export function checkTask(root, folder) {
   const { data: task, problems } = readJson(root, `${folder}/task.json`)
   if (!task) return problems
   const report = (file, message) => problems.push({ file: `${folder}/${file}`, message })
+  const isTopic = folder.startsWith('community-benchmarks/')
 
-  for (const file of ['prompt.md', 'workspace', 'hidden/grade.mjs', 'hidden/solution']) {
+  const prompts = task.stages ? task.stages.map(({ id }) => `stages/${id}.md`) : ['prompt.md']
+  const solutions = task.stages ? task.stages.map(({ id }) => `hidden/solution/${id}.patch`) : ['hidden/solution']
+  for (const file of [...prompts, 'workspace/README.md', 'hidden/grade.mjs', ...solutions, ...(isTopic ? ['README.md'] : [])]) {
     if (!existsSync(path.join(root, folder, file))) report(file, 'is missing')
   }
-  if (!(task.timeoutMinutes > 0 && task.maxUsd > 0)) report('task.json', 'needs "timeoutMinutes" and "maxUsd"')
+  if (!(task.stages ?? [task]).every(({ timeoutMinutes, maxUsd }) => timeoutMinutes > 0 && maxUsd > 0)) report('task.json', 'needs "timeoutMinutes" and "maxUsd"')
+  if (task.stages && task.stages[0].session !== 'new') report('task.json', 'the first stage has to start a new session')
+  if (isTopic && !(task.category && task.title && Array.isArray(task.review))) report('task.json', 'needs "category", "title", and "review"')
   for (const file of task.protected ?? []) {
     if (!existsSync(path.join(root, folder, 'workspace', file))) report('task.json', `protects ${file}, which doesn't exist`)
   }
-  // The request must not give away which skill is tested.
-  const visible = walk(root, folder).filter(({ file }) => !file.startsWith(`${folder}/hidden/`) && !file.endsWith('/task.json'))
+  for (const skill of [task.skill, ...(task.fittingSkills ?? [])].filter(Boolean)) {
+    if (!folders(root, 'plugins').some((plugin) => folders(root, `plugins/${plugin}/skills`).includes(skill))) report('task.json', `names ${skill}, which isn't one of our skills`)
+  }
+  const { data: sources } = readJson(root, 'benchmark/third-party.json')
+  for (const full of task.thirdParty ?? []) {
+    const [source, skill] = full.split(':')
+    if (!Object.hasOwn(sources?.[source]?.skills ?? {}, skill)) report('task.json', `names ${full}, which benchmark/third-party.json doesn't list`)
+  }
+  // The request must not give away which skill is tested, or that this is a test.
+  const names = [task.skill, ...(task.fittingSkills ?? []), ...(task.thirdParty ?? []).map((full) => full.split(':')[1])].filter(Boolean)
+  const visible = walk(root, folder).filter(({ file }) => prompts.some((prompt) => file === `${folder}/${prompt}`) || file.startsWith(`${folder}/workspace/`) || file.startsWith(`${folder}/uncommitted/`))
   for (const { file } of visible) {
-    if (/workflow-lab|\bskills?\b|benchmark/i.test(readFileSync(path.join(root, file), 'utf8')) || readFileSync(path.join(root, file), 'utf8').includes(task.skill)) {
+    const content = readFileSync(path.join(root, file), 'utf8')
+    if (/workflow-lab|\bskills?\b|benchmark/i.test(content) || names.some((name) => content.includes(name))) {
       problems.push({ file, message: 'mentions the skill or the benchmark, which Claude could read' })
     }
   }
