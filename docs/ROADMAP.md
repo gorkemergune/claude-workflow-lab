@@ -53,7 +53,7 @@ It runs next to the milestones, and no milestone depends on it.
 
 - [x] Two [projects with six stages](LONG_HORIZON.md), rehearsed on macOS with a simulated API
 - [x] Briefs and notes for `task-brief` and `handoff`, with the same requests in every condition
-- [ ] A rehearsal in WSL2 on the maintainer's Windows desktop
+- [ ] A rehearsal in WSL2 on the maintainer's Windows desktop, with the [Windows guide](WINDOWS.md)
 - [ ] First paid run there, after approval of a model and a spending limit
 
 ## M4: Full evaluation (not approved)

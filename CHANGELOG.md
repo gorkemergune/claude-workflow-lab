@@ -19,6 +19,7 @@ The skills haven't been tested with a model, and no benchmark has been run.
 - Long-horizon tasks for `task-brief` and `handoff`, compared with the same request in plain words
 - Separate figures for unnecessary activation and overhead, from tasks that fit none of the skills
 - Checks that hidden evaluation data never reaches a session
+- A [guide for Windows](docs/WINDOWS.md), from installing Ubuntu to opening the report
 - A [results page](docs/RESULTS.md) and charts that are written from published files, separately for each track
 - Wordmark and an animated, simulated demo, recorded without packages
 - Marketplace and plugin manifests for `workflow-lab`

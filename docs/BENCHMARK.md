@@ -7,7 +7,7 @@
 | Track | Question | Work | Who runs it |
 | :- | :- | :- | :- |
 | **Controlled**, described on this page | Does one skill improve one kind of work, and what does it cost? | Short, fixed tasks. The same for every model, and enough of them for statistics in the full evaluation | The maintainer, with an approved budget |
-| [**Long-horizon**](LONG_HORIZON.md) | Does the toolkit help when work goes on and requirements change? | Two projects with six stages each | The maintainer, on a Windows desktop with WSL2 |
+| [**Long-horizon**](LONG_HORIZON.md) | Does the toolkit help when work goes on and requirements change? | Two projects with six stages each | The maintainer, on a [Windows desktop with WSL2](WINDOWS.md) |
 | [**Community**](COMMUNITY_BENCHMARK.md) | What happens on realistic projects, for other people? | Eight topics. Everyone chooses 2 or 3 | Team members and contributors, on their own accounts |
 
 - **The tracks are never combined.** Each has its own folder, table, and chart, and no figure is calculated from two of them.

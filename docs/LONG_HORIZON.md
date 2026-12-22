@@ -68,54 +68,9 @@ node benchmark/long-horizon.mjs --model claude-opus-5-6 --paid --max-total-usd <
 
 `--tasks`, `--trials`, and `--effort` change the plan. If a run is interrupted, the finished ones are kept, and `--resume <folder>` continues with the next. An interrupted run starts again from its first stage.
 
-A paid run starts only if `longHorizon.approvedToRun` is `true` in `benchmark/plan.json`, a spending limit is given, there are no uncommitted changes, and it runs in WSL2. Set the token as described in the [community guide](COMMUNITY_BENCHMARK.md#4-run). It can be made on another computer, for example if Ubuntu can't open a browser.
+A paid run starts only if `longHorizon.approvedToRun` is `true` in `benchmark/plan.json`, a spending limit is given, there are no uncommitted changes, and it runs in WSL2.
 
-Turn off sleep in Windows for as long as it runs. The computer needs nothing special: a session waits for the model most of the time.
-
-## Prepare Windows
-
-Claude Code's sandbox keeps the hidden checks out of reach. It works on macOS, Linux, and WSL2, but [not on Windows itself](https://code.claude.com/docs/en/sandboxing). These steps follow the official pages. We haven't tried them on Windows yet, so please report what doesn't work.
-
-In PowerShell as an administrator:
-
-```powershell
-wsl --install -d Ubuntu
-wsl -l -v
-```
-
-The second command should show version 2. We recommend a distribution that you use only for this, because Windows drives can be read from Linux. You can also close them: put this into `/etc/wsl.conf` in Ubuntu, then run `wsl --shutdown` in PowerShell.
-
-```ini
-[automount]
-enabled=false
-
-[interop]
-enabled=false
-appendWindowsPath=false
-```
-
-Do everything else inside Ubuntu. Clone the repository there too, not under `/mnt/c`.
-
-### Install what the sandbox needs
-
-```bash
-sudo apt-get update
-sudo apt-get install bubblewrap socat git
-```
-
-On Ubuntu 24.04 and later, the system also has to allow the sandbox. The [official page](https://code.claude.com/docs/en/sandbox-troubleshooting#add-an-apparmor-profile-for-bubblewrap) has the command for it.
-
-### Install the programs
-
-1. [Claude Code](https://code.claude.com/docs/en/setup), with the command for Linux.
-2. [Node.js](https://nodejs.org/en/download) 22.15 or later. Version managers such as nvm work. Don't unpack it directly into the home folder, because sessions can't read files there.
-3. For `helpdesk` and the topics with a page: [Google Chrome for Linux](https://www.google.com/chrome/), installed in Ubuntu and not in Windows. Ubuntu's own `chromium` package is a snap, which may not work here.
-
-Then rehearse. This checks the isolation, all programs, and the grading without a model:
-
-```bash
-node benchmark/long-horizon.mjs --model claude-opus-5-6 --tasks metering --mock
-```
+The [Windows guide](WINDOWS.md) lists every step, from installing Ubuntu to opening the report.
 
 ## Publish
 

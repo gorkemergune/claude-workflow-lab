@@ -8,7 +8,7 @@ Results where our skills didn't help are just as useful. There are no results ye
 
 ## 1. Prepare
 
-You need macOS or Linux, Git, [Claude Code](https://code.claude.com/docs/en/setup) 2.1.352 or later, and Node.js 22.15 or later. The two topics with a page also need Chrome, Chromium, or Edge. On Windows, [use WSL2](LONG_HORIZON.md#prepare-windows). On Linux, [install two packages](LONG_HORIZON.md#install-what-the-sandbox-needs).
+You need macOS or Linux, Git, [Claude Code](https://code.claude.com/docs/en/setup) 2.1.352 or later, and Node.js 22.15 or later. The two topics with a page also need Chrome, Chromium, or Edge. On Windows, follow the [Windows guide](WINDOWS.md). On Linux, [install what the sandbox needs](WINDOWS.md#2-install-the-programs).
 
 [Fork this repository](https://github.com/gorkemergune/claude-workflow-lab/fork), then clone it into your home folder, which the sessions can't read. Don't keep a second copy anywhere else.
 
