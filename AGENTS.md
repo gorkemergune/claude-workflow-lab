@@ -4,21 +4,22 @@ Claude Workflow Lab is a set of Claude Code skills and a benchmark for them. Rea
 
 ## Current stage
 
-M1 and M2 in `docs/ROADMAP.md` are built. No model has run the skills yet, and the benchmark runner (M3) doesn't exist. Start a milestone only after the maintainer approves it, and update this section when one is finished.
+M1 and M2 in `docs/ROADMAP.md` are built, and so is the benchmark runner of M3. The paid pilot hasn't started, so no model has run the skills yet. Start a milestone only after the maintainer approves it, and update this section when one is finished.
 
 ## Commands
 
-Run all three before saying that a change is finished. They are free and need no packages.
+Run all four before saying that a change is finished. They are free and need no packages.
 
 ```bash
-npm run check          # repository rules
-npm test               # tests for those rules
-npm run check:claude   # validation and an install test in a temporary folder
+npm run check            # repository rules
+npm test                 # unit tests, including the graders of the benchmark tasks
+npm run check:claude     # validation and an install test in a temporary folder
+npm run check:benchmark  # all 24 benchmark sessions with a simulated API
 ```
 
 ## Rules
 
-- **Spending:** `claude -p`, `claude plugin eval`, and `benchmark/run.mjs` use a paid account. Ask before every use. Only the size of the 24-run pilot is approved, not its start. The full evaluation isn't approved.
+- **Spending:** `claude -p`, `claude plugin eval`, and `benchmark/run.mjs --paid` use a paid account. Ask before every use. Only the size of the 24-run pilot is approved, not its start. The full evaluation isn't approved.
 - **Publishing:** don't commit, push, tag, or release without the maintainer's approval.
 - **Evidence:** never write a performance claim without a link to a result in `benchmark/results/`. Label figures from Anthropic as Anthropic's.
 - **Models:** make no claim about a model that hasn't been tested. Fable models are out of scope. Change the model list only in `benchmark/plan.json`, and keep model names out of skills.
@@ -33,6 +34,17 @@ npm run check:claude   # validation and an install test in a temporary folder
 - Run any command that a skill recommends before adding it.
 - Ask for evidence, such as a command and its output. Asking Claude to write out its reasoning can cause a refusal.
 - Check the tables of built-in features and other plugins in `docs/RESEARCH.md` before proposing a skill.
+
+## Benchmark tasks
+
+- A session must never see `hidden/`, a skill's name, or the word "benchmark". `npm run check` looks for the last two.
+- The starting files must score 0 and `hidden/solution` must score 1. `npm test` checks both.
+- If you change isolation, add a way to break it to `isolationProbes` in `benchmark/lib/scripted.mjs`.
+
+## Images
+
+- `node scripts/demo.mjs` draws the demo. Edit the script, not the SVG files.
+- The demo is simulated and must say so. The empty box `[ ]` in the logo means that no benefit has been shown. Fill it only with a published result.
 
 ## Names that are easy to get wrong
 

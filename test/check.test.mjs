@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { demos } from '../scripts/demo.mjs'
 import { parseFrontmatter } from '../scripts/lib/frontmatter.mjs'
 import { checkRepository } from '../scripts/lib/rules.mjs'
 import { settingsChanges } from '../scripts/lib/settings.mjs'
@@ -17,12 +18,14 @@ const manifest = {
   license: 'Apache-2.0',
   engines: { 'claude-code': '>=2.0.0' },
 }
+const price = { cacheWrite: 1, cacheRead: 1, output: 1 }
+const task = { skill: 'find-fault', timeoutMinutes: 1, maxUsd: 1, protected: ['a.txt'] }
 const plan = {
   arms: ['baseline', 'toolkit'],
-  models: [{ id: 'model-a' }, { id: 'model-b' }],
+  models: [{ id: 'model-a', price }, { id: 'model-b', price }],
   excludedFamilies: ['fable'],
   crossModel: { candidate: { model: 'model-b', arm: 'toolkit' }, reference: { model: 'model-a', arm: 'baseline' } },
-  pilot: { skills: ['find-fault'], tasksPerSkill: 1, trials: 1, runs: 4 },
+  pilot: { skills: ['find-fault'], tasks: ['sample'], tasksPerSkill: 1, trials: 1, runs: 4, estimate: { tasks: { sample: {} } } },
   full: {
     skills: ['find-fault'],
     tasksPerSkill: 2,
@@ -62,6 +65,11 @@ beforeEach(() => {
   write(SKILL, skill())
   write('package.json', { private: true })
   write('benchmark/plan.json', plan)
+  write('benchmark/tasks/sample/task.json', task)
+  write('benchmark/tasks/sample/prompt.md', 'Please repair this.')
+  write('benchmark/tasks/sample/workspace/a.txt', 'text')
+  write('benchmark/tasks/sample/hidden/grade.mjs', '')
+  write('benchmark/tasks/sample/hidden/solution/a.txt', 'better')
   writePrompts('find-fault')
   write('.github/workflows/ci.yml', `steps:\n  - uses: actions/checkout@${HASH}\n`)
 })
@@ -69,6 +77,15 @@ afterEach(() => rmSync(root, { recursive: true, force: true }))
 
 test('this repository follows its own rules', () => {
   assert.deepEqual(checkRepository(fileURLToPath(new URL('..', import.meta.url))), [])
+})
+
+test('the demo images match the script that draws them, and say that they are simulated', () => {
+  assert.equal(demos.length, 4)
+  for (const { file, image } of demos) {
+    assert.equal(readFileSync(file, 'utf8'), image, 'run "node scripts/demo.mjs"')
+    assert.match(image, />Simulated demo</)
+    assert.equal(image.includes('animation'), !file.includes('-still'))
+  }
 })
 
 test('a correct sample repository has no problems', () => assert.deepEqual(messages(), []))
@@ -175,7 +192,7 @@ describe('repository', () => {
     assertProblem(/imports "left-pad"/)
   })
   test('keeps CI away from models and credentials', () => {
-    for (const line of ['run: claude -p "hi"', 'run: claude --model x --print hi', 'run: claude plugin eval .', 'key: ${{ secrets.KEY }}', 'uses: actions/checkout@v7']) {
+    for (const line of ['run: claude -p "hi"', 'run: claude --model x --print hi', 'run: claude plugin eval .', 'run: node benchmark/run.mjs --paid --max-total-usd 5', 'key: ${{ secrets.KEY }}', 'uses: actions/checkout@v7']) {
       write('.github/workflows/ci.yml', `${line}\n`)
       assertProblem(/ci\.yml:1/)
     }
@@ -186,6 +203,24 @@ describe('repository', () => {
     write('benchmark/plan.json', { ...plan, full: { ...plan.full, runsPerModel: 1 } })
     assertProblem(/runsPerModel should be 15/)
   })
+  test('requires complete pilot tasks', () => {
+    write('benchmark/tasks/sample/task.json', { ...task, protected: ['b.txt'] })
+    assertProblem(/protects b.txt/)
+    rmSync(path.join(root, 'benchmark/tasks/sample/hidden/grade.mjs'))
+    write('benchmark/tasks/sample/task.json', task)
+    assertProblem(/grade.mjs: is missing/)
+  })
+  test('reports a pilot skill without a task', () => {
+    write('benchmark/tasks/sample/task.json', { ...task, skill: 'other' })
+    assertProblem(/1 pilot task\(s\) for find-fault/)
+  })
+  test('reports a task that gives away what is tested', () => {
+    write('benchmark/tasks/sample/prompt.md', 'Use find-fault to repair this.')
+    assertProblem(/mentions the skill/)
+    write('benchmark/tasks/sample/prompt.md', 'Please repair this.')
+    write('benchmark/tasks/sample/workspace/README.md', 'Part of a benchmark.')
+    assertProblem(/mentions the skill/)
+  })
   test('requires loading prompts for automatic skills only', () => {
     writePrompts()
     assertProblem(/at least 5 "load" and 5 "skip" prompts for find-fault/)
@@ -195,7 +230,7 @@ describe('repository', () => {
     assertProblem(/names the skill/)
   })
   test('reports an excluded model', () => {
-    write('benchmark/plan.json', { ...plan, models: [{ id: 'model-a' }, { id: 'model-b' }, { id: 'claude-fable-9' }], pilot: { ...plan.pilot, runs: 6 } })
+    write('benchmark/plan.json', { ...plan, models: [...plan.models, { id: 'claude-fable-9', price }], pilot: { ...plan.pilot, runs: 6 } })
     assertProblem(/excluded fable family/)
   })
 })

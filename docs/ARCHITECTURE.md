@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** approved by the maintainer on 2026-12-22. The foundation (M1) and the six skills (M2) are built. The skills haven't been run with a model yet, and the benchmark runner doesn't exist. The evidence behind each decision is in [RESEARCH.md](RESEARCH.md).
+**Status:** approved by the maintainer on 2026-12-22. The foundation (M1) and the six skills (M2) are built. The benchmark runner and the three pilot tasks (M3) work with a simulated API. No model has run the skills yet. The evidence behind each decision is in [RESEARCH.md](RESEARCH.md).
 
 ## Overview
 
@@ -36,17 +36,18 @@ claude-workflow-lab/
 ├── benchmark/
 │   ├── plan.json                   # models, arms, and run counts
 │   ├── loading-prompts.json        # practice requests for each automatic skill
-│   ├── run.mjs                     * runs paired trials
-│   ├── report.mjs                  * turns raw results into tables
-│   ├── tasks/<task-id>/            * prompt, starting files, and hidden checks
+│   ├── run.mjs                     # plan, rehearsal, and paid runs
+│   ├── lib/                        # isolation, measurements, browser, grading, report
+│   ├── tasks/<task-id>/            # prompt, starting files, and hidden checks
 │   └── results/                    * published runs, with raw data
 ├── scripts/
 │   ├── check.mjs                   # repository rules, needs only Node.js
 │   ├── claude-check.mjs            # validation and install test with Claude Code
+│   ├── demo.mjs                    # draws the animated demo in the README
 │   └── lib/
-├── test/check.test.mjs
+├── test/
 ├── .github/workflows/ci.yml
-└── docs/
+└── docs/                           # these documents, and images in assets/
 ```
 
 ## Skills
@@ -157,7 +158,8 @@ Each decision can be reversed. The last column says what would make us reconside
 | D3 | The plugin may contain only Markdown | Users can review it quickly, and it can't change their setup | A skill needs a script to work |
 | D4 | `visual-polish` is about rendering and checking, not style advice | Style advice already exists in an official plugin | The benchmark shows that rendering adds nothing |
 | D5 | Use `claude plugin eval` for loading tests, and our own runner for outcomes | The built-in tool can't run hidden tests or fix the effort level | It gains custom graders |
-| D6 | Checks and runner are plain Node.js with no packages | Contributors get one tool to install, and users get none | The runner needs more than about 600 lines |
+| D6 | Checks and runner are plain Node.js with no packages | Contributors get one tool to install, and users get none. The runner has grown to about 1,300 lines, more than the 600 first planned, mostly for isolation and rendered checks | The full evaluation needs much more code, or a package would replace most of it |
+| D11 | Rehearse with the real Claude Code and a simulated API | Mock data alone would miss how Claude Code really behaves. Rehearsals already found a shared temporary folder, a blocked plugin file, and a setting that changed the permission mode | Claude Code offers its own offline mode |
 | D7 | CI has no credentials and can't call a model | Nobody can spend money through a pull request | A free way to test skills appears |
 | D8 | The minimum Claude Code version is 2.1.352 | It is the stable release and the oldest version tested | Someone tests an older one |
 | D9 | No skills for coding or code review | The built-in features cover them | A measured gap appears |
@@ -171,9 +173,10 @@ Each decision can be reversed. The last column says what would make us reconside
 | Unit tests | Each rule catches the mistake it is meant to catch | `npm test` | No |
 | Plugin | Validation, install, uninstall, unchanged settings, and that every skill is found | `npm run check:claude` | No |
 | Skill loading | Right prompts load the skill, near misses don't | `claude plugin eval` | Yes |
-| Outcome | Hidden checks, tokens, latency, and cost against plain Claude Code | `benchmark/run.mjs` (planned) | Yes |
+| Benchmark rehearsal | Isolation, equal conditions, measurements, and grading, with a simulated API | `npm run check:benchmark` | No |
+| Outcome | Hidden checks, tokens, latency, and cost against plain Claude Code | `node benchmark/run.mjs --paid` | Yes |
 
-CI runs the first three on every pull request. The last two use a paid account and always need the maintainer's approval.
+CI runs everything that doesn't call a model, once for each update of a pull request. A newer commit cancels the older run. Loading and outcome tests use a paid account and always need the maintainer's approval.
 
 ## Deferred until after the first evaluation
 

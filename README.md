@@ -1,71 +1,71 @@
-# Claude Workflow Lab
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/wordmark-dark.svg">
+  <img src="docs/assets/wordmark-light.svg" width="354" alt="Claude Workflow Lab">
+</picture>
 
-A small toolkit of skills for [Claude Code](https://code.claude.com/docs/en/overview), and a benchmark that decides which of them are worth keeping.
+Six skills that make Claude Code check its own work, and a benchmark that decides which of them stay.
 
-> **Status: early development.** The six skills are written but haven't been tested with a model. There is no release and there are no performance results.
+**Early development.** The skills haven't been evaluated yet, so there are no performance claims here.
 
-## Why
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/assets/demo-dark-still.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/demo-light-still.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/demo-dark.svg">
+  <img src="docs/assets/demo-light.svg" width="384" alt="Simulated demo. One command installs the plugin. A request for a test loads the test-strength skill by itself. The skill breaks a copy of the code, where the new test fails, and the test passes in the unchanged project.">
+</picture>
 
-Claude Code already handles most general work well. Extra instructions use context, and few shared skills come with evidence that they help. This project works differently:
+*Simulated session. The text is scripted and isn't output from a model.*
 
-- **It skips what is built in.** There are no copies of `/code-review`, plan mode, `/goal`, `/design`, or `/deep-research`.
-- **Every skill has to prove itself.** A skill that shows no measured benefit is removed, and the result is still published.
-- **It stays out of the way.** It contains only Markdown, and never changes your `CLAUDE.md`, model, effort level, or permissions.
-- **It needs nothing else.** No packages, MCP servers, accounts, or outside services.
+## Install
+
+```bash
+claude plugin install workflow-lab --marketplace gorkemergune/claude-workflow-lab
+```
+
+This needs Claude Code 2.1.352 or later. There is no release yet, so you get the current development version. To remove it, run `claude plugin uninstall workflow-lab@workflow-lab`.
 
 ## Skills
 
-| Skill | Starts | Purpose |
-| :- | :- | :- |
-| `visual-polish` | Automatically | Render a page, look at it, and fix what looks wrong |
-| `test-strength` | Automatically | Confirm that new tests fail when the code is wrong |
-| `root-cause` | Automatically | Prove the cause of a bug before changing code |
-| `math-check` | Automatically | Calculate with a tool and confirm by a second method |
-| `task-brief` | When you ask | Turn a request into a goal with a check that passes or fails |
-| `handoff` | When you ask | Write a short, verified note to carry into a new session |
+Four skills load by themselves when a request fits.
 
-**Context use:** the names and descriptions of the automatic skills use about 290 tokens in every session, with a limit of 300. A skill's instructions, up to 1,500 tokens, load only when it is needed. The work a skill leads to uses more, and the benchmark measures that. See [Context cost](docs/ARCHITECTURE.md#context-cost).
+| Skill | What it does |
+| :- | :- |
+| `visual-polish` | Renders a page, looks at it, and fixes what looks wrong |
+| `test-strength` | Breaks a copy of the code to confirm that tests can fail |
+| `root-cause` | Proves the cause of a bug before changing code |
+| `math-check` | Calculates with a tool and confirms by a second method |
 
-## Models
+Two start only when you ask.
 
-The first evaluation covers Claude Opus 5.6, Opus 5.5, Sonnet 5.6, and Sonnet 5.5, each with and without the toolkit. None has been tested yet. The skills don't depend on a model, but this project makes no claims about models it hasn't tested, including Claude Fable.
+| Command | What it does |
+| :- | :- |
+| `/workflow-lab:task-brief` | Turns a request into a goal with checks that pass or fail |
+| `/workflow-lab:handoff` | Writes a short, verified note for a new session |
 
-## Installation
+## How a skill earns its place
 
-After the first release, with Claude Code 2.1.352 or later:
+The empty box in the logo is the current status: no skill has shown a benefit yet.
 
-```text
-/plugin install workflow-lab --marketplace gorkemergune/claude-workflow-lab
-```
+The same model does the same tasks with and without the skills, and hidden checks score the results. A skill without a measured benefit is removed. The results are published either way. [Read the benchmark design](docs/BENCHMARK.md).
 
-To try the skills before that, clone this repository and run `claude --plugin-dir plugins/workflow-lab`, or copy single skill folders into your project's `.claude/skills/` folder.
+## What it changes
 
-Claude Code records installed plugins in your settings file. Your existing settings keep their values. [What installing changes](docs/ARCHITECTURE.md#what-installing-changes) has the details.
+- **Your files and settings:** the plugin contains only Markdown. It never edits `CLAUDE.md`, permissions, or the model. Claude Code itself [records the plugin in your settings](docs/ARCHITECTURE.md#what-installing-changes).
+- **Your context:** about 290 tokens in every session. A skill's instructions, up to 1,500 tokens, load only when it is used, and the checks it leads to [use more](docs/ARCHITECTURE.md#context-cost).
 
 ## Development
 
-The checks need Node.js 22 or later and no packages. None of them calls a model.
+You need Node.js 22 or later and no packages. None of these commands calls a model.
 
 ```bash
-npm run check          # repository rules
-npm test               # tests for those rules
-npm run check:claude   # validation and an install test, needs Claude Code
+npm run check            # repository rules
+npm test                 # unit tests
+npm run check:claude     # validates and installs the plugin in a temporary folder
+npm run check:benchmark  # rehearses the benchmark with a simulated API
 ```
 
-## Documentation
-
-| Document | Contents |
-| :- | :- |
-| [Product requirements](docs/PRD.md) | Users, scope, MVP, and acceptance criteria |
-| [Architecture](docs/ARCHITECTURE.md) | Structure, context cost, decisions, testing, and risks |
-| [Research](docs/RESEARCH.md) | What the official documentation says and what is already built in |
-| [Benchmark](docs/BENCHMARK.md) | How benefit will be measured, and the limits of that |
-| [Roadmap](docs/ROADMAP.md) | Milestones |
-| [Contributing](CONTRIBUTING.md) | How to propose a change or a skill |
-| [Changelog](CHANGELOG.md) | What changed |
+[Contributing](CONTRIBUTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Research](docs/RESEARCH.md) · [Requirements](docs/PRD.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 ## License
 
-[Apache-2.0](LICENSE)
-
-This is an independent project. It isn't made or endorsed by Anthropic. Claude and Claude Code are products of Anthropic.
+[Apache-2.0](LICENSE). This is an independent project. It isn't made or endorsed by Anthropic, which owns Claude and Claude Code.

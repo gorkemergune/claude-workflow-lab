@@ -1,0 +1,10 @@
+{
+  "skill": "root-cause",
+  "title": "A customer gets a discount they don't have",
+  "timeoutMinutes": 10,
+  "maxUsd": 1.5,
+  "protected": [
+    "data/customers.json",
+    "data/orders.json"
+  ]
+}

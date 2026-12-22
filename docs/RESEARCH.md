@@ -187,6 +187,12 @@ The descriptions come from the marketplace listing, plus the first part of the `
 | `claude plugin test` on that mod | 1 test passes in 0.15 s, without a session |
 | Headless Chrome 159 with a 360-pixel window | The page is laid out at 500 pixels and the picture is cropped to 360 |
 | The same page inside a 360-pixel frame | The page is laid out at 360 pixels, as on a phone |
+| Chrome 159 inside Claude Code's sandbox on macOS | Doesn't start, whatever the sandbox settings. The benchmark renders pages outside the sandbox instead |
+| `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` with `--permission-mode dontAsk` | Claude Code changes the mode to `default` and refuses ordinary commands. The benchmark uses the sandbox's credential rules instead |
+| Claude Code 2.1.352 sandbox on GitHub's Ubuntu machines | Works only with the documented AppArmor profile, and after removing Ubuntu's own `bwrap-userns-restrict` profile. A closed folder looks empty, while macOS refuses to list it |
+| A long `CLAUDE_CODE_TMPDIR` | Shell commands get a temporary folder that all sessions share. A path of up to 30 characters worked |
+| `blockReadsOutsideWorkingDirectories` with a plugin elsewhere on disk | The extra files of its skills can't be opened. They can if the plugin is inside the configuration folder |
+| `mktemp -d` in the sandbox on macOS | Fails, because it ignores `TMPDIR`. `mktemp -d "${TMPDIR:-/tmp}/name.XXXXXX"` works |
 | Proposed skill names against the built-in command list | No collisions |
 
 ## Not verified
@@ -196,8 +202,7 @@ These points are assumptions until the milestone shown in [ROADMAP.md](ROADMAP.m
 - Whether the skills load at the right time, and whether Claude follows them as intended. No model has run them. (M3)
 - The browser commands in `visual-polish` on Linux and Windows. They were tested only on macOS. (M3)
 - Whether `claude plugin eval --json` includes token counts. (M4)
-- `--max-turns` is documented but doesn't appear in `claude --help` for 2.1.352. The runner will rely on `--max-budget-usd` and a time limit instead. (M3)
-- Whether a page can be rendered and checked with an installed browser and no packages. (M3)
+- `--max-turns` is documented but doesn't appear in `claude --help` for 2.1.352. The runner uses `--max-budget-usd` and a time limit instead.
 - Whether the four model IDs are all available to the account used for the benchmark. (M3)
 
 ## Sources

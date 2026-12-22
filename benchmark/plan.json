@@ -2,10 +2,10 @@
   "effort": "medium",
   "arms": ["baseline", "toolkit"],
   "models": [
-    { "id": "claude-opus-5-6", "stage": "A" },
-    { "id": "claude-sonnet-5-6", "stage": "A" },
-    { "id": "claude-opus-5-5", "stage": "B" },
-    { "id": "claude-sonnet-5-5", "stage": "B" }
+    { "id": "claude-opus-5-6", "stage": "A", "price": { "cacheWrite": 8, "cacheRead": 0.2, "output": 20 } },
+    { "id": "claude-sonnet-5-6", "stage": "A", "price": { "cacheWrite": 4, "cacheRead": 0.1, "output": 10 } },
+    { "id": "claude-opus-5-5", "stage": "B", "price": { "cacheWrite": 8, "cacheRead": 0.2, "output": 20 } },
+    { "id": "claude-sonnet-5-5", "stage": "B", "price": { "cacheWrite": 4, "cacheRead": 0.1, "output": 10 } }
   ],
   "excludedFamilies": ["fable"],
   "crossModel": {
@@ -15,9 +15,20 @@
   },
   "pilot": {
     "skills": ["visual-polish", "test-strength", "root-cause"],
+    "tasks": ["loans-page", "parking-tests", "invoice-discount"],
     "tasksPerSkill": 1,
     "trials": 1,
     "runs": 24,
+    "seed": 20261222,
+    "estimate": {
+      "start": 13000,
+      "toolkitFactor": 1.4,
+      "tasks": {
+        "invoice-discount": { "turns": 14, "tokensPerTurn": 1500, "output": 5000 },
+        "parking-tests": { "turns": 14, "tokensPerTurn": 1500, "output": 9000 },
+        "loans-page": { "turns": 22, "tokensPerTurn": 2200, "output": 14000 }
+      }
+    },
     "approvedToRun": false
   },
   "full": {

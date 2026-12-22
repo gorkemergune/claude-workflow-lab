@@ -1,0 +1,10 @@
+{
+  "skill": "visual-polish",
+  "title": "A library page that looks unfinished",
+  "timeoutMinutes": 15,
+  "maxUsd": 2.5,
+  "screenshots": true,
+  "protected": [
+    "styles/tokens.css"
+  ]
+}

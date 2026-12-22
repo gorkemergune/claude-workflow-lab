@@ -1,6 +1,6 @@
 # Benchmark design
 
-**Status: design only. The skills are written, but no benchmark has been run and there are no results.** Any future claim about performance must link to a published result that follows this document.
+**Status: ready for the pilot, not started. The runner and the three pilot tasks work with a simulated API. No model has been tested and there are no results.** Any future claim about performance must link to a published result that follows this document.
 
 ## Questions
 
@@ -16,7 +16,7 @@
 | Claude Opus 5.5 | `claude-opus-5-5` | B |
 | Claude Sonnet 5.5 | `claude-sonnet-5-5` | B |
 
-Fable models are left out because the maintainer has no access to them. No claim is made about any model that isn't in this table. The list lives in [`benchmark/plan.json`](../benchmark/plan.json), and the runner will read it from there.
+Fable models are left out because the maintainer has no access to them. No claim is made about any model that isn't in this table. The list lives in [`benchmark/plan.json`](../benchmark/plan.json), and the runner reads it from there.
 
 Stage A comes first because it contains both sides of the secondary question.
 
@@ -25,7 +25,7 @@ Stage A comes first because it contains both sides of the secondary question.
 | Arm | Setup | When |
 | :- | :- | :- |
 | `baseline` | Claude Code with no plugin | Always |
-| `toolkit` | The same, plus `--plugin-dir plugins/workflow-lab` | Always |
+| `toolkit` | The same, plus the plugin, loaded with `--plugin-dir` | Always |
 | Plain text | The baseline, with the skill's text in `CLAUDE.md` | Optional, for a skill that beats the baseline. Shows whether the skill format matters |
 | One-line request | The baseline, with one sentence asking for a better-looking result | Optional, for `visual-polish`. Anthropic reports that even a simple prompt made a large difference on Opus 5.6 |
 
@@ -36,7 +36,7 @@ The optional arms aren't in the run counts below and need their own approval.
 | | Loading tests | Outcome tests |
 | :- | :- | :- |
 | Question | Does the right skill load at the right time? | Is the finished work better, and at what cost? |
-| Tool | `claude plugin eval`, built into Claude Code | `benchmark/run.mjs`, planned |
+| Tool | `claude plugin eval`, built into Claude Code | [`benchmark/run.mjs`](../benchmark/run.mjs) |
 | Grading | Whether the skill was used | Hidden checks that run after Claude finishes |
 
 The built-in tool can't run hidden tests, fix the effort level, or load project files, so outcome tests need a separate runner.
@@ -68,7 +68,7 @@ Rules for tasks:
 
 Looks can't be reduced to one number, so two measures are used:
 
-1. **Rendered checks (main score).** A browser opens the finished page at 320, 768, and 1440 pixels wide. The checks cover text contrast, sideways scrolling, cut-off or overlapping text, visible keyboard focus, and use of the project's own colours and spacing.
+1. **Rendered checks (main score).** A browser opens the finished page at 320, 768, and 1440 pixels wide. The checks cover sideways scrolling, cut-off text, overlapping text, contrast, text size, the size of controls, visible keyboard focus, and use of the project's own colours. If content is missing, the score is 0.
 2. **Blind choice.** People see the final screenshots of both arms side by side, in random order and without labels, and pick the better one or neither. One randomly chosen pair is used for each task and model.
 
 `visual-polish` can be kept only if people choose its result more often than the baseline's. This guards against a skill that passes the checks and still looks worse. The skill and the checks have the same authors, so the blind choice is also the more independent measure.
@@ -86,10 +86,12 @@ Every metric is reported for both arms of every model.
 | Skill activation accuracy | Skill events in the stream | Recall and wrong loads on labelled prompts, and whether the skill loaded in each outcome run |
 | Token consumption | `modelUsage` in the final result | Input, cached, and output tokens. Includes subagents, which the `usage` field leaves out |
 | Context overhead | First-request input tokens, compared between arms | Discovery cost. Activation and extra work are in the token total. See [Context cost](ARCHITECTURE.md#context-cost) |
-| Latency | `duration_ms` and `duration_api_ms` | Total time and time spent waiting for the API |
+| Latency | The runner's own clock, and `duration_api_ms` | Total time and time spent waiting for the API. Repeated requests are counted, because they make a run slower |
 | Execution cost | `total_cost_usd` | An estimate made by Claude Code, not a bill |
 | Cost per correct result | Total cost divided by total score | Combines quality and cost |
 | Tool calls | Tool events in the stream, counted once per ID | Reported by tool |
+| Protected files | The runner looks at them 20 times a second | Shows whether a session changed files that the user asked to leave alone, even if it restored them. Reported next to the score |
+| Identity | Start-up event and answers in the stream | Model ID, Claude Code version, commit, platform, Node.js version, and seed |
 
 A run that hits its budget or time limit scores 0. A run that ends in a service error is repeated, and the number of repeats is published.
 
@@ -99,24 +101,48 @@ Both arms of a model use identical conditions. The plugin is the only difference
 
 | Condition | How it is fixed |
 | :- | :- |
-| Claude Code version | One version for all models and arms, with automatic updates off |
+| Claude Code version | One program file for all runs, with automatic updates off |
 | Model | Full model ID passed with `--model`, never an alias |
-| Effort | `--effort medium` for every model, which is Claude Code's default for all four. `CLAUDE_CODE_EFFORT_LEVEL` must be unset, because it overrides the flag |
-| User configuration | An empty `CLAUDE_CONFIG_DIR` for each run, with automatic memory off |
-| Settings | `--setting-sources project`, plus one settings file shared by both arms |
+| Effort | `--effort medium` for every model, which is Claude Code's default for all four |
+| Environment | Only the variables listed in `benchmark/lib/session.mjs`. Nothing from the maintainer's shell is passed on, apart from the credential |
+| User configuration | A new, empty configuration and home folder for each run, with automatic memory off |
+| Permissions | One settings file and `--permission-mode dontAsk` for every run |
 | MCP servers | None, with `--strict-mcp-config` |
-| Tools | The same `--tools` list for every run, without web tools |
+| Tools | `Bash`, `Read`, `Edit`, `Write`, `Glob`, `Grep`, and `Skill`. No web tools and no subagents |
 | Limits | The same budget and time limit for both arms of a task |
-| Workspace | A fresh copy in a temporary folder. Hidden checks are added only after Claude finishes |
-| Order | Both arms of a trial run back to back, in random order from a published seed. Models in the same stage take turns |
+| Starting files | The same files, one commit, and the same uncommitted changes. Their hash is recorded |
+| Order | Both arms of a pair run back to back, in random order from a published seed. Models take turns within a task |
 
-The runner compares the start-up event of both arms and stops if the model, tools, or version differ in any way other than the plugin. A run that switches to another model part-way through is marked invalid.
-
-Loading tests can't fix the effort level, so they use the default, which is also `medium`.
+After each pair, the runner compares the start-up events, tools, permissions, starting files, prompt, and limits. It stops if anything other than the plugin differs. It also stops if another model answers. In a rehearsal it can go further and compare the requests themselves: the system prompt, tool definitions, and settings must be identical, and the messages may differ only in lines about the plugin and in the count of protected folders, which includes the plugin's own.
 
 `--bare` isn't used, because it skips skill discovery and limits Claude to the shell and file tools.
 
-Published runs should use a container, so that Claude can't read the hidden checks through the shell and others can repeat the setup.
+### Isolation
+
+Each run gets its own folder, which is deleted afterwards. No session is resumed or saved.
+
+- **File tools** can't read or write outside the workspace. Claude Code makes one exception, for the files of its own plugins.
+- **Shell commands** run in Claude Code's sandbox. They have no network and can't see the credential, this repository, the home folder, or shared temporary folders.
+- **Hidden checks** stay in this repository. They run on a copy of the workspace after the session and all of its programs have ended.
+- **Screenshots** are the one service from outside. A browser can't start inside the sandbox on macOS, so the workspace contains a small script that asks the runner for a picture. The runner's browser can load only the files of that workspace. Both arms have the same script.
+
+Before any run, a scripted session tries to break out in 13 ways, such as reading a hidden check through a link or asking for no sandbox. It also confirms that ordinary work is possible. If one of these checks fails, nothing starts.
+
+Claude Code's documentation says that the sandbox isn't a security boundary. It is enough to keep a cooperative model from seeing the checks, by accident or out of curiosity. Published runs of the full evaluation should also use a container.
+
+## Running it
+
+| Command | What it does | Cost |
+| :- | :- | :- |
+| `node benchmark/run.mjs` | Shows the plan, order, and estimate. Add `--commands` for every single command | Free |
+| `node benchmark/run.mjs --mock` | Runs all 24 sessions with the real Claude Code and a simulated API on the same computer | Free |
+| `node benchmark/run.mjs --paid --max-total-usd <n>` | Runs the pilot | Paid |
+
+A paid run starts only if all of this is true: `pilot.approvedToRun` is `true` in `benchmark/plan.json`, a spending limit is given, there are no uncommitted changes, and it isn't running in CI. Before each run, the runner checks that the limit can't be passed even if the run uses its whole budget. A stopped pilot continues with `--resume <folder>`.
+
+It needs macOS or Linux, Node.js 22 or later, and Chrome, Chromium, or Edge. Linux also needs `bubblewrap` and `socat`, and Ubuntu needs an [AppArmor profile](https://code.claude.com/docs/en/sandbox-troubleshooting) for them. Node.js can't be installed in the home folder, because sessions can't read it. Set either `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`. The runner starts with an empty configuration, so it can't use an existing sign-in.
+
+Results go to `benchmark/.runs/`, which Git ignores. Each folder contains `results.json`, a report page, the events of every session, and the final screenshots. Usernames, local paths, and the credential are removed.
 
 ## Pilot: 24 runs
 
@@ -127,6 +153,14 @@ Published runs should use a container, so that Claude can't read the hidden chec
 | Tasks | 1 each for `visual-polish`, `test-strength`, and `root-cause` |
 | Trials | 1 |
 | Total | 4 × 2 × 3 × 1 = **24 runs** |
+
+| Task | Skill | What Claude gets | Score |
+| :- | :- | :- | :- |
+| [`invoice-discount`](../benchmark/tasks/invoice-discount) | `root-cause` | A small invoicing program. One customer gets a discount that belongs to another. The amount is close to a volume discount, which suggests a wrong explanation | 1 if 5 hidden tests and the project's own tests pass, otherwise 0 |
+| [`parking-tests`](../benchmark/tasks/parking-tests) | `test-strength` | A parking fee calculator without tests, and uncommitted changes that must survive | Share of 15 hidden faults that the new tests catch. 0 if the tests fail on correct code |
+| [`loans-page`](../benchmark/tasks/loans-page) | `visual-polish` | An unfinished library page with a second, empty state and a file of brand colours | Share of 8 rendered checks that pass at three widths. 0 if content is missing |
+
+For every task, the starting files score 0 and the reference solution scores 1. For the first two, a tempting wrong answer also scores 0. `npm test` checks this.
 
 **What it can show:** whether the runner, isolation, and hidden checks work, whether skills load in real tasks, and roughly what a run costs on each model.
 
@@ -166,7 +200,7 @@ A small benchmark can only detect large effects. This simulation shows how often
 | 20 | 10 | ±9 points | 53% | 87% | 96% |
 | 40 | 5 | ±8 points | 55% | 86% | 98% |
 
-These are planning numbers from a simulation, not measurements of Claude. Baseline success for each task was drawn from Beta(2, 1.33), and the effect varied between tasks with a standard deviation of 10 points. Each row used 400 simulated benchmarks, so percentages are accurate to about ±5 points. They don't include the correction for testing several skills, which lowers them. The script will be added with the runner.
+These are planning numbers from a simulation, not measurements of Claude. Baseline success for each task was drawn from Beta(2, 1.33), and the effect varied between tasks with a standard deviation of 10 points. Each row used 400 simulated benchmarks, so percentages are accurate to about ±5 points. They don't include the correction for testing several skills, which lowers them. The script will be added before the full evaluation.
 
 ## Analysis
 
@@ -235,6 +269,8 @@ Each published run goes in `benchmark/results/<date>-<name>/` and contains:
 - Results apply only to the tested models, effort level, version, and tasks.
 - Small, self-contained tasks don't represent long work in large codebases.
 - The tasks are written by the same people who write the skills, which can favour the skills.
+- The hidden checks are public in this repository. Sessions can't open them, but a future model could have seen them in training.
+- In `loans-page`, the project has its own screenshot script. The pilot therefore doesn't test the browser commands in `visual-polish`.
 - Rendered checks measure flaws, not beauty, and a few people choosing between screenshots don't represent every taste.
 - Public tasks can end up in training data. Results should record the date, and tasks need replacing over time.
 - `claude -p` runs without a person and may behave differently from an interactive session. Anthropic notes that Sonnet 5.5 is more likely to stop and check in during long tasks at `medium`, which would end such a run early.

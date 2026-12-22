@@ -1,0 +1,1 @@
+Please write tests for src/parking.mjs in test/parking.test.mjs, using Node's built-in test runner. I'm going to change the prices in January and want to notice if I break something. I've got uncommitted changes in this folder, so leave the other files as they are.
