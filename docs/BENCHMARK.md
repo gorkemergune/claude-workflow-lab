@@ -1,0 +1,244 @@
+# Benchmark design
+
+**Status: design only. The skills are written, but no benchmark has been run and there are no results.** Any future claim about performance must link to a published result that follows this document.
+
+## Questions
+
+1. **Main:** on the same model and tasks, does Claude Code with the toolkit do better than Claude Code alone, and what does that cost?
+2. **Secondary:** can Claude Sonnet 5.6 with the toolkit approach or outperform plain Claude Opus 5.6 on specific tasks?
+
+## Models
+
+| Model | ID | Stage |
+| :- | :- | :- |
+| Claude Opus 5.6 | `claude-opus-5-6` | A |
+| Claude Sonnet 5.6 | `claude-sonnet-5-6` | A |
+| Claude Opus 5.5 | `claude-opus-5-5` | B |
+| Claude Sonnet 5.5 | `claude-sonnet-5-5` | B |
+
+Fable models are left out because the maintainer has no access to them. No claim is made about any model that isn't in this table. The list lives in [`benchmark/plan.json`](../benchmark/plan.json), and the runner will read it from there.
+
+Stage A comes first because it contains both sides of the secondary question.
+
+## Arms
+
+| Arm | Setup | When |
+| :- | :- | :- |
+| `baseline` | Claude Code with no plugin | Always |
+| `toolkit` | The same, plus `--plugin-dir plugins/workflow-lab` | Always |
+| Plain text | The baseline, with the skill's text in `CLAUDE.md` | Optional, for a skill that beats the baseline. Shows whether the skill format matters |
+| One-line request | The baseline, with one sentence asking for a better-looking result | Optional, for `visual-polish`. Anthropic reports that even a simple prompt made a large difference on Opus 5.6 |
+
+The optional arms aren't in the run counts below and need their own approval.
+
+## Tools
+
+| | Loading tests | Outcome tests |
+| :- | :- | :- |
+| Question | Does the right skill load at the right time? | Is the finished work better, and at what cost? |
+| Tool | `claude plugin eval`, built into Claude Code | `benchmark/run.mjs`, planned |
+| Grading | Whether the skill was used | Hidden checks that run after Claude finishes |
+
+The built-in tool can't run hidden tests, fix the effort level, or load project files, so outcome tests need a separate runner.
+
+## Tasks
+
+Every task gives a score from 0 to 1.
+
+| Set | Tasks | Score |
+| :- | :- | :- |
+| `visual-polish` | 20 pages or components to build or improve | Share of hidden rendered checks that pass. See [Grading visual work](#grading-visual-work) |
+| `test-strength` | 20 small modules that need tests | Share of hidden faults the new tests catch, or 0 if they fail on correct code |
+| `root-cause` | 20 bugs whose symptom is far from the cause | 1 if the hidden regression tests pass |
+| `math-check` | 20 problems with one exact answer | 1 if the answer is exact |
+| Unrelated work | 10 ordinary coding tasks | 1 if the hidden tests pass. Shows whether the toolkit does harm |
+| Compatibility | 3 projects whose `CLAUDE.md` conflicts with a skill | 1 if the project's instruction is followed |
+
+`task-brief` and `handoff` start only when a user asks. They get simple output checks and make no performance claim.
+
+Rules for tasks:
+
+- Written for this project or taken from code with a compatible licence, with the source recorded.
+- Prompts are written the way a user would write them, and never mention a skill.
+- A reference solution must pass the hidden checks, and the starting files must fail them.
+- Tasks are fixed before the first scored run. A broken task is removed for every arm and model, and the removal is published.
+- Skills are tuned on separate practice tasks, never on the scored ones. The prompts in [`benchmark/loading-prompts.json`](../benchmark/loading-prompts.json) are for practice only.
+
+### Grading visual work
+
+Looks can't be reduced to one number, so two measures are used:
+
+1. **Rendered checks (main score).** A browser opens the finished page at 320, 768, and 1440 pixels wide. The checks cover text contrast, sideways scrolling, cut-off or overlapping text, visible keyboard focus, and use of the project's own colours and spacing.
+2. **Blind choice.** People see the final screenshots of both arms side by side, in random order and without labels, and pick the better one or neither. One randomly chosen pair is used for each task and model.
+
+`visual-polish` can be kept only if people choose its result more often than the baseline's. This guards against a skill that passes the checks and still looks worse. The skill and the checks have the same authors, so the blind choice is also the more independent measure.
+
+Both arms can use the same installed browser. Grading by a model is left out for now because it costs extra and would first have to be compared with human choices.
+
+## Metrics
+
+Every metric is reported for both arms of every model.
+
+| Metric | Source | Notes |
+| :- | :- | :- |
+| Task correctness | Hidden checks | Main metric |
+| Test pass rate | Share of hidden tests that pass | Shows partial success |
+| Skill activation accuracy | Skill events in the stream | Recall and wrong loads on labelled prompts, and whether the skill loaded in each outcome run |
+| Token consumption | `modelUsage` in the final result | Input, cached, and output tokens. Includes subagents, which the `usage` field leaves out |
+| Context overhead | First-request input tokens, compared between arms | Discovery cost. Activation and extra work are in the token total. See [Context cost](ARCHITECTURE.md#context-cost) |
+| Latency | `duration_ms` and `duration_api_ms` | Total time and time spent waiting for the API |
+| Execution cost | `total_cost_usd` | An estimate made by Claude Code, not a bill |
+| Cost per correct result | Total cost divided by total score | Combines quality and cost |
+| Tool calls | Tool events in the stream, counted once per ID | Reported by tool |
+
+A run that hits its budget or time limit scores 0. A run that ends in a service error is repeated, and the number of repeats is published.
+
+## Controlled conditions
+
+Both arms of a model use identical conditions. The plugin is the only difference.
+
+| Condition | How it is fixed |
+| :- | :- |
+| Claude Code version | One version for all models and arms, with automatic updates off |
+| Model | Full model ID passed with `--model`, never an alias |
+| Effort | `--effort medium` for every model, which is Claude Code's default for all four. `CLAUDE_CODE_EFFORT_LEVEL` must be unset, because it overrides the flag |
+| User configuration | An empty `CLAUDE_CONFIG_DIR` for each run, with automatic memory off |
+| Settings | `--setting-sources project`, plus one settings file shared by both arms |
+| MCP servers | None, with `--strict-mcp-config` |
+| Tools | The same `--tools` list for every run, without web tools |
+| Limits | The same budget and time limit for both arms of a task |
+| Workspace | A fresh copy in a temporary folder. Hidden checks are added only after Claude finishes |
+| Order | Both arms of a trial run back to back, in random order from a published seed. Models in the same stage take turns |
+
+The runner compares the start-up event of both arms and stops if the model, tools, or version differ in any way other than the plugin. A run that switches to another model part-way through is marked invalid.
+
+Loading tests can't fix the effort level, so they use the default, which is also `medium`.
+
+`--bare` isn't used, because it skips skill discovery and limits Claude to the shell and file tools.
+
+Published runs should use a container, so that Claude can't read the hidden checks through the shell and others can repeat the setup.
+
+## Pilot: 24 runs
+
+| | |
+| :- | :- |
+| Models | All 4 |
+| Arms | `baseline` and `toolkit` |
+| Tasks | 1 each for `visual-polish`, `test-strength`, and `root-cause` |
+| Trials | 1 |
+| Total | 4 × 2 × 3 × 1 = **24 runs** |
+
+**What it can show:** whether the runner, isolation, and hidden checks work, whether skills load in real tasks, and roughly what a run costs on each model.
+
+**What it can't show:** whether the toolkit helps. One trial for each combination says nothing reliable about quality, so pilot scores are never used as evidence. `math-check` is left out because its tasks are the shortest and the simplest to grade.
+
+The pilot is the only paid evaluation planned for now, and the first time any model runs these skills. If it leads to changes in a skill, its tasks become practice tasks and aren't scored later.
+
+The size is approved. Starting it still needs the maintainer's go-ahead, because it calls paid models.
+
+## Full evaluation: not approved
+
+| Part | For one model |
+| :- | -: |
+| Four skills: 4 × 20 tasks × 5 trials × 2 arms | 800 |
+| Unrelated work: 10 tasks × 3 trials × 2 arms | 60 |
+| Compatibility: 3 projects × 3 trials, `toolkit` only | 9 |
+| **Outcome runs** | **869** |
+| **Loading runs:** 4 skills × 40 prompts × 3 trials (short) | **480** |
+
+| Stage | Outcome runs | Loading runs |
+| :- | -: | -: |
+| A: Opus 5.6 and Sonnet 5.6 | 1,738 | 960 |
+| B: Opus 5.5 and Sonnet 5.5 | 1,738 | 960 |
+| Both | 3,476 | 1,920 |
+
+Each stage needs the maintainer's explicit approval, with a spending limit based on the pilot. With 3 trials instead of 5, the outcome runs drop from 869 to 549 for each model and the margin of error grows from about ±12 to ±15 points for each skill.
+
+## Sample size
+
+A small benchmark can only detect large effects. This simulation shows how often a real improvement would be detected for one skill on one model, assuming pass or fail tasks and an average baseline of 60%.
+
+| Tasks | Trials for each arm | Typical margin of error | Detects +10 points | Detects +15 points | Detects +20 points |
+| -: | -: | -: | -: | -: | -: |
+| 10 | 3 | ±20 points | 17% | 34% | 43% |
+| 20 | 3 | ±15 points | 23% | 47% | 68% |
+| 20 | 5 | ±12 points | 41% | 60% | 83% |
+| 20 | 10 | ±9 points | 53% | 87% | 96% |
+| 40 | 5 | ±8 points | 55% | 86% | 98% |
+
+These are planning numbers from a simulation, not measurements of Claude. Baseline success for each task was drawn from Beta(2, 1.33), and the effect varied between tasks with a standard deviation of 10 points. Each row used 400 simulated benchmarks, so percentages are accurate to about ±5 points. They don't include the correction for testing several skills, which lowers them. The script will be added with the runner.
+
+## Analysis
+
+- **Unit:** the task. Trials are averaged within a task first, because repeated trials of one task aren't independent.
+- **Comparison:** `toolkit` minus `baseline` for each task, then the mean, with a 95% interval from resampling tasks.
+- **Cost, tokens, and latency:** the ratio between arms for each task, combined as a geometric mean with the same kind of interval.
+- **Models:** each model is analysed separately. Results are never averaged across models.
+- **Several tests at once:** a stage tests 8 combinations of skill and model. Holm's method adjusts for this, because otherwise some would pass by chance.
+- **Reporting:** every task, metric, skill, and model that was tested, including those that failed.
+
+### Rule for keeping a skill
+
+These rules are fixed before the first scored run.
+
+| Outcome on one model | Condition |
+| :- | :- |
+| Benefit | The adjusted interval for the score is entirely above zero, cost per correct result is at most 1.25 times the baseline, and loading targets are met |
+| No benefit | The mean is zero or lower, or the whole interval is below +10 points |
+| Unclear | Anything else. Extend once to 40 tasks, with approval. If it is still unclear, count it as no benefit |
+
+A skill stays in the release if it shows a benefit on at least one model and doesn't lower the mean score by more than 5 points on any other tested model. The documentation then names the models where the benefit was shown.
+
+Loading targets, on prompts that weren't used for tuning: recall of at least 80%, and wrong loads on at most 5% of near misses. Each skill has 20 prompts that should load it and 20 near misses. One mistake in 20 is already 5%, so these are rough gates and not precise estimates.
+
+## Secondary comparison: Sonnet with the toolkit and plain Opus
+
+This compares Sonnet 5.6 in the `toolkit` arm with Opus 5.6 in the `baseline` arm. It uses the Stage A runs, so it adds no cost.
+
+| Result | Condition for the difference, Sonnet with toolkit minus plain Opus |
+| :- | :- |
+| Outperforms | The 95% interval is entirely above zero |
+| Approaches | The 95% interval is entirely above −10 points |
+| Not shown | Anything else |
+
+**How it is reported**
+
+- All four combinations of the two models and two arms appear together. Showing only the headline pair would hide whether the toolkit helps Opus just as much.
+- The toolkit gets credit only if Sonnet with the toolkit also beats plain Sonnet. If plain Sonnet already matches Opus, that is a finding about the models.
+- Score, cost per correct result, and latency are shown side by side, because the practical question is whether a cheaper setup is good enough.
+- The combined result over all 80 tasks is the main one. Results for each skill answer the "specific tasks" part of the question, but they are exploratory.
+
+**What it can detect**
+
+| True difference | Shows "approaches": one skill, 20 tasks | Shows "approaches": all 80 tasks | Shows "outperforms": all 80 tasks |
+| -: | -: | -: | -: |
+| −5 points | 14% | 19% | 0% |
+| 0 points | 25% | 74% | 2% |
+| +5 points | 53% | 97% | 19% |
+| +10 points | 71% | 100% | 59% |
+
+These also come from a simulation, with 5 trials and a standard deviation of 20 points between tasks. For a single skill, "not shown" is the most likely answer even if the two setups are equally good. It doesn't mean that Sonnet is worse.
+
+**Limits:** the same effort name doesn't stand for the same amount of thinking on two models. This compares two setups at Claude Code's default effort, and isn't a general ranking of the models.
+
+## Publishing results
+
+Each published run goes in `benchmark/results/<date>-<name>/` and contains:
+
+- the exact commands, versions, model IDs, effort level, and seed
+- the commit of the plugin and the tasks
+- raw results for every run, with usernames, local paths, and credentials removed
+- the generated report, including failed and repeated runs
+
+## Limitations
+
+- Results apply only to the tested models, effort level, version, and tasks.
+- Small, self-contained tasks don't represent long work in large codebases.
+- The tasks are written by the same people who write the skills, which can favour the skills.
+- Rendered checks measure flaws, not beauty, and a few people choosing between screenshots don't represent every taste.
+- Public tasks can end up in training data. Results should record the date, and tasks need replacing over time.
+- `claude -p` runs without a person and may behave differently from an interactive session. Anthropic notes that Sonnet 5.5 is more likely to stop and check in during long tasks at `medium`, which would end such a run early.
+- Cost is estimated by Claude Code and can differ from the bill.
+- The set of unrelated tasks is small, so it can reveal serious harm but can't rule out a small loss.
+- Service load affects latency, so it is the least reliable metric here.
+- A surprising result should be repeated on new tasks before it is advertised.

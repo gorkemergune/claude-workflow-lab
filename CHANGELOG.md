@@ -1,0 +1,26 @@
+# Changelog
+
+This file lists notable changes. It follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases will use [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+The skills haven't been tested with a model, and no benchmark has been run.
+
+### Added
+
+- Skills that Claude can start: `visual-polish`, `test-strength`, `root-cause`, and `math-check`
+- Skills that only a user can start: `task-brief` and `handoff`
+- Practice loading prompts, and a check that every automatic skill has them
+- Marketplace and plugin manifests for `workflow-lab`
+- Repository checks for skill limits, banned settings, links, private data, packages, CI safety, and benchmark run counts
+- An install test that confirms existing user settings and `CLAUDE.md` files don't change
+- CI for Linux, macOS, and Windows, without credentials
+- `benchmark/plan.json`, with the four models and the size of the pilot and full evaluation
+- Research, product requirements, architecture, benchmark design, and roadmap
+- Contributor guide and instructions for coding agents
+
+### Changed
+
+- `visual-polish` joined the MVP. Repository research and the optional `workflow-lab-gate` plugin moved to after the first evaluation
+- The 300-token limit now covers skill discovery only. Activation has a separate limit, and extra work is measured by the benchmark
+- The evaluation covers Opus 5.6, Opus 5.5, Sonnet 5.6, and Sonnet 5.5. It also compares Sonnet 5.6 with the toolkit and plain Opus 5.6
