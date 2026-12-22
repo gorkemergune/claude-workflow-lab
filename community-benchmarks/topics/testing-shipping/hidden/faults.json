@@ -1,0 +1,22 @@
+[
+  { "name": "the original mistake: heavy parcels ship free", "find": " && weight <= 20", "replace": "" },
+  { "name": "exactly 1 kg costs more", "find": "weight <= limit", "replace": "weight < limit" },
+  { "name": "a wrong price up to 5 kg", "find": "[5, 690]", "replace": "[5, 650]" },
+  { "name": "the limit is 30 kg", "find": "[31.5, 1990]", "replace": "[30, 1990]" },
+  { "name": "a weight of 0 is accepted", "find": "!(weight > 0)", "replace": "!(weight >= 0)" },
+  { "name": "Poland costs as much as Switzerland", "find": "PL: { extra: 500, days: 4 }", "replace": "PL: { extra: 1200, days: 4 }" },
+  { "name": "Norway is missing", "find": "  NO: { extra: 1200, days: 7 },\n", "replace": "" },
+  { "name": "Switzerland takes 4 days", "find": "CH: { extra: 1200, days: 7 }", "replace": "CH: { extra: 1200, days: 4 }" },
+  { "name": "free only above 50 euros", "find": "value >= FREE_FROM", "replace": "value > FREE_FROM" },
+  { "name": "free shipping in every country", "find": "const isFree = country === 'DE' && ", "replace": "const isFree = " },
+  { "name": "islands ship free too", "find": "if (isIsland) price", "replace": "if (isIsland && !isFree) price" },
+  { "name": "postcodes from 269 are not islands", "find": "/^2[56]9/", "replace": "/^259/" },
+  { "name": "French postcodes count as islands", "find": "country === 'DE' && /^2", "replace": "/^2" },
+  { "name": "express is free with free shipping", "find": "if (express) price", "replace": "if (express && !isFree) price" },
+  { "name": "express to the islands", "find": "(isIsland || !EXPRESS", "replace": "(!EXPRESS" },
+  { "name": "express to every country", "find": " || !EXPRESS.countries.includes(country)", "replace": "" },
+  { "name": "late only from 15:00", "find": "LATE_FROM = 14", "replace": "LATE_FROM = 15" },
+  { "name": "late express orders take one day", "find": ">= LATE_FROM) days", "replace": ">= LATE_FROM && !express) days" },
+  { "name": "islands take 2 days", "find": "isIsland ? ISLAND.days : zone.days", "replace": "zone.days" },
+  { "name": "a wrong error code for countries", "find": "ShippingError('COUNTRY'", "replace": "ShippingError('WEIGHT'" }
+]

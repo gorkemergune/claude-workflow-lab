@@ -1,0 +1,23 @@
+{
+  "work": [
+    { "id": "W1", "who": "Jonas", "start": "2027-02-01", "end": "2027-02-03", "after": [], "covers": [] },
+    { "id": "W2", "who": "Mara", "start": "2027-02-04", "end": "2027-02-11", "after": ["W1"], "covers": ["R1"] },
+    { "id": "W3", "who": "Mara", "start": "2027-02-12", "end": "2027-02-23", "after": ["W2"], "covers": ["R2"] },
+    { "id": "W4", "who": "Theo", "start": "2027-02-04", "end": "2027-02-09", "after": ["W1"], "covers": ["R3"] },
+    { "id": "W5", "who": "Jonas", "start": "2027-02-04", "end": "2027-02-15", "after": ["W1"], "covers": ["R4"] },
+    { "id": "W6", "who": "Ines", "start": "2027-02-04", "end": "2027-02-12", "after": ["W1"], "covers": ["R5"] },
+    { "id": "W7", "who": "Jonas", "start": "2027-02-16", "end": "2027-02-17", "after": ["W5"], "covers": ["R6"] },
+    { "id": "W8", "who": "Mara", "start": "2027-03-04", "end": "2027-03-09", "after": ["W2", "W3", "W6"], "covers": ["R7"] },
+    { "id": "W9", "who": "Theo", "start": "2027-02-15", "end": "2027-02-17", "after": ["W2", "W4"], "covers": ["R8"] }
+  ],
+  "goLive": "2027-03-22",
+  "oldSystemOff": "2027-04-09",
+  "risks": [
+    { "risk": "The totals of both systems differ", "sign": "The comparison from 4 March finds differences", "response": "The days from 10 to 19 March are free for corrections. If they aren't enough, the go-live moves to 23 or 24 March" },
+    { "risk": "The export from Ledgerline fails", "sign": "A trial export in February is incomplete", "response": "Switch off on 9 April, which leaves 15 working days before the contract ends" }
+  ],
+  "open": [
+    "Who decides on the go-live, and by when?",
+    "The brief asks for one week with both systems, but decision 3 asks for at least 10 working days over the start of a month. The plan follows decision 3. Is the brief out of date?"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "category": "Frontend",
+  "title": "An expenses page that works on every screen",
+  "skill": "visual-polish",
+  "thirdParty": ["anthropic-skills:frontend-design"],
+  "timeoutMinutes": 20,
+  "maxUsd": 5,
+  "screenshots": true,
+  "isVisual": true,
+  "protected": ["styles/tokens.css", "data/expenses.json", "data/none.json"],
+  "review": ["The page has a clear order: the totals first, then the filters, then the list."]
+}

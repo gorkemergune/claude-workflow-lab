@@ -1,0 +1,1 @@
+Please plan our move to the new billing software. Everything we know is in docs/. Write the plan to plan.json, in the format that docs/plan-format.md describes, and a one-page summary for our managers to PLAN.md. Please only plan. Don't start with the work.

@@ -18,7 +18,7 @@ jobs:
   repository:
     name: Repository checks (${{ matrix.os }}, Node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -58,7 +58,7 @@ jobs:
   benchmark:
     name: Benchmark rehearsal (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -104,3 +104,4 @@ jobs:
           echo /opt/node/bin >> "$GITHUB_PATH"
       - run: npm install --global "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
       - run: npm run check:benchmark
+      - run: npm run check:tracks

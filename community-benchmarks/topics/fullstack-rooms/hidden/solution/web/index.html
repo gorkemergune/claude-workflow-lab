@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Meeting rooms</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="page.css" />
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Meeting rooms</h1>
+      <form data-test="book" class="book" novalidate>
+        <h2>Book a room</h2>
+        <label class="wide">Room<select name="room"></select></label>
+        <label class="wide">Date<input type="date" name="date" /></label>
+        <label>From<select name="start"></select></label>
+        <label>Until<select name="end"></select></label>
+        <label class="wide">Name<input name="name" maxlength="80" autocomplete="name" /></label>
+        <p class="message" data-test="message" role="alert" hidden></p>
+        <button type="submit">Book</button>
+      </form>
+      <section class="day">
+        <h2>Bookings on <span id="shown"></span></h2>
+        <div id="rooms"></div>
+      </section>
+    </main>
+  </body>
+</html>

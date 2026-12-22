@@ -1,0 +1,5 @@
+[
+  { "id": "b1", "room": "oak", "date": "2027-02-03", "start": "09:00", "end": "09:45", "name": "Ada" },
+  { "id": "b2", "room": "oak", "date": "2027-02-03", "start": "13:00", "end": "17:00", "name": "Quarterly review with the people from the Copenhagen office" },
+  { "id": "b3", "room": "willow", "date": "2027-02-03", "start": "10:00", "end": "11:30", "name": "Team breakfast" }
+]

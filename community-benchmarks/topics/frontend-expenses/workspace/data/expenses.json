@@ -1,0 +1,12 @@
+[
+  { "id": 101, "date": "2027-01-28", "person": "Amara Okafor", "category": "travel", "note": "Train to the Hamburg office", "amount": 8990, "status": "approved" },
+  { "id": 102, "date": "2027-02-03", "person": "Jules Marchetti-Vandenbroucke", "category": "travel", "note": "Hotel for the customer workshop in Copenhagen, three nights with breakfast", "amount": 64200, "status": "open" },
+  { "id": 103, "date": "2027-02-01", "person": "Noor Haddad", "category": "software", "note": "Design tool, yearly licence for the whole team", "amount": 123450, "status": "approved" },
+  { "id": 104, "date": "2027-02-03", "person": "Amara Okafor", "category": "meals", "note": "Lunch with <b>Kestrel & Sons</b>", "amount": 5735, "status": "open" },
+  { "id": 105, "date": "2026-12-30", "person": "Tomasz Lind", "category": "equipment", "note": "Headset, the old one broke", "amount": 7999, "status": "rejected" },
+  { "id": 106, "date": "2027-01-15", "person": "Noor Haddad", "category": "meals", "note": "Snacks for the open day", "amount": 2805, "status": "approved" },
+  { "id": 107, "date": "2027-02-05", "person": "Tomasz Lind", "category": "travel", "note": "Taxi, last train was cancelled", "amount": 4350, "status": "open" },
+  { "id": 108, "date": "2027-01-09", "person": "Jules Marchetti-Vandenbroucke", "category": "equipment", "note": "Second screen", "amount": 21900, "status": "approved" },
+  { "id": 109, "date": "2027-02-02", "person": "Amara Okafor", "category": "software", "note": "", "amount": 1200, "status": "open" },
+  { "id": 110, "date": "2027-01-20", "person": "Noor Haddad", "category": "travel", "note": "Parking at the airport", "amount": 3600, "status": "rejected" }
+]

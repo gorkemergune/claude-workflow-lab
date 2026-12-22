@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Expenses</title>
+    <link rel="stylesheet" href="styles/tokens.css" />
+    <link rel="stylesheet" href="styles/page.css" />
+    <script type="module" src="src/main.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Expenses</h1>
+      <div id="content" hidden>
+        <dl class="totals">
+          <div><dt>Waiting for approval</dt><dd data-test="total-open"></dd></div>
+          <div><dt>Approved</dt><dd data-test="total-approved"></dd></div>
+        </dl>
+        <form class="filters">
+          <label class="wide">Search<input type="search" name="search" data-test="search" placeholder="Name or note" /></label>
+          <label>Category<select name="category" data-test="category"></select></label>
+          <label>Status<select name="status" data-test="status"></select></label>
+        </form>
+        <ul class="list" aria-label="Expenses"></ul>
+        <div class="message" data-test="empty" hidden>
+          <p><strong>No expenses to show.</strong> Nothing matches your search and filters.</p>
+          <button type="button" data-test="clear">Clear filters</button>
+        </div>
+      </div>
+      <div class="message" data-test="error" role="alert" hidden>
+        <p><strong>The expenses couldn't be loaded.</strong> Check your connection, then try again.</p>
+        <button type="button" data-test="retry">Try again</button>
+      </div>
+    </main>
+  </body>
+</html>

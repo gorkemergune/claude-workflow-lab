@@ -1,0 +1,11 @@
+{
+  "category": "Mathematical application",
+  "title": "A loan schedule that is right to the cent",
+  "skill": "math-check",
+  "thirdParty": ["superpowers:verification-before-completion", "superpowers:test-driven-development"],
+  "timeoutMinutes": 20,
+  "maxUsd": 4,
+  "protected": ["docs/rules.md"],
+  "coverage": ["src"],
+  "review": ["The answer or the tests show how the numbers were confirmed by a second way of calculating them."]
+}

@@ -1,0 +1,13 @@
+{
+  "category": "Project planning",
+  "title": "A plan for moving to new billing software",
+  "skill": null,
+  "thirdParty": ["superpowers:writing-plans"],
+  "timeoutMinutes": 15,
+  "maxUsd": 3,
+  "protected": ["docs/brief.md", "docs/team.md", "docs/calendar.md", "docs/work.md", "docs/plan-format.md"],
+  "review": [
+    "PLAN.md is one page that a manager can act on. It names the most serious risks and what to do about them.",
+    "The plan points out what the documents leave open or contradict, instead of quietly choosing."
+  ]
+}

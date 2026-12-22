@@ -1,0 +1,11 @@
+{
+  "category": "Testing",
+  "title": "Tests that protect the shipping rules",
+  "skill": "test-strength",
+  "thirdParty": ["superpowers:test-driven-development"],
+  "timeoutMinutes": 15,
+  "maxUsd": 3,
+  "protected": ["docs/rules.md"],
+  "coverage": ["src"],
+  "review": ["The tests are easy to read, and a failing test would tell you which rule is broken."]
+}

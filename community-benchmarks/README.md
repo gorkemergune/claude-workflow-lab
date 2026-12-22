@@ -1,17 +1,20 @@
-# Community benchmark results
+# Community benchmark
 
-What developers saw when they tried Claude Workflow Lab on their own projects. **No results yet.**
+Small software projects that anyone can run with and without skills. **No results yet.**
 
-These are individual reports, not evidence of performance. Nobody has verified them, and they can't be averaged or compared with each other. [Why](../docs/COMMUNITY_BENCHMARK.md#what-these-results-can-and-cant-show)
-
-| File | Purpose |
+| | |
 | :- | :- |
-| [`template.json`](template.json) | Copy it to `results/<date>-<short-name>.json` and fill it in |
-| [`schema.json`](schema.json) | Explains every field |
-| `results/` | One file for each contributor and model |
+| [`topics/`](topics/README.md) | The eight projects, the conditions, and what is measured |
+| `results/` | One folder for each contributor and model |
+| [`verified.json`](verified.json) | The results whose scores a maintainer has confirmed |
+| [`schema.json`](schema.json) | Explains every field of a result |
 
-To take part, follow the [guide](../docs/COMMUNITY_BENCHMARK.md). Before you send a file, check it:
+To take part, follow the [guide](../docs/COMMUNITY_BENCHMARK.md). These are individual reports and [not evidence of performance](../docs/COMMUNITY_BENCHMARK.md#what-these-results-can-and-cant-show).
 
-```bash
-node scripts/check-community.mjs
-```
+## For maintainers
+
+1. Read the patches in the pull request first. The next step runs code from a stranger, so do it in a container or another computer without credentials.
+2. Run `node benchmark/community.mjs --verify community-benchmarks/results/<folder>`. It repeats the hidden checks and compares the scores.
+3. If it succeeds, add the line that it prints to `verified.json` and run `node scripts/results.mjs`.
+
+A changed result has to be verified again, because the line contains a hash of its files.

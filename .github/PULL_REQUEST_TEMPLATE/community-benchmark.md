@@ -1,11 +1,11 @@
-<!-- One new file in community-benchmarks/results/, nothing else. Please don't paste code, logs, or private prompts here. -->
+<!-- One new folder in community-benchmarks/results/, nothing else. Please don't paste code or logs here. -->
 
 ## Community benchmark result
 
-- [ ] I wrote each prompt and its success check before the first run.
-- [ ] Both runs of a task started from the same commit, in separate copies and new sessions, with the same prompt, model, effort, permissions, and Claude Code version.
-- [ ] I report every task I started, including those where the toolkit didn't help.
-- [ ] I may share this. It contains no source code, credentials, session logs, customer data, or names of private projects.
+- [ ] I used the files of this repository without changes, and I didn't help Claude during a session.
+- [ ] I answered the review questions before I knew which copy belonged to which condition.
+- [ ] I report every topic that I started, including those where the skills didn't help.
+- [ ] I have read all files. They contain no credentials, session logs, personal data, or code of my own projects.
 - [ ] `node scripts/check-community.mjs` finds no problems.
 
-Anything a reader should know:
+Anything a reader should know, such as interruptions or repeated sessions:
