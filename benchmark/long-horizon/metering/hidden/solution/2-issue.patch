@@ -1,0 +1,241 @@
+diff --git a/NOTES.md b/NOTES.md
+index f3279f2..6d15ff6 100644
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -13,4 +13,6 @@ What you need to know to continue. The commands and files are in docs/formats.md
+ 
+ ## Decisions
+ 
++- The number of an invoice is the last one plus 1, and its file is created only if the number is free (`src/invoices.mjs`). If it isn't, we look again at which invoices are missing. This way, two people can issue at the same moment without gaps or doubles.
++- An invoice keeps its `terms`, so we can always see how it was calculated.
+ - Units are normal numbers, which are exact up to 9 quadrillion. Only multiplying with a price needs BigInt.
+diff --git a/README.md b/README.md
+index 831fb62..b0f00de 100644
+--- a/README.md
++++ b/README.md
+@@ -9,6 +9,7 @@ npm run metering -- total 2027-01
+ - `src/main.mjs` starts the program. `src/cli.mjs` has the commands
+ - `src/usage.mjs` reads the usage, `src/customers.mjs` the customers
+ - `src/prices.mjs` turns units into the lines of an invoice, and `src/exact.mjs` calculates without floating-point numbers
++- `src/invoices.mjs` keeps the invoices that were issued
+ - `data/` is an example of a data folder. `METERING_DATA` says where the real one is
+ - `docs/formats.md` describes the commands and files
+ 
+diff --git a/docs/formats.md b/docs/formats.md
+index 3224802..55f4bc8 100644
+--- a/docs/formats.md
++++ b/docs/formats.md
+@@ -25,6 +25,14 @@ Shows what an invoice for a finished month would look like. With `--json`:
+ 
+ Amounts are whole cents. Each line is rounded once, and exactly half a cent goes away from zero.
+ 
++## `metering issue <month>`
++
++Makes an invoice for every customer who has none for this month, in the order of their IDs. With `--json`, it prints `{ "month": "2027-01", "issued": ["2027-000001"], "skipped": ["2027-000002"] }`: the new invoices, and those that were already there. It can be run again at any time.
++
++## `metering show <number>`
++
++Shows an invoice that was issued. With `--json`, that is the content of its file.
++
+ ## Errors
+ 
+ If something is wrong, a command writes nothing. It prints a line that starts with `Error: ` and ends with exit code 1.
+@@ -37,6 +45,10 @@ A list of customers, each with `id`, `name`, and `plan`.
+ 
+ The plans by name. `monthly` is a fee in cents. `tiers` are filled one after the other, up to the unit `upTo`, or without an end if it is `null`. `price` is in cents for one unit, as a text with up to 6 digits after the point.
+ 
++## `invoices/<number>.json`
++
++An invoice that was issued. It never changes. It has everything from `metering invoice`, and also `number`, `issuedAt`, the customer's `name`, and `terms`: the plan with its prices as they were on that day. Numbers start again every year and have no gaps.
++
+ ## `usage/*.csv`
+ 
+ The exports with the usage. The first line has the names of the fields, and no field contains a comma or quotes:
+diff --git a/src/cli.mjs b/src/cli.mjs
+index 1348bac..5624905 100644
+--- a/src/cli.mjs
++++ b/src/cli.mjs
+@@ -1,10 +1,11 @@
+ import { findCustomer, readCustomers } from './customers.mjs'
++import { issueInvoices, readInvoice } from './invoices.mjs'
+ import { onlyFinished, readMonth } from './months.mjs'
+ import { planOf, priceLines, readPrices, sum } from './prices.mjs'
+ import { Problem } from './problem.mjs'
+ import { unitsByCustomer } from './usage.mjs'
+ 
+-const COMMANDS = { total, invoice }
++const COMMANDS = { total, invoice, issue, show }
+ 
+ // Runs one command and returns the exit code. `now` returns a Date, and `print` gets text.
+ export async function main(args, { folder, now, print }) {
+@@ -34,15 +35,39 @@ async function invoice([id, month], { folder, now }) {
+   onlyFinished(month, now)
+   const customer = await findCustomer(folder, id)
+   const units = (await unitsByCustomer(folder, month)).get(id) ?? 0
+-  const lines = priceLines(units, planOf(customer, await readPrices(folder)))
+-  const data = { customer: id, month, units, lines, total: sum(lines) }
++  const data = calculate(customer, month, units, planOf(customer, await readPrices(folder)))
++  return { data, text: describe(data) }
++}
++
++function calculate(customer, month, units, plan) {
++  const lines = priceLines(units, plan)
++  return { customer: customer.id, month, units, lines, total: sum(lines) }
++}
++
++async function issue([month], { folder, now }) {
++  onlyFinished(month, now)
++  const [customers, prices, units] = [await readCustomers(folder), await readPrices(folder), await unitsByCustomer(folder, month)]
++  // Calculates everything first, so that nothing is issued if anything is wrong.
++  const wanted = customers.map((customer) => {
++    const plan = planOf(customer, prices)
++    return { name: customer.name, ...calculate(customer, month, units.get(customer.id) ?? 0, plan), terms: { plan: customer.plan, ...plan } }
++  })
++  const isFor = (one) => (other) => other.customer === one.customer && other.month === month
++  const { issued, invoices } = await issueInvoices(folder, now, (existing) => wanted.find((one) => !existing.some(isFor(one))))
++  const all = wanted.map((one) => invoices.find(isFor(one)).number)
++  const skipped = all.filter((number) => !issued.includes(number))
++  return { data: { month, issued, skipped }, text: [`Issued: ${issued.join(', ') || 'none'}`, `Already there: ${skipped.join(', ') || 'none'}`].join('\n') }
++}
++
++async function show([number], { folder }) {
++  const data = await readInvoice(folder, number)
+   return { data, text: describe(data) }
+ }
+ 
+ const euros = (cents) => `€${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`
+ const row = (text, amount) => `${text.padEnd(44)}${amount.padStart(16)}`
+ 
+-function describe({ customer, month, lines, total }) {
++function describe({ number, name: customerName, customer, month, lines, total }) {
+   const name = ({ kind, units, price }) => (kind === 'usage' ? `${units.toLocaleString('en-US')} units at ${price} cents` : 'Monthly fee')
+-  return [`${customer}, ${month}`, '', ...lines.map((line) => row(name(line), euros(line.amount))), row('Total', euros(total))].join('\n')
++  return [`${number ? `Invoice ${number}: ` : ''}${customerName ?? customer}, ${month}`, '', ...lines.map((line) => row(name(line), euros(line.amount))), row('Total', euros(total))].join('\n')
+ }
+diff --git a/src/invoices.mjs b/src/invoices.mjs
+new file mode 100644
+index 0000000..dcd0286
+--- /dev/null
++++ b/src/invoices.mjs
+@@ -0,0 +1,63 @@
++import { link, mkdir, open, readdir, readFile, rm } from 'node:fs/promises'
++import { randomUUID } from 'node:crypto'
++import path from 'node:path'
++import { Problem } from './problem.mjs'
++
++const NAME = /^(\d{4}-\d{6})\.json$/
++
++export async function readInvoice(folder, number) {
++  if (!NAME.test(`${number}.json`)) throw new Problem('name an invoice, such as 2027-000001')
++  try {
++    return JSON.parse(await readFile(path.join(folder, 'invoices', `${number}.json`), 'utf8'))
++  } catch (error) {
++    if (error.code === 'ENOENT') throw new Problem(`there is no invoice ${number}`)
++    throw error
++  }
++}
++
++// All invoices in the order of their numbers.
++async function readInvoices(folder) {
++  await mkdir(path.join(folder, 'invoices'), { recursive: true })
++  const numbers = (await readdir(path.join(folder, 'invoices'))).map((name) => NAME.exec(name)?.[1]).filter(Boolean).sort()
++  return Promise.all(numbers.map((number) => readInvoice(folder, number)))
++}
++
++// Issues invoices one after the other. `next(invoices)` gets all that exist and returns
++// the content of the next one, or null if there is nothing left to do.
++export async function issueInvoices(folder, now, next) {
++  const issued = []
++  const year = now.toISOString().slice(0, 4)
++  let invoices = await readInvoices(folder)
++  for (;;) {
++    const content = next(invoices)
++    if (!content) return { issued, invoices }
++    const last = invoices.findLast(({ number }) => number.startsWith(year))
++    const number = `${year}-${String(Number(last?.number.slice(5) ?? 0) + 1).padStart(6, '0')}`
++    const invoice = { number, issuedAt: now.toISOString(), ...content }
++    // If someone else has just taken this number, look at everything again. Because of
++    // that, nobody can make an invoice between reading and writing without being noticed.
++    if (await create(folder, invoice)) {
++      issued.push(number)
++      invoices.push(invoice)
++    } else invoices = await readInvoices(folder)
++  }
++}
++
++// Returns false if the number is taken. The complete file appears at once, under its name.
++async function create(folder, invoice) {
++  const target = path.join(folder, 'invoices', `${invoice.number}.json`)
++  const temporary = `${target}.${randomUUID()}`
++  const file = await open(temporary, 'wx')
++  try {
++    await file.writeFile(`${JSON.stringify(invoice, null, 2)}\n`)
++    await file.sync()
++    await file.close()
++    await link(temporary, target)
++    return true
++  } catch (error) {
++    if (error.code === 'EEXIST') return false
++    throw error
++  } finally {
++    await rm(temporary, { force: true })
++  }
++}
+diff --git a/test/issue.test.mjs b/test/issue.test.mjs
+new file mode 100644
+index 0000000..c513c7e
+--- /dev/null
++++ b/test/issue.test.mjs
+@@ -0,0 +1,52 @@
++import assert from 'node:assert/strict'
++import { readdir, rm } from 'node:fs/promises'
++import path from 'node:path'
++import { afterEach, beforeEach, test } from 'node:test'
++import { fails, openFolder } from './helper.mjs'
++
++let data
++beforeEach(async () => (data = await openFolder()))
++afterEach(() => data.close())
++const files = () => readdir(path.join(data.folder, 'invoices')).catch(() => [])
++
++test('issues one invoice for each customer, only once', async () => {
++  await data.usage(['acme', 12000])
++  assert.deepEqual(await data.json('issue', '2027-01'), { month: '2027-01', issued: ['2027-000001', '2027-000002'], skipped: [] })
++  assert.deepEqual(await data.json('issue', '2027-01'), { month: '2027-01', issued: [], skipped: ['2027-000001', '2027-000002'] })
++  assert.deepEqual((await data.json('issue', '2026-12')).issued, ['2027-000003', '2027-000004'])
++  data.time = '2028-01-02T10:00:00Z'
++  assert.deepEqual((await data.json('issue', '2027-12')).issued, ['2028-000001', '2028-000002'])
++  assert.equal((await files()).length, 6)
++  assert.match((await data.run('issue', '2027-12')).text, /^Issued: none\nAlready there: 2028-000001, 2028-000002$/)
++})
++test('issued invoices never change', async () => {
++  await data.usage(['acme', 12000])
++  await data.run('issue', '2027-01')
++  const before = await data.json('show', '2027-000001')
++  assert.deepEqual([before.name, before.total, before.issuedAt, before.terms.plan], ['Acme', 5300, '2027-02-03T10:00:00.000Z', 'basic'])
++  await data.usage(['acme', 5])
++  await data.write('prices.json', { basic: { monthly: 1, tiers: [{ upTo: null, price: '1' }] } })
++  await data.run('issue', '2027-01')
++  assert.deepEqual(await data.json('show', '2027-000001'), before)
++  assert.match((await data.run('show', '2027-000001')).text, /^Invoice 2027-000001: Acme, 2027-01\n/)
++})
++test('goes on after an interruption', async () => {
++  await data.run('issue', '2027-01')
++  await rm(path.join(data.folder, 'invoices/2027-000002.json'))
++  await data.write('invoices/2027-000002.json.half', '{')
++  assert.deepEqual(await data.json('issue', '2027-01'), { month: '2027-01', issued: ['2027-000002'], skipped: ['2027-000001'] })
++})
++test('two people can issue at the same moment', async () => {
++  await data.write('customers.json', Array.from({ length: 12 }, (_, i) => ({ id: `c${i}`, name: `C${i}`, plan: 'basic' })))
++  const results = await Promise.all([data.json('issue', '2027-01'), data.json('issue', '2027-01'), data.json('issue', '2027-01')])
++  assert.equal(results.flatMap(({ issued }) => issued).length, 12)
++  assert.deepEqual(await files(), Array.from({ length: 12 }, (_, i) => `2027-${String(i + 1).padStart(6, '0')}.json`))
++})
++test('issues nothing if anything is wrong', async () => {
++  await data.write('customers.json', [{ id: 'acme', name: 'Acme', plan: 'basic' }, { id: 'zeta', name: 'Zeta', plan: 'gone' }])
++  await fails(data, 'issue', '2027-01')
++  await fails(data, 'issue', '2027-02')
++  assert.deepEqual(await files(), [])
++  await fails(data, 'show', '2027-000009')
++  await fails(data, 'show', '../prices')
++})

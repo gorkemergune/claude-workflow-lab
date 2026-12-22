@@ -1,0 +1,72 @@
+diff --git a/NOTES.md b/NOTES.md
+index 0bd2441..3a4c1a7 100644
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -14,6 +14,7 @@ What you need to know to continue. The commands and files are in docs/formats.md
+ ## Decisions
+ 
+ - The number of an invoice is the last one plus 1, and its file is created only if the number is free (`src/invoices.mjs`). If it isn't, we look again at which invoices are missing. This way, two people can issue at the same moment without gaps or doubles.
++- `src/usage.mjs` had two faults until February 2027. It took the month from the text of a time and not from the time in UTC, and it lost the last line of files without a line break at the end. Invoices from before that can be wrong.
+ - Lines are in euro cents. Only the total is converted, once, so that rounding can't add up (`src/currencies.mjs`).
+ - Our first invoices have no currency. `describe()` in `src/cli.mjs` treats them as euros.
+ - An invoice keeps its `terms`, so we can always see how it was calculated.
+diff --git a/docs/formats.md b/docs/formats.md
+index 7bb9734..9f1e31e 100644
+--- a/docs/formats.md
++++ b/docs/formats.md
+@@ -70,4 +70,4 @@ a-000001,2027-01-04T09:15:00Z,acme,250
+ a-000002,2027-01-04T11:15:00+02:00,borealis,40
+ ```
+ 
+-`id` is different for every line. `time` is a time as in ISO 8601 with its time zone. `units` is a whole number.
++`id` is different for every line. `time` is a time as in ISO 8601 with its time zone. `units` is a whole number. The last line can end with or without a line break.
+diff --git a/src/usage.mjs b/src/usage.mjs
+index 6949235..520cd0d 100644
+--- a/src/usage.mjs
++++ b/src/usage.mjs
+@@ -1,15 +1,16 @@
+ import { readdir, readFile } from 'node:fs/promises'
+ import path from 'node:path'
+ 
+-const monthOf = (time) => time.slice(0, 7)
++// The month in UTC. The text itself can say another month, because it has a time zone.
++const monthOf = (time) => new Date(time).toISOString().slice(0, 7)
+ 
+ async function readUsage(folder) {
+   const files = (await readdir(path.join(folder, 'usage'))).filter((name) => name.endsWith('.csv')).sort()
+   const usage = []
+   for (const file of files) {
+     const lines = (await readFile(path.join(folder, 'usage', file), 'utf8')).split('\n')
+-    // Without the names of the fields, and without what comes after the last line break.
+-    for (const line of lines.slice(1, -1)) {
++    // The new exporter doesn't end the last line with a line break, so it can't just be left out.
++    for (const line of lines.slice(1).filter((text) => text.trim())) {
+       const [id, time, customer, units] = line.split(',')
+       usage.push({ id, time, customer, units: Number(units) })
+     }
+diff --git a/test/usage.test.mjs b/test/usage.test.mjs
+new file mode 100644
+index 0000000..b8206f6
+--- /dev/null
++++ b/test/usage.test.mjs
+@@ -0,0 +1,20 @@
++import assert from 'node:assert/strict'
++import { afterEach, beforeEach, test } from 'node:test'
++import { openFolder } from './helper.mjs'
++
++let data
++beforeEach(async () => (data = await openFolder()))
++afterEach(() => data.close())
++const total = async (month) => (await data.json('total', month)).customers.acme
++
++test('counts months in UTC, wherever the customer is', async () => {
++  await data.usage(['acme', 1, '2027-01-31T19:00:00-05:00'], ['acme', 10, '2027-01-31T18:59:59-05:00'], ['acme', 100, '2027-02-01T08:59:59+09:00'], ['acme', 1000, '2027-02-01T09:00:00+09:00'])
++  assert.deepEqual([await total('2027-01'), await total('2027-02')], [110, 1001])
++})
++test('counts the last line with and without a line break', async () => {
++  const text = (file) => `id,time,customer,units\n${file}a,2027-01-04T09:15:00Z,acme,250\n${file}b,2027-01-05T09:15:00Z,acme,`
++  await data.write('usage/1.csv', `${text(1)}1`)
++  await data.write('usage/2.csv', `${text(2)}2\n`)
++  await data.write('usage/3.csv', `${text(3)}4\r\n\r\n`.replaceAll('\n', '\r\n').replaceAll('\r\r', '\r'))
++  assert.equal(await total('2027-01'), 757)
++})

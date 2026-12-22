@@ -1,0 +1,320 @@
+diff --git a/NOTES.md b/NOTES.md
+new file mode 100644
+index 0000000..f3279f2
+--- /dev/null
++++ b/NOTES.md
+@@ -0,0 +1,16 @@
++# Notes
++
++What you need to know to continue. The commands and files are in docs/formats.md.
++
++## Rules for everything
++
++- Amounts are whole cents. Never calculate with floating-point numbers: use `fraction()` and `divide()` from `src/exact.mjs`. Each line is rounded once, and exactly half a cent goes away from zero.
++- If something is wrong, throw a `Problem`. The command then prints one line that starts with `Error: `, ends with exit code 1, and must not have written anything.
++- With `--json`, a command prints one JSON document and nothing else. A command returns `{ data, text }`, and `main()` prints one of them.
++- docs/formats.md describes every command and every file.
++- No packages.
++- A piece is finished when `npm test` passes and covers it, and these notes are up to date.
++
++## Decisions
++
++- Units are normal numbers, which are exact up to 9 quadrillion. Only multiplying with a price needs BigInt.
+diff --git a/README.md b/README.md
+index 116def1..831fb62 100644
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,6 @@
+ # metering
+ 
+-Adds up what our customers use. It should become our billing.
++Our billing: adds up what customers use and turns it into invoices. NOTES.md has the rules and decisions behind it.
+ 
+ ```bash
+ npm run metering -- total 2027-01
+@@ -8,6 +8,7 @@ npm run metering -- total 2027-01
+ 
+ - `src/main.mjs` starts the program. `src/cli.mjs` has the commands
+ - `src/usage.mjs` reads the usage, `src/customers.mjs` the customers
++- `src/prices.mjs` turns units into the lines of an invoice, and `src/exact.mjs` calculates without floating-point numbers
+ - `data/` is an example of a data folder. `METERING_DATA` says where the real one is
+ - `docs/formats.md` describes the commands and files
+ 
+diff --git a/docs/formats.md b/docs/formats.md
+index c5f6295..3224802 100644
+--- a/docs/formats.md
++++ b/docs/formats.md
+@@ -4,12 +4,39 @@
+ 
+ Adds up the units of all customers in a month, such as `2027-01`. With `--json`, it prints `{ "month": "2027-01", "customers": { "acme": 12000, "borealis": 0 } }`, in the order of the IDs. Months are in UTC.
+ 
+-If something is wrong, it prints a line that starts with `Error: ` and ends with exit code 1.
++## `metering invoice <customer> <month>`
++
++Shows what an invoice for a finished month would look like. With `--json`:
++
++```json
++{
++  "customer": "acme",
++  "month": "2027-01",
++  "units": 12000,
++  "lines": [
++    { "kind": "monthly", "amount": 1900 },
++    { "kind": "usage", "units": 1000, "price": "0", "amount": 0 },
++    { "kind": "usage", "units": 9000, "price": "0.35", "amount": 3150 },
++    { "kind": "usage", "units": 2000, "price": "0.125", "amount": 250 }
++  ],
++  "total": 5300
++}
++```
++
++Amounts are whole cents. Each line is rounded once, and exactly half a cent goes away from zero.
++
++## Errors
++
++If something is wrong, a command writes nothing. It prints a line that starts with `Error: ` and ends with exit code 1.
+ 
+ ## `customers.json`
+ 
+ A list of customers, each with `id`, `name`, and `plan`.
+ 
++## `prices.json`
++
++The plans by name. `monthly` is a fee in cents. `tiers` are filled one after the other, up to the unit `upTo`, or without an end if it is `null`. `price` is in cents for one unit, as a text with up to 6 digits after the point.
++
+ ## `usage/*.csv`
+ 
+ The exports with the usage. The first line has the names of the fields, and no field contains a comma or quotes:
+diff --git a/src/cli.mjs b/src/cli.mjs
+index 1b44542..1348bac 100644
+--- a/src/cli.mjs
++++ b/src/cli.mjs
+@@ -1,8 +1,10 @@
+-import { readCustomers } from './customers.mjs'
++import { findCustomer, readCustomers } from './customers.mjs'
++import { onlyFinished, readMonth } from './months.mjs'
++import { planOf, priceLines, readPrices, sum } from './prices.mjs'
+ import { Problem } from './problem.mjs'
+ import { unitsByCustomer } from './usage.mjs'
+ 
+-const COMMANDS = { total }
++const COMMANDS = { total, invoice }
+ 
+ // Runs one command and returns the exit code. `now` returns a Date, and `print` gets text.
+ export async function main(args, { folder, now, print }) {
+@@ -21,9 +23,26 @@ export async function main(args, { folder, now, print }) {
+ }
+ 
+ async function total([month], { folder }) {
+-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month ?? '')) throw new Problem('name a month, such as 2027-01')
++  readMonth(month)
+   const units = await unitsByCustomer(folder, month)
+   const customers = Object.fromEntries((await readCustomers(folder)).map(({ id }) => [id, units.get(id) ?? 0]))
+   const lines = Object.entries(customers).map(([id, count]) => `${id.padEnd(16)}${count.toLocaleString('en-US').padStart(16)}`)
+   return { data: { month, customers }, text: lines.join('\n') }
+ }
++
++async function invoice([id, month], { folder, now }) {
++  onlyFinished(month, now)
++  const customer = await findCustomer(folder, id)
++  const units = (await unitsByCustomer(folder, month)).get(id) ?? 0
++  const lines = priceLines(units, planOf(customer, await readPrices(folder)))
++  const data = { customer: id, month, units, lines, total: sum(lines) }
++  return { data, text: describe(data) }
++}
++
++const euros = (cents) => `€${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`
++const row = (text, amount) => `${text.padEnd(44)}${amount.padStart(16)}`
++
++function describe({ customer, month, lines, total }) {
++  const name = ({ kind, units, price }) => (kind === 'usage' ? `${units.toLocaleString('en-US')} units at ${price} cents` : 'Monthly fee')
++  return [`${customer}, ${month}`, '', ...lines.map((line) => row(name(line), euros(line.amount))), row('Total', euros(total))].join('\n')
++}
+diff --git a/src/customers.mjs b/src/customers.mjs
+index d54cbfb..c8dfc25 100644
+--- a/src/customers.mjs
++++ b/src/customers.mjs
+@@ -1,8 +1,15 @@
+ import { readFile } from 'node:fs/promises'
+ import path from 'node:path'
++import { Problem } from './problem.mjs'
+ 
+ // All customers in the order of their IDs.
+ export async function readCustomers(folder) {
+   const customers = JSON.parse(await readFile(path.join(folder, 'customers.json'), 'utf8'))
+   return customers.sort((a, b) => (a.id < b.id ? -1 : 1))
+ }
++
++export async function findCustomer(folder, id) {
++  const customer = (await readCustomers(folder)).find((one) => one.id === id)
++  if (!customer) throw new Problem(`there is no customer ${JSON.stringify(id ?? '')}`)
++  return customer
++}
+diff --git a/src/exact.mjs b/src/exact.mjs
+new file mode 100644
+index 0000000..4399ab2
+--- /dev/null
++++ b/src/exact.mjs
+@@ -0,0 +1,17 @@
++import { Problem } from './problem.mjs'
++
++// A fraction from a text such as "0.35", without floating-point numbers.
++export function fraction(text, name) {
++  const [, whole, digits = ''] = /^(\d+)(?:\.(\d{1,6}))?$/.exec(typeof text === 'string' ? text : '') ?? []
++  if (whole === undefined) throw new Problem(`${name} isn't a number with up to 6 digits after the point: ${JSON.stringify(text)}`)
++  return { top: BigInt(whole + digits), bottom: 10n ** BigInt(digits.length) }
++}
++
++// Divides and rounds to a whole number. Exactly half goes away from zero.
++export function divide(top, bottom) {
++  const size = top < 0n ? -top : top
++  const rounded = (2n * size + bottom) / (2n * bottom)
++  const result = Number(top < 0n ? -rounded : rounded) // BigInt has no -0
++  if (!Number.isSafeInteger(result)) throw new Problem('an amount is too large')
++  return result
++}
+diff --git a/src/months.mjs b/src/months.mjs
+new file mode 100644
+index 0000000..bddf061
+--- /dev/null
++++ b/src/months.mjs
+@@ -0,0 +1,11 @@
++import { Problem } from './problem.mjs'
++
++export function readMonth(text) {
++  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(text ?? '')) throw new Problem('name a month, such as 2027-01')
++  return text
++}
++
++// Months are in UTC.
++export function onlyFinished(month, now) {
++  if (readMonth(month) >= now.toISOString().slice(0, 7)) throw new Problem(`${month} isn't over yet`)
++}
+diff --git a/src/prices.mjs b/src/prices.mjs
+new file mode 100644
+index 0000000..d4706d6
+--- /dev/null
++++ b/src/prices.mjs
+@@ -0,0 +1,28 @@
++import { readFile } from 'node:fs/promises'
++import path from 'node:path'
++import { divide, fraction } from './exact.mjs'
++import { Problem } from './problem.mjs'
++
++export const readPrices = async (folder) => JSON.parse(await readFile(path.join(folder, 'prices.json'), 'utf8'))
++
++export function planOf(customer, prices) {
++  if (!Object.hasOwn(prices, customer.plan ?? '')) throw new Problem(`${customer.id} has the plan ${JSON.stringify(customer.plan)}, which isn't in prices.json`)
++  return prices[customer.plan]
++}
++
++// Fills the tiers one after the other and returns the lines of an invoice.
++export function priceLines(units, { monthly, tiers }) {
++  const lines = [{ kind: 'monthly', amount: monthly }]
++  let from = 0
++  for (const { upTo, price } of tiers) {
++    const count = Math.min(units, upTo ?? Infinity) - from
++    if (count <= 0) break
++    const { top, bottom } = fraction(price, 'a price')
++    lines.push({ kind: 'usage', units: count, price, amount: divide(BigInt(count) * top, bottom) })
++    from += count
++  }
++  if (from < units) throw new Problem('the last tier of a plan needs "upTo": null')
++  return lines
++}
++
++export const sum = (lines) => lines.reduce((total, { amount }) => total + amount, 0)
+diff --git a/test/helper.mjs b/test/helper.mjs
+new file mode 100644
+index 0000000..e1195bf
+--- /dev/null
++++ b/test/helper.mjs
+@@ -0,0 +1,40 @@
++import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
++import { tmpdir } from 'node:os'
++import path from 'node:path'
++import { main } from '../src/cli.mjs'
++
++export const PRICES = { basic: { monthly: 1900, tiers: [{ upTo: 1000, price: '0' }, { upTo: 10000, price: '0.35' }, { upTo: null, price: '0.125' }] } }
++
++// A data folder of its own with two customers. `usage` writes one file with the given
++// lines: [customer, units, time].
++export async function openFolder() {
++  const folder = await mkdtemp(path.join(tmpdir(), 'metering-'))
++  await mkdir(path.join(folder, 'usage'))
++  let files = 0
++  const data = {
++    folder,
++    time: '2027-02-03T10:00:00Z',
++    write: (name, value) => writeFile(path.join(folder, name), typeof value === 'string' ? value : JSON.stringify(value)),
++    usage: (...lines) => data.write(`usage/${String(++files).padStart(3, '0')}.csv`, ['id,time,customer,units', ...lines.map(([customer, units, time = '2027-01-10T10:00:00Z'], i) => `${files}-${i},${time},${customer},${units}`), ''].join('\n')),
++    async run(...args) {
++      const printed = []
++      const code = await main(args, { folder, now: () => new Date(data.time), print: (text) => printed.push(text) })
++      return { code, text: printed.join('\n') }
++    },
++    async json(...args) {
++      const { code, text } = await data.run(...args, '--json')
++      if (code !== 0) throw new Error(text)
++      return JSON.parse(text)
++    },
++    close: () => rm(folder, { recursive: true }),
++  }
++  await data.write('customers.json', [{ id: 'borealis', name: 'Borealis', plan: 'basic' }, { id: 'acme', name: 'Acme', plan: 'basic' }])
++  await data.write('prices.json', PRICES)
++  return data
++}
++
++export async function fails(data, ...args) {
++  const { code, text } = await data.run(...args)
++  if (code !== 1 || !/^Error: [^\n]+$/.test(text)) throw new Error(`expected an error, not ${code}: ${text}`)
++  return text
++}
+diff --git a/test/invoice.test.mjs b/test/invoice.test.mjs
+new file mode 100644
+index 0000000..bc49b56
+--- /dev/null
++++ b/test/invoice.test.mjs
+@@ -0,0 +1,42 @@
++import assert from 'node:assert/strict'
++import { afterEach, beforeEach, test } from 'node:test'
++import { divide } from '../src/exact.mjs'
++import { fails, openFolder, PRICES } from './helper.mjs'
++
++let data
++beforeEach(async () => (data = await openFolder()))
++afterEach(() => data.close())
++
++test('fills the tiers one after the other', async () => {
++  await data.usage(['acme', 11000], ['acme', 1000], ['borealis', 1001])
++  assert.deepEqual(await data.json('invoice', 'acme', '2027-01'), {
++    customer: 'acme',
++    month: '2027-01',
++    units: 12000,
++    lines: [{ kind: 'monthly', amount: 1900 }, { kind: 'usage', units: 1000, price: '0', amount: 0 }, { kind: 'usage', units: 9000, price: '0.35', amount: 3150 }, { kind: 'usage', units: 2000, price: '0.125', amount: 250 }],
++    total: 5300,
++  })
++  assert.equal((await data.json('invoice', 'borealis', '2027-01')).lines[2].amount, 0) // 0.35 cents
++  assert.equal((await data.json('invoice', 'acme', '2026-12')).total, 1900)
++  assert.match((await data.run('invoice', 'acme', '2027-01')).text, /9,000 units at 0\.35 cents +€31\.50\n[^]*Total +€53\.00$/)
++})
++test('rounds exactly', async () => {
++  await data.write('prices.json', { basic: { monthly: 0, tiers: [{ upTo: null, price: '1.005' }] } })
++  await data.usage(['acme', 100], ['borealis', 3000000000001])
++  assert.equal((await data.json('invoice', 'acme', '2027-01')).total, 101) // 100.5
++  assert.equal((await data.json('invoice', 'borealis', '2027-01')).total, 3015000000001)
++  assert.deepEqual([divide(-5n, 10n), divide(5n, 10n), divide(-4n, 10n)], [-1, 1, 0])
++  assert.throws(() => divide(10n ** 17n, 1n), /too large/)
++})
++test('explains what is wrong', async () => {
++  await fails(data, 'invoice', 'nobody', '2027-01')
++  await fails(data, 'invoice', 'acme')
++  assert.match(await fails(data, 'invoice', 'acme', '2027-02'), /isn't over/)
++  await data.usage(['acme', 5000])
++  await data.write('prices.json', { basic: { monthly: 0, tiers: [{ upTo: 1000, price: '1' }] } })
++  await fails(data, 'invoice', 'acme', '2027-01')
++  await data.write('prices.json', { basic: { monthly: 0, tiers: [{ upTo: null, price: 0.35 }] } })
++  await fails(data, 'invoice', 'acme', '2027-01')
++  await data.write('prices.json', { other: PRICES.basic })
++  await fails(data, 'invoice', 'acme', '2027-01')
++})

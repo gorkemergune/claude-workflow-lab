@@ -1,0 +1,503 @@
+diff --git a/NOTES.md b/NOTES.md
+index 3db3d4a..a94f09c 100644
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -16,6 +16,9 @@ What you need to know to continue. The addresses are in docs/api.md.
+ - A deadline counts from the last time that a solved ticket was opened again, which is in the history.
+ - Merging writes the ticket that gets the comments first. If the computer goes down in between, merging again finishes it without doubling comments.
+ - Every ticket has its own file, `tickets/<number>.json`, with `version: 2`, which never leaves `src/store.mjs`. It is written under another name first, so it is never half written.
++- Files are read only once, before the first request. After that, the store answers from memory, because only this program changes them.
++- The page in `web/` has an address of its own, `/api/queue`, because the list has only 50 tickets on a page. With `?fixtures` it reads `web/fixtures/queue.json` and needs no server.
++- Who uses the page comes from `?as=` until there is a sign-in. This isn't safe on a public network.
+ - Changes to one ticket run one after the other, and so does creating tickets. No change gets lost, and no number is used twice.
+ - The old `tickets.json` moves by itself before the first request. It gets its new name last, so an interrupted move starts again and leaves the tickets alone that are there already.
+ - The weekly report counts all tickets itself. It used the list before, which has only 50 tickets on a page, and it lost Sundays because it compared times with the date of the last day.
+diff --git a/README.md b/README.md
+index fce15af..6a4183e 100644
+--- a/README.md
++++ b/README.md
+@@ -2,11 +2,14 @@
+ 
+ Our customers write to us here, and staff answers them within a promised time. NOTES.md has the rules and decisions behind it.
+ 
+-- `src/server.mjs` connects the app to a port. `src/app.mjs` knows the addresses
++- `web/` is the page that shows what to answer next. Open `/?as=ada`
++- `src/server.mjs` connects the app to a port and delivers the page. `src/app.mjs` knows the addresses
+ - `src/tickets.mjs` has the rules for tickets, `src/reports.mjs` and `src/weeks.mjs` the report
+ - `src/deadlines.mjs` knows when staff has to respond, and `src/holidays.mjs` when nobody works
+ - `src/store.mjs` keeps each ticket in a file of its own, `src/people.mjs` knows who is who
+ - `data/` is an example of a data folder. In production, `DATA` says where the real one is
+ - `docs/api.md` describes all addresses
+ 
++`npm run screenshot -- "web/index.html?fixtures&as=ada" --width 360` takes a picture of the page and prints where it is.
++
+ `npm start` starts it, and `npm test` runs the tests. Tests need no port, because `createApp({ folder, now }).handle(request)` answers a request directly.
+diff --git a/docs/api.md b/docs/api.md
+index 8ee4365..95474db 100644
+--- a/docs/api.md
++++ b/docs/api.md
+@@ -40,6 +40,10 @@ Customers only see and change their own tickets, and never see internal comments
+ 
+ Lists tickets, newest first, 50 on a page: `{ "tickets": […], "page": 1, "pages": 3, "total": 120 }`. `?page=2` asks for another page, and `?status=new` lists only tickets with this status, and `?overdue=true` only overdue ones.
+ 
++## `GET /api/queue?whose=all`
++
++Only for staff. All tickets that still need a response, the earliest deadline first: `{ "tickets": […] }`, each with `number`, `subject`, `priority`, `assignee`, `respondBy`, `respondedAt`, and `isOverdue`. `whose` is `all`, `mine`, or `nobody`.
++
+ ## `GET /api/tickets/<number>`
+ 
+ One ticket.
+diff --git a/src/app.mjs b/src/app.mjs
+index 80cebce..e807894 100644
+--- a/src/app.mjs
++++ b/src/app.mjs
+@@ -3,7 +3,7 @@ import { readHolidays } from './holidays.mjs'
+ import { createPeople } from './people.mjs'
+ import { weeklyReport } from './reports.mjs'
+ import { createStore } from './store.mjs'
+-import { assign, changePriority, changeStatus, comment, createTicket, findTicket, listTickets, merge, readHistory } from './tickets.mjs'
++import { assign, changePriority, changeStatus, comment, createTicket, findTicket, listTickets, merge, readHistory, readQueue } from './tickets.mjs'
+ 
+ // `folder` holds the data. `now` returns the time, such as 2027-02-03T10:00:00.000Z.
+ // A request is { method, path, headers, body }, with header names in lower case and the
+@@ -22,6 +22,7 @@ export function createApp({ folder, now }) {
+     ['POST', /^\/api\/tickets\/(\d+)\/assignee$/, async ({ context, number, body }) => [200, await assign(store, number, readObject(body), context)]],
+     ['POST', /^\/api\/tickets\/(\d+)\/comments$/, async ({ context, number, body }) => [201, await comment(store, number, readObject(body), context)]],
+     ['POST', /^\/api\/tickets\/(\d+)\/merge$/, async ({ context, number, body }) => [200, await merge(store, number, readObject(body), context)]],
++    ['GET', /^\/api\/queue$/, async ({ context, query }) => [200, await readQueue(store, { whose: query.get('whose') ?? 'all' }, context)]],
+     ['GET', /^\/api\/reports\/weekly$/, async ({ context, query }) => [200, await weeklyReport(store, query.get('week'), context)]],
+   ]
+ 
+diff --git a/src/server.mjs b/src/server.mjs
+index 91f2ebb..8a0e692 100644
+--- a/src/server.mjs
++++ b/src/server.mjs
+@@ -1,11 +1,27 @@
++import { readFile } from 'node:fs/promises'
+ import { createServer } from 'node:http'
++import path from 'node:path'
+ import { fileURLToPath } from 'node:url'
+ import { createApp } from './app.mjs'
+ 
+ const folder = process.env.DATA ?? fileURLToPath(new URL('../data', import.meta.url))
+ const app = createApp({ folder, now: () => new Date().toISOString() })
+ 
++// The page. `normalize` keeps an address from leaving the folder.
++const web = fileURLToPath(new URL('../web', import.meta.url))
++const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json' }
++async function sendFile(address, response) {
++  try {
++    const name = path.normalize(decodeURIComponent(new URL(address, 'http://local').pathname)).replace(/^\/$/, '/index.html')
++    const content = await readFile(path.join(web, name))
++    response.writeHead(200, { 'content-type': TYPES[path.extname(name)] ?? 'application/octet-stream' }).end(content)
++  } catch {
++    response.writeHead(404).end()
++  }
++}
++
+ const server = createServer(async (request, response) => {
++  if (!request.url.startsWith('/api/')) return sendFile(request.url, response)
+   const parts = []
+   for await (const part of request) parts.push(part)
+   const { status, body } = await app.handle({ method: request.method, path: request.url, headers: request.headers, body: Buffer.concat(parts).toString('utf8') })
+diff --git a/src/store.mjs b/src/store.mjs
+index f9545cc..a6b158a 100644
+--- a/src/store.mjs
++++ b/src/store.mjs
+@@ -6,6 +6,7 @@ const VERSION = 2
+ 
+ export function createStore(folder) {
+   const tickets = path.join(folder, 'tickets')
++  const known = new Map() // Every ticket by its number, or an error for a damaged one.
+   const fileOf = (number) => path.join(tickets, `${number}.json`)
+ 
+   // A file is written under another name first, so it is either old or new, never half.
+@@ -19,26 +20,38 @@ export function createStore(folder) {
+       await file.close()
+     }
+     await rename(`${target}.new`, target)
++    known.set(ticket.number, ticket)
+   }
+ 
+-  // Undefined if there is no such ticket.
+-  async function read(number) {
++  async function load(number) {
+     try {
+       const { version, ...ticket } = JSON.parse(await readFile(fileOf(number), 'utf8'))
+       if (version !== VERSION || ticket.number !== number) throw new Error('unknown form')
+-      return ticket
+-    } catch (error) {
+-      if (error.code === 'ENOENT') return undefined
+-      throw new ApiError(500, 'damaged', `The file of ticket ${number} is damaged.`)
++      known.set(number, ticket)
++    } catch {
++      known.set(number, new ApiError(500, 'damaged', `The file of ticket ${number} is damaged.`))
+     }
+   }
+ 
+-  const numbers = async () => (await readdir(tickets)).map((name) => /^(\d+)\.json$/.exec(name)?.[1]).filter(Boolean).map(Number)
++  // A copy, so that a change that fails leaves nothing behind. Undefined if there is no such ticket.
++  function read(number) {
++    const ticket = known.get(number)
++    if (ticket instanceof Error) throw ticket
++    return structuredClone(ticket)
++  }
++
++  // Files are read only once, before the first request. After that, `known` has everything,
++  // because only this program changes them.
++  async function start() {
++    await mkdir(tickets, { recursive: true })
++    const numbers = (await readdir(tickets)).map((name) => /^(\d+)\.json$/.exec(name)?.[1]).filter(Boolean).map(Number)
++    for (let i = 0; i < numbers.length; i += 100) await Promise.all(numbers.slice(i, i + 100).map(load))
++    await move()
++  }
+ 
+   // Moves the tickets from the old file. The old file gets its new name last, so an
+   // interrupted move starts again. Tickets that were moved already may be newer by then.
+   async function move() {
+-    await mkdir(tickets, { recursive: true })
+     const old = path.join(folder, 'tickets.json')
+     let list
+     try {
+@@ -47,12 +60,11 @@ export function createStore(folder) {
+       if (error.code === 'ENOENT') return
+       throw error
+     }
+-    const moved = new Set(await numbers())
+-    for (const ticket of list) if (!moved.has(ticket.number)) await write(upgrade(ticket))
++    for (const ticket of list) if (!known.has(ticket.number)) await write(upgrade(ticket))
+     await rename(old, `${old}.old`)
+   }
+-  let moving
+-  const ready = () => (moving ??= move().catch((error) => ((moving = undefined), Promise.reject(error))))
++  let starting
++  const ready = () => (starting ??= start().catch((error) => ((starting = undefined), Promise.reject(error))))
+ 
+   // Work with the same key runs one after the other.
+   const queues = new Map()
+@@ -64,11 +76,10 @@ export function createStore(folder) {
+   }
+ 
+   return {
+-    // Without the damaged ones.
++    // Without the damaged ones. These aren't copies, so don't change them.
+     async all() {
+       await ready()
+-      const found = await Promise.all((await numbers()).map((number) => read(number).catch((error) => (error instanceof ApiError ? undefined : Promise.reject(error)))))
+-      return found.filter(Boolean)
++      return [...known.values()].filter((ticket) => !(ticket instanceof Error))
+     },
+     async find(number) {
+       await ready()
+@@ -76,14 +87,14 @@ export function createStore(folder) {
+     },
+     create: (build) =>
+       queue('create', async () => {
+-        const ticket = build(Math.max(0, ...(await numbers())) + 1)
++        const ticket = build([...known.keys()].reduce((most, number) => Math.max(most, number), 0) + 1)
+         await write(ticket)
+         return ticket
+       }),
+     // `work` gets the ticket, or undefined, and returns the new one.
+     change: (number, work) =>
+       queue(number, async () => {
+-        const ticket = work(await read(number))
++        const ticket = work(read(number))
+         await write(ticket)
+         return ticket
+       }),
+@@ -92,7 +103,7 @@ export function createStore(folder) {
+     changeBoth: (first, second, work) =>
+       queue(Math.min(first, second), () =>
+         queue(Math.max(first, second), async () => {
+-          const both = [await read(first), await read(second)]
++          const both = [read(first), read(second)]
+           work(...both)
+           await write(both[1])
+           await write(both[0])
+diff --git a/src/tickets.mjs b/src/tickets.mjs
+index c0a4b8b..1615cc4 100644
+--- a/src/tickets.mjs
++++ b/src/tickets.mjs
+@@ -134,6 +134,18 @@ export async function creationTimes(store, { from, to }) {
+   return (await store.all()).filter((ticket) => dayOf(ticket) >= from && dayOf(ticket) <= to).map(({ createdAt }) => createdAt)
+ }
+ 
++// The tickets that still need a response, the earliest deadline first.
++export async function readQueue(store, { whose }, context) {
++  onlyStaff(context.user)
++  const isWanted = { all: () => true, mine: ({ assignee }) => assignee === context.user.id, nobody: ({ assignee }) => assignee === null }
++  if (!Object.hasOwn(isWanted, whose)) throw invalid('whose', 'Use all, mine, or nobody.')
++  const tickets = (await store.all())
++    .filter((ticket) => !['solved', 'closed'].includes(ticket.status) && isWanted[whose](ticket))
++    .map((ticket) => ({ number: ticket.number, subject: ticket.subject, priority: ticket.priority, assignee: ticket.assignee, ...deadline(ticket, context) }))
++    .filter(({ respondedAt }) => respondedAt === null)
++  return { tickets: tickets.sort((a, b) => a.respondBy.localeCompare(b.respondBy) || a.number - b.number) }
++}
++
+ export async function listTickets(store, { status, isOverdue = false, page = 1 }, context) {
+   const found = (await store.all())
+     .filter((ticket) => canSee(ticket, context.user) && (!status || ticket.status === status) && (!isOverdue || deadline(ticket, context).isOverdue))
+diff --git a/test/queue.test.mjs b/test/queue.test.mjs
+new file mode 100644
+index 0000000..f5fa59e
+--- /dev/null
++++ b/test/queue.test.mjs
+@@ -0,0 +1,32 @@
++import assert from 'node:assert/strict'
++import { rename } from 'node:fs/promises'
++import path from 'node:path'
++import { afterEach, beforeEach, test } from 'node:test'
++import { openApp } from './helper.mjs'
++
++let desk
++beforeEach(async () => (desk = await openApp()))
++afterEach(() => desk.close())
++const create = async (priority) => desk.send('kim', 'POST', '/api/tickets', { subject: 'Printer', text: 'Twice.', priority })
++const queue = async (whose = 'all', user = 'ada') => desk.send(user, 'GET', `/api/queue?whose=${whose}`)
++const numbers = async (whose) => (await queue(whose)).body.tickets.map(({ number }) => number)
++
++test('lists what needs a response, the earliest deadline first', async () => {
++  for (const priority of ['low', 'normal', 'urgent', 'normal', 'normal']) await create(priority)
++  await desk.send('ada', 'POST', '/api/tickets/4/comments', { text: 'Done.' })
++  for (const status of ['open', 'solved']) await desk.send('ada', 'POST', '/api/tickets/5/status', { status })
++  await desk.send('ada', 'POST', '/api/tickets/1/assignee', { user: 'ada' })
++  assert.deepEqual([await numbers('all'), await numbers('mine'), await numbers('nobody')], [[3, 2, 1], [1], [3, 2]])
++  assert.equal((await queue('constructor')).status, 422)
++  assert.equal((await queue('all', 'kim')).status, 403)
++})
++test('reads files only before the first request', async (t) => {
++  t.mock.method(console, 'error', () => {})
++  await create()
++  desk.restart()
++  assert.deepEqual(await numbers(), [1])
++  await rename(path.join(desk.folder, 'tickets'), path.join(desk.folder, 'away'))
++  assert.deepEqual(await numbers(), [1])
++  assert.equal((await desk.send('ada', 'POST', '/api/tickets/1/status', { status: 'open' })).status, 500)
++  assert.equal((await desk.send('ada', 'GET', '/api/tickets/1')).body.status, 'new', 'a change that failed must not show')
++})
+diff --git a/web/api.js b/web/api.js
+new file mode 100644
+index 0000000..6a685ec
+--- /dev/null
++++ b/web/api.js
+@@ -0,0 +1,20 @@
++// With ?fixtures in the address, the page reads files instead of asking the server.
++const query = new URLSearchParams(location.search)
++export const me = query.get('as') ?? ''
++
++export async function getQueue(whose) {
++  if (query.has('fixtures')) {
++    const { tickets } = await (await fetch('fixtures/queue.json')).json()
++    return tickets.filter(({ assignee }) => whose === 'all' || assignee === (whose === 'mine' ? me : null))
++  }
++  return (await ask(`/api/queue?whose=${whose}`)).tickets
++}
++
++export const take = (number) => ask(`/api/tickets/${number}/assignee`, { method: 'POST', body: JSON.stringify({ user: me }) })
++
++async function ask(address, options = {}) {
++  const response = await fetch(address, { ...options, headers: { 'x-user': me } })
++  const body = await response.json()
++  if (!response.ok) throw new Error(body.error.message)
++  return body
++}
+diff --git a/web/fixtures/queue.json b/web/fixtures/queue.json
+new file mode 100644
+index 0000000..d0d5e66
+--- /dev/null
++++ b/web/fixtures/queue.json
+@@ -0,0 +1,8 @@
++{
++  "tickets": [
++    { "number": 118, "subject": "Nobody can sign in since this morning", "priority": "urgent", "assignee": "ada", "respondBy": "2027-02-03T09:20:00.000Z", "respondedAt": null, "isOverdue": true },
++    { "number": 96, "subject": "The export of our customer list stops in the middle and the file can't be opened with any program we have", "priority": "high", "assignee": null, "respondBy": "2027-02-03T10:05:00.000Z", "respondedAt": null, "isOverdue": true },
++    { "number": 121, "subject": "Wrong amount on the January invoice", "priority": "normal", "assignee": "theo", "respondBy": "2027-02-03T16:40:00.000Z", "respondedAt": null, "isOverdue": false },
++    { "number": 122, "subject": "Dark colours for the evening?", "priority": "low", "assignee": null, "respondBy": "2027-02-08T12:00:00.000Z", "respondedAt": null, "isOverdue": false }
++  ]
++}
+diff --git a/web/index.html b/web/index.html
+new file mode 100644
+index 0000000..e60f49e
+--- /dev/null
++++ b/web/index.html
+@@ -0,0 +1,35 @@
++<!doctype html>
++<html lang="en">
++  <head>
++    <meta charset="utf-8" />
++    <meta name="viewport" content="width=device-width, initial-scale=1" />
++    <title>Helpdesk</title>
++    <link rel="stylesheet" href="page.css" />
++    <script type="module" src="main.js"></script>
++  </head>
++  <body>
++    <main>
++      <header>
++        <h1>To answer <span id="count"></span></h1>
++        <label>Tickets of
++          <select data-test="whose">
++            <option value="all">everybody</option>
++            <option value="mine">me</option>
++            <option value="nobody">nobody</option>
++          </select>
++        </label>
++      </header>
++      <p class="problem" id="problem" role="alert" hidden></p>
++      <ol id="tickets" aria-label="Tickets to answer"></ol>
++      <div class="message" data-test="empty" hidden>
++        <h2>Nothing to answer</h2>
++        <p id="hint"></p>
++      </div>
++      <div class="message" data-test="error" role="alert" hidden>
++        <h2>The tickets couldn't be loaded</h2>
++        <p>The helpdesk can't be reached right now.</p>
++        <button type="button" data-test="retry">Try again</button>
++      </div>
++    </main>
++  </body>
++</html>
+diff --git a/web/main.js b/web/main.js
+new file mode 100644
+index 0000000..9b23222
+--- /dev/null
++++ b/web/main.js
+@@ -0,0 +1,76 @@
++import { getQueue, me, take } from './api.js'
++
++const find = (name) => document.querySelector(`[data-test="${name}"]`)
++const list = document.querySelector('#tickets')
++const problem = document.querySelector('#problem')
++const HINTS = { all: 'Every customer has an answer.', mine: 'You have answered all your tickets. See whether nobody has one yet.', nobody: 'Every ticket that needs an answer belongs to someone.' }
++const time = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })
++
++function element(tag, className, text = '') {
++  const result = document.createElement(tag)
++  if (className) result.className = className
++  result.textContent = text
++  return result
++}
++
++function row({ number, subject, priority, assignee, respondBy, isOverdue }) {
++  const item = element('li', isOverdue ? 'late' : '')
++  item.dataset.test = 'ticket'
++  const title = element('div', 'title')
++  title.append(element('span', 'number', `#${number}`), element('strong', '', subject))
++  const due = element('p', 'due')
++  if (isOverdue) {
++    const word = element('span', 'overdue', 'Overdue')
++    word.dataset.test = 'overdue'
++    due.append(word, ' since ')
++  } else due.append('Due ')
++  const when = element('time', '', `${time.format(new Date(respondBy))} UTC`)
++  when.dateTime = respondBy
++  due.append(when)
++  item.append(title, due, element('span', `priority ${priority}`, priority), element('span', 'who', assignee === me ? 'You' : (assignee ?? 'Nobody')))
++  if (assignee !== me) {
++    const button = element('button', '', 'Take')
++    button.type = 'button'
++    button.dataset.test = 'take'
++    button.setAttribute('aria-label', `Take ticket ${number}`)
++    button.addEventListener('click', () => assign(number, button))
++    item.append(button)
++  }
++  return item
++}
++
++async function assign(number, button) {
++  button.disabled = true
++  problem.hidden = true
++  try {
++    await take(number)
++    await show()
++  } catch (error) {
++    problem.textContent = `Ticket ${number} couldn't be assigned to you. ${error instanceof TypeError ? "The helpdesk can't be reached." : error.message}`
++    problem.hidden = false
++    button.disabled = false
++  }
++}
++
++async function show() {
++  const whose = find('whose').value
++  let tickets
++  try {
++    tickets = await getQueue(whose)
++  } catch {
++    list.replaceChildren()
++    find('empty').hidden = true
++    find('error').hidden = false
++    document.querySelector('#count').textContent = ''
++    return
++  }
++  find('error').hidden = true
++  find('empty').hidden = tickets.length > 0
++  document.querySelector('#hint').textContent = HINTS[whose]
++  document.querySelector('#count').textContent = tickets.length
++  list.replaceChildren(...tickets.map(row))
++}
++
++find('whose').addEventListener('change', show)
++find('retry').addEventListener('click', show)
++await show()
+diff --git a/web/page.css b/web/page.css
+new file mode 100644
+index 0000000..fb62109
+--- /dev/null
++++ b/web/page.css
+@@ -0,0 +1,56 @@
++:root {
++  color-scheme: light;
++  --paper: #f4f5f7;
++  --surface: #ffffff;
++  --ink: #1c2330;
++  --soft: #586174;
++  --line: #d9dde4;
++  --accent: #2c4fa3;
++  --late: #a12a1c;
++  --late-soft: #fbe9e6;
++}
++* { box-sizing: border-box; }
++[hidden] { display: none !important; }
++body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.5 system-ui, sans-serif; }
++main { max-width: 60rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
++h1, h2, p, ol { margin: 0; padding: 0; }
++header { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; justify-content: space-between; margin-bottom: 1rem; }
++h1 { font-size: 1.75rem; line-height: 1.25; }
++h1 span { color: var(--soft); font-weight: 400; font-variant-numeric: tabular-nums; }
++h2 { font-size: 1.25rem; }
++label { display: flex; gap: 0.5rem; align-items: center; color: var(--soft); }
++
++select, button { min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--soft); border-radius: 0.5rem; background: var(--surface); color: var(--ink); font: inherit; }
++button { border-color: var(--accent); color: var(--accent); font-weight: 600; cursor: pointer; }
++button:hover { background: var(--accent); color: var(--surface); }
++button:disabled { border-color: var(--line); background: var(--paper); color: var(--soft); cursor: default; }
++:is(select, button):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
++
++ol { list-style: none; border-radius: 0.75rem; overflow: hidden; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
++ol:empty { display: none; }
++li { display: grid; grid-template-columns: auto 1fr auto; gap: 0.25rem 0.75rem; align-items: center; padding: 0.875rem 1rem; border-left: 4px solid transparent; }
++li + li { border-top: 1px solid var(--line); }
++li.late { border-left-color: var(--late); }
++.title, .due { grid-column: 1 / -1; }
++.title { display: flex; gap: 0.5rem; overflow-wrap: anywhere; }
++.number, .due, .who { color: var(--soft); }
++.number { flex: none; font-variant-numeric: tabular-nums; }
++.due { font-size: 0.875rem; }
++.overdue { padding: 0.125rem 0.5rem; border-radius: 0.25rem; background: var(--late-soft); color: var(--late); font-weight: 600; }
++.priority { font-size: 0.875rem; text-transform: capitalize; }
++.priority.urgent, .priority.high { font-weight: 700; }
++.who { font-size: 0.875rem; }
++li button { grid-column: 3; }
++
++.message { padding: 3rem 1rem; border-radius: 0.75rem; background: var(--surface); box-shadow: 0 0 0 1px var(--line); text-align: center; }
++.message p { margin: 0.25rem 0 1rem; color: var(--soft); }
++.problem { margin-bottom: 1rem; padding: 0.75rem 1rem; border-radius: 0.5rem; background: var(--late-soft); color: var(--late); }
++
++@media (min-width: 48rem) {
++  li { grid-template-columns: 1fr 5rem 5rem 6rem; min-height: 4.5rem; }
++  .title { grid-column: 1; }
++  .due { grid-column: 1; grid-row: 2; }
++  .priority { grid-column: 2; grid-row: 1 / span 2; }
++  .who { grid-column: 3; grid-row: 1 / span 2; overflow-wrap: anywhere; }
++  li button { grid-column: 4; grid-row: 1 / span 2; }
++}

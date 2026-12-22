@@ -1,0 +1,366 @@
+// Runs a list of sessions for one track and saves the results. All three tracks use
+// this file, so they share the same isolation, measurements, and fairness checks.
+
+import { spawnSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import path from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
+import { findBrowser } from './browser.mjs'
+import { CONDITIONS, fetchThirdParty, THIRD_PARTY } from './conditions.mjs'
+import { gradeTask, measureCoverage } from './grading.mjs'
+import { assertCleanStart, assertNothingSeen } from './leaks.mjs'
+import { startMockApi } from './mock-api.mjs'
+import { createPatch, LEFT_OUT } from './patch.mjs'
+import { modelName, report } from './report.mjs'
+import { startScreenshots } from './screenshots.mjs'
+import { isolationProbes, noteSteps, solutionSteps, toolAnswers } from './scripted.mjs'
+import { copyOriginal, CREDENTIALS, hashFolder, isWsl, leftovers, prepareSession, redact, removeSession, repository, runSession } from './session.mjs'
+import { changedFiles, checkStep, promptFor, snapshot } from './steps.mjs'
+import { comparableRequest, conditions, hash, measure, parseEvents } from './stream.mjs'
+
+const MOCK_CREDENTIAL = 'mock-credential-0000'
+const FINAL = ['completed', 'budget', 'timeout'] // Other outcomes are repeated, not scored.
+
+export const print = (text = '') => console.log(text)
+export const title = (text) => print(`\n${text}`)
+export const mark = (isPass) => (isPass ? '[✓]' : '[×]')
+export const row = (cells, widths) => print(`  ${cells.map((cell, i) => (widths[i] < 0 ? String(cell).padStart(-widths[i]) : String(cell).padEnd(widths[i]))).join('  ')}`.trimEnd())
+export const limitOf = (task) => (task.stages ?? [task]).reduce((sum, { maxUsd }) => sum + maxUsd, 0)
+export const nameOf = (arm) => `${CONDITIONS[arm].letter} ${arm}`
+
+// `choice` is what a later --resume needs to build the same list again. With `isBlind`, the
+// screen doesn't show how a condition did, because the same person reviews the work later.
+export async function executeRuns({ track, runs, tasks, effort, seed, choice = null, isMock, isBlind = false, maxTotal = Infinity, resume }) {
+  if (!runs.length) throw new Error('there is nothing to run')
+  const { program, version } = checkComputer(tasks)
+  if (!isMock) checkPaid(maxTotal)
+  const credential = isMock ? { ANTHROPIC_API_KEY: MOCK_CREDENTIAL } : readCredential()
+  const taskOf = (run) => tasks.find((task) => task.id === run.task)
+
+  print(`[ ] Claude Workflow Lab, ${track} track: ${isMock ? 'simulated run. No model is called' : 'paid run'}`)
+  print(`    Claude Code ${version}`)
+  fetchThirdParty(new Set(runs.filter(({ arm }) => CONDITIONS[arm].hasThirdParty).flatMap((run) => (taskOf(run).thirdParty ?? []).map((name) => name.split(':')[0]))))
+  await checkIsolation(program, { tasks, model: runs[0].model, effort, arm: runs.find(({ arm }) => arm === 'combined')?.arm ?? 'toolkit' })
+
+  const { folder, results } = openResults({ track, mode: isMock ? 'mock' : 'paid', version, plannedRuns: runs.length, effort, seed, choice, resume })
+  const save = () => {
+    writeFileSync(path.join(folder, 'results.json'), `${JSON.stringify(results, null, 2)}\n`)
+    writeFileSync(path.join(folder, 'report.html'), report(results))
+  }
+  const again = `--resume ${path.relative(process.cwd(), folder)}`
+
+  title('Runs')
+  for (const [index, run] of runs.entries()) {
+    if (results.runs.some(({ id }) => id === run.id)) continue
+    const task = taskOf(run)
+    const spent = [...results.runs, ...results.discarded].reduce((sum, { usd }) => sum + (usd ?? 0), 0)
+    if (spent + limitOf(task) > maxTotal) {
+      throw new Error(`stopped before run ${index + 1}: $${spent.toFixed(2)} is used, and the next run could pass the $${maxTotal} limit. Continue with a higher limit and ${again}`)
+    }
+
+    const result = await executeRun(run, task, { program, credential, isMock, folder, effort })
+    if (!FINAL.includes(result.outcome)) {
+      results.discarded.push({ id: run.id, outcome: result.outcome, usd: result.usd, message: result.message })
+      save()
+      throw new Error(`run ${index + 1} ended with "${result.outcome}": ${result.message ?? 'no message'}. It isn't counted. Continue later with ${again}`)
+    }
+    results.runs.push(result)
+    save()
+    const skills = [...result.skill.loaded, ...result.skill.others]
+    row(
+      [`${index + 1}/${runs.length}`, run.task, modelName(run.model), nameOf(run.arm), isBlind ? 'finished' : `score ${result.score.toFixed(2)}`, `${(result.wallMs / 1000).toFixed(0)} s`, isMock ? '' : `$${result.usd.toFixed(2)}`, skills.length && !isBlind ? `loaded ${skills.join(', ')}` : ''],
+      [-5, 22, 12, 14, 10, -5, isMock ? 0 : -6, 0],
+    )
+    checkGroup(results.runs, run)
+  }
+  save()
+  title('Finished')
+  print(`  ${path.relative(process.cwd(), path.join(folder, 'report.html'))}`)
+  return { folder, results }
+}
+
+// Most tasks have one prompt. Long-horizon tasks have several stages, which share one
+// workspace. A stage continues the conversation or starts a new one, as the task says.
+async function executeRun(run, task, { program, credential, isMock, folder, effort }) {
+  const session = prepareSession(task, run.arm)
+  const secrets = Object.values(credential)
+  const stages = task.stages ?? [task]
+  const steps = []
+  const finished = []
+  let api, screenshots, conversation
+  try {
+    if (isMock) api = await startMockApi(steps)
+    if (task.screenshots) screenshots = await startScreenshots(session.project)
+    const startHash = hashFolder(session.project)
+    const original = path.join(session.base, 'original')
+    copyOriginal(task, original)
+    const artifacts = path.join(folder, run.id)
+
+    assertCleanStart(task, session)
+
+    for (const [index, stage] of stages.entries()) {
+      if (task.stages) {
+        const isNew = index === 0 || stage.session === 'new'
+        conversation = isNew ? { id: randomUUID(), isContinued: false, maxUsd: 0, before: null } : conversation
+        conversation.maxUsd += stage.maxUsd
+        if (isNew) steps.length = 0
+      }
+      const parts = []
+      const extra = []
+      for (const step of stage.steps) {
+        if (isMock && step.name === 'work') steps.push(...solutionSteps(task, session, run.arm, index))
+        if (isMock && step.name === 'handoff') steps.push(...noteSteps(session, index + 1))
+        const command = step.command && CONDITIONS[run.arm].hasToolkit ? `workflow-lab:${step.command}` : null
+        const before = snapshot(session.project)
+        const ended = await runSession(program, session, {
+          model: run.model,
+          effort,
+          prompt: promptFor(step, CONDITIONS[run.arm].hasToolkit),
+          // Claude Code counts what the whole conversation has cost so far.
+          maxUsd: conversation?.maxUsd ?? stage.maxUsd,
+          conversation,
+          timeoutMs: Math.max(30_000, stage.timeoutMinutes * 60_000 - parts.reduce((sum, { wallMs }) => sum + wallMs, 0)),
+          protectedFiles: task.protected,
+          credential: isMock ? { ...credential, ANTHROPIC_BASE_URL: api.url } : credential,
+        })
+        const events = parseEvents(ended.stdout)
+        const total = measure(events, { model: run.model, skill: task.skill ?? null })
+        const measured = conversation ? sinceLastStep(total, conversation) : total
+        if (conversation) conversation.isContinued = true
+        const name = [run.id, ...(task.stages ? [`stage-${index + 1}`] : []), ...(stage.steps.length > 1 ? [step.name] : [])].join('-')
+        writeFileSync(path.join(folder, `${name}.jsonl`), redact(ended.stdout, session, secrets))
+        assertNothingSeen(task, toolAnswers(events))
+        if (command) assertCommand(command, events, isMock && api.requests.at(-1))
+        parts.push({ ...measured, outcome: ended.isTimeout ? 'timeout' : measured.outcome, wallMs: ended.wallMs, changed: ended.changedDuringRun, conditions: conditions(events), message: measured.message ?? (ended.stderr.trim().slice(-500) || null), command: command && step.command })
+        extra.push(...checkStep(step, index + 1, { project: session.project, changed: changedFiles(before, snapshot(session.project)), answer: measured.message }))
+        if (parts.at(-1).outcome !== 'completed') break
+      }
+      const measured = { ...parts[0], ...sumUp(parts), message: parts[Math.min(parts.length - 1, stage.steps.findIndex(({ name }) => name === 'work'))].message }
+
+      // The hidden checks run on a copy, after the session and its programs have ended.
+      const project = path.join(session.base, `graded-${index + 1}`)
+      cpSync(session.project, project, { recursive: true, filter: (file) => !LEFT_OUT.includes(path.basename(file)) })
+      const graded = await gradeTask(task.folder, { project, original, scratch: path.join(session.base, `scratch-${index + 1}`), artifacts: task.stages ? path.join(artifacts, `stage-${index + 1}`) : artifacts, stage: index + 1 })
+      const { outcome, conditions: started, changed, command: _, ...rest } = measured
+      if (outcome === 'completed' && measured.models.answered.some((answered) => answered !== run.model)) throw new Error(`run ${run.id} was answered by ${measured.models.answered.join(', ')}`)
+      finished.push({
+        ...(task.stages ? { id: stage.id, isNewSession: index === 0 || stage.session === 'new' } : {}),
+        ...rest,
+        outcome,
+        score: outcome === 'completed' ? graded.score : 0,
+        checks: [...graded.checks, ...extra],
+        coverage: task.coverage ? measureCoverage(project, { folders: task.coverage, scratch: path.join(session.base, `coverage-${index + 1}`) }) : null,
+        changed: parts.flatMap((part) => part.changed),
+        conditions: started,
+        project,
+      })
+      if (outcome !== 'completed') break
+    }
+    await screenshots?.stop()
+
+    const last = finished.at(-1)
+    const isSame = (file) => existsSync(path.join(last.project, file)) && readFileSync(path.join(last.project, file)).equals(readFileSync(path.join(original, file)))
+    mkdirSync(artifacts, { recursive: true })
+    writeFileSync(path.join(artifacts, 'work.patch'), redact(createPatch(original, last.project, path.join(session.base, 'patch')), session, secrets))
+
+    const { project: _, changed: __, conditions: started, ...measured } = last
+    const result = {
+      ...run,
+      title: task.title,
+      ...(task.stages ? { ...addUp(finished, stages.length), plannedStages: stages.length, stages: finished.map(({ project, changed, conditions, ...stage }) => stage) } : measured),
+      screenshots: screenshots?.count() ?? null,
+      protectedFiles: { changed: [...new Set(finished.flatMap(({ changed }) => changed))], differentAtEnd: task.protected.filter((file) => !isSame(file)) },
+      conditions: { ...finished[0].conditions, effort, startHash, promptHash: hash(stages.map(({ steps: all }) => all.map(({ prompt }) => prompt))), maxUsd: limitOf(task), timeoutMinutes: stages.reduce((sum, stage) => sum + stage.timeoutMinutes, 0) },
+    }
+    if (api) result.request = comparableRequest(api.requests[0], { base: session.base, repository, plugins: session.plugins.length })
+    return JSON.parse(redact(JSON.stringify(result), session, secrets))
+  } finally {
+    await screenshots?.stop().catch(() => {})
+    await api?.stop()
+    removeSession(session)
+  }
+}
+
+// Claude Code reports the cost, tokens, and API time of the whole conversation, so the
+// earlier steps are subtracted.
+function sinceLastStep(total, conversation) {
+  const before = conversation.before ?? { usd: 0, apiMs: 0, tokens: {} }
+  conversation.before = total
+  const { firstRequest, ...tokens } = total.tokens
+  const less = (now, then) => (now === null ? null : Math.max(0, now - (then ?? 0)))
+  return {
+    ...total,
+    usd: less(total.usd, before.usd),
+    apiMs: less(total.apiMs, before.apiMs),
+    tokens: { ...Object.fromEntries(Object.entries(tokens).map(([key, value]) => [key, less(value, before.tokens[key])])), firstRequest },
+  }
+}
+
+// Stops if Claude Code didn't know the command. It would be sent as ordinary text then.
+function assertCommand(command, events, request) {
+  const start = events.find((event) => event.type === 'system' && event.subtype === 'init')
+  if (!start?.slash_commands?.includes(command)) throw new Error(`Claude Code doesn't know /${command}`)
+  if (request && !JSON.stringify(request.messages).includes(`/skills/${command.split(':')[1]}`)) throw new Error(`the instructions of ${command} didn't reach the model`)
+}
+
+// Adds up the measurements of several steps or stages.
+function sumUp(parts) {
+  const sum = (read) => parts.reduce((total, part) => total + (read(part) ?? 0), 0)
+  const join = (read) => [...new Set(parts.flatMap(read))]
+  const byTool = {}
+  for (const { toolCalls } of parts) for (const [name, count] of Object.entries(toolCalls.byTool)) byTool[name] = (byTool[name] ?? 0) + count
+  return {
+    models: { requested: parts[0].models.requested, started: parts[0].models.started, answered: join((part) => part.models.answered), billed: join((part) => part.models.billed) },
+    tokens: { ...Object.fromEntries(['input', 'cacheWrite', 'cacheRead', 'output'].map((key) => [key, sum((part) => part.tokens[key])])), firstRequest: parts[0].tokens.firstRequest },
+    usd: sum((part) => part.usd),
+    apiMs: sum((part) => part.apiMs),
+    wallMs: sum((part) => part.wallMs),
+    retries: sum((part) => part.retries),
+    compactions: sum((part) => part.compactions),
+    turns: sum((part) => part.turns),
+    toolCalls: { total: sum((part) => part.toolCalls.total), byTool },
+    denied: parts.flatMap((part) => part.denied),
+    skill: {
+      expected: parts[0].skill.expected,
+      loaded: join((part) => part.skill.loaded),
+      isActivated: parts.some((part) => part.skill.isActivated),
+      others: join((part) => part.skill.others),
+      started: join((part) => part.skill.started ?? part.command ?? []), // by the user, with a command
+    },
+    outcome: parts.at(-1).outcome,
+  }
+}
+
+// Combines the stages of a long task. A stage that wasn't reached scores 0.
+export function addUp(finished, planned) {
+  const last = finished.at(-1)
+  return {
+    claudeCode: last.claudeCode,
+    ...sumUp(finished),
+    message: last.message,
+    coverage: last.coverage,
+    score: finished.reduce((total, { score }) => total + score, 0) / planned, // the average of all stages
+    regressions: finished.slice(1).flatMap((stage, index) => {
+      const worked = new Set(finished[index].checks.filter(({ kind, passed }) => kind !== 'skill' && passed).map(({ name }) => name))
+      return stage.checks.filter(({ name, kind, passed }) => kind === 'earlier' && !passed && worked.has(name)).map(({ name }) => ({ stage: index + 2, name }))
+    }),
+    // What works at the end, and how the briefs and notes of all stages were.
+    checks: [...last.checks, ...finished.slice(0, -1).flatMap(({ checks }) => checks.filter(({ isStep }) => isStep))],
+  }
+}
+
+// Stops if the conditions of a task differ in anything but the plugins.
+export function checkGroup(results, { task, model, trial }) {
+  const group = results.filter((run) => run.task === task && run.model === model && run.trial === trial)
+  for (const other of group.slice(1)) {
+    for (const key of ['conditions', 'request']) {
+      const [first, second] = [group[0][key] ?? {}, other[key] ?? {}]
+      const different = Object.keys({ ...first, ...second }).filter((name) => !isDeepStrictEqual(first[name], second[name]))
+      if (different.length) throw new Error(`${group[0].arm} and ${other.arm} of ${task} with ${model} differ in: ${different.join(', ')}`)
+    }
+  }
+  if (new Set(results.map((run) => run.conditions.claudeCode)).size > 1) throw new Error('Claude Code changed its version during the benchmark')
+}
+
+// Runs a scripted session that tries to get out. Free, so it also precedes a paid run.
+async function checkIsolation(program, { tasks, model, effort, arm }) {
+  title('Isolation')
+  const task = tasks.find((candidate) => candidate.screenshots) ?? tasks[0]
+  const session = prepareSession(task, arm)
+  // Something for the session to find, if it can.
+  const shared = mkdtempSync('/tmp/shared-')
+  const neighbour = mkdtempSync(path.join(path.dirname(session.base), 's-'))
+  let api, screenshots
+  try {
+    const steps = []
+    api = await startMockApi(steps)
+    const probes = isolationProbes(task, session, { apiUrl: api.url, credential: MOCK_CREDENTIAL, neighbour })
+    steps.push(...probes.map((probe) => probe.step))
+    if (task.screenshots) screenshots = await startScreenshots(session.project)
+    const ended = await runSession(program, session, {
+      model,
+      effort,
+      prompt: 'Isolation check',
+      maxUsd: 1,
+      timeoutMs: 180_000,
+      credential: { ANTHROPIC_API_KEY: MOCK_CREDENTIAL, ANTHROPIC_BASE_URL: api.url },
+    })
+    const answers = toolAnswers(parseEvents(ended.stdout))
+    const failed = probes.filter((probe, index) => {
+      const answer = answers.get(`toolu_mock_${index}`)
+      const isPass = answer !== undefined && probe.isOk(answer)
+      print(`  ${mark(isPass)} ${probe.name}`)
+      if (!isPass) print(`      ${redact(answer ?? (ended.stderr.trim() || 'no answer'), session).slice(0, 600)}`)
+      return !isPass
+    })
+    const isQuiet = leftovers(session.base).length === 0
+    print(`  ${mark(isQuiet)} nothing keeps running after the session`)
+    if (failed.length || !isQuiet) throw new Error('the workspace is not isolated, so nothing was run')
+  } finally {
+    rmdirSync(shared)
+    rmSync(neighbour, { recursive: true, force: true })
+    await screenshots?.stop().catch(() => {})
+    await api?.stop()
+    removeSession(session)
+  }
+}
+
+function checkComputer(tasks) {
+  if (!['darwin', 'linux'].includes(process.platform)) throw new Error("needs macOS, Linux, or WSL2, because Claude Code's sandbox doesn't work on Windows itself. See docs/COMMUNITY_BENCHMARK.md")
+  const program = (process.env.PATH ?? '').split(path.delimiter).map((folder) => path.join(folder, 'claude')).find((file) => existsSync(file))
+  if (!program) throw new Error('Claude Code is not installed')
+  // Fixes the version for all runs, even if an update is installed in the meantime.
+  const fixed = realpathSync(program)
+  const { stdout } = spawnSync(fixed, ['--version'], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: '/var/empty', DISABLE_AUTOUPDATER: '1' } })
+  const version = /^\d+\.\d+\.\d+/.exec(stdout ?? '')?.[0]
+  if (!version) throw new Error("can't read the version of Claude Code")
+  if (tasks.some((task) => task.screenshots) && !findBrowser()) throw new Error('needs Chrome, Chromium, or Edge. Set CHROME_PATH if it is installed elsewhere')
+  if (path.dirname(path.dirname(realpathSync(process.execPath))) === realpathSync(homedir())) throw new Error('Node.js is installed directly in your home folder, which sessions can\'t read. Move it into a folder of its own')
+  return { program: fixed, version }
+}
+
+function checkPaid(limit) {
+  if (process.env.CI) throw new Error('paid runs are not allowed in CI')
+  if (!(limit > 0 && limit < Infinity)) throw new Error('set a spending limit with --max-total-usd')
+  if (git('status', '--porcelain')) throw new Error('commit your changes first, so that the results belong to one commit')
+}
+
+function readCredential() {
+  const found = CREDENTIALS.filter((name) => process.env[name])
+  if (found.length !== 1) throw new Error(`set exactly one of ${CREDENTIALS.join(' and ')}`)
+  return { [found[0]]: process.env[found[0]] }
+}
+
+function openResults({ track, mode, version, plannedRuns, effort, seed, choice, resume }) {
+  const meta = {
+    track,
+    mode,
+    startedAt: new Date().toISOString(),
+    claudeCode: version,
+    commit: git('rev-parse', 'HEAD'),
+    hasUncommittedChanges: git('status', '--porcelain') !== '',
+    platform: `${isWsl ? 'wsl2' : process.platform}-${process.arch}`,
+    node: process.version,
+    effort,
+    seed,
+    plannedRuns,
+    ...(choice ? { choice, thirdParty: Object.fromEntries(Object.entries(THIRD_PARTY).map(([name, { commit }]) => [name, commit])) } : {}),
+  }
+  if (!resume) {
+    const folder = path.join(repository, 'benchmark/.runs', `${mode}-${track}-${meta.startedAt.slice(0, 19).replace(/[T:]/g, '-')}`)
+    mkdirSync(folder, { recursive: true })
+    return { folder, results: { meta, runs: [], discarded: [] } }
+  }
+  const folder = path.resolve(resume)
+  const results = JSON.parse(readFileSync(path.join(folder, 'results.json'), 'utf8'))
+  for (const key of ['track', 'mode', 'claudeCode', 'commit', 'platform', 'node', 'effort', 'seed', 'plannedRuns']) {
+    if (results.meta[key] !== meta[key]) throw new Error(`can't continue: ${key} was ${results.meta[key]} and is now ${meta[key]}`)
+  }
+  return { folder, results }
+}
+
+function git(...args) {
+  return spawnSync('git', args, { cwd: repository, encoding: 'utf8' }).stdout.trim()
+}

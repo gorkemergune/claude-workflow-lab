@@ -1,0 +1,1 @@
+Our room page only shows bookings. Please make it possible to book a room and to cancel a booking, as docs/bookings.md describes: the server, the page, and tests for the server. Colleagues will mostly use it on their phones in front of the room.

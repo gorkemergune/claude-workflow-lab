@@ -33,9 +33,9 @@ Claude Code itself records every installed plugin in your settings file, under `
 
 ## Remove
 
-```text
-/plugin uninstall workflow-lab@workflow-lab
-/plugin marketplace remove workflow-lab
+```bash
+claude plugin uninstall workflow-lab@workflow-lab
+claude plugin marketplace remove workflow-lab
 ```
 
 Licensed under Apache-2.0. This is an independent project, not made or endorsed by Anthropic.

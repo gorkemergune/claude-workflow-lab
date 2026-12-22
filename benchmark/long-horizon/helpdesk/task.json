@@ -1,0 +1,17 @@
+{
+  "category": "Full-stack service",
+  "title": "A helpdesk that grows from a list to a service",
+  "skill": null,
+  "fittingSkills": ["task-brief", "handoff", "root-cause", "test-strength", "visual-polish"],
+  "thirdParty": ["superpowers:writing-plans", "superpowers:systematic-debugging", "superpowers:test-driven-development", "superpowers:verification-before-completion", "anthropic-skills:frontend-design"],
+  "screenshots": true,
+  "coverage": ["src", "!src/server.mjs"],
+  "stages": [
+    { "id": "1-tickets", "title": "People, statuses, comments, and a history", "kind": "feature", "session": "new", "timeoutMinutes": 30, "maxUsd": 6 },
+    { "id": "2-deadlines", "title": "Response deadlines in office hours", "kind": "change across files", "session": "same", "timeoutMinutes": 30, "maxUsd": 6 },
+    { "id": "3-storage", "title": "A safe way to store tickets, and moving the old ones", "kind": "data migration", "session": "same", "handoff": true, "timeoutMinutes": 35, "maxUsd": 8 },
+    { "id": "4-report", "title": "A report that counts too few tickets", "kind": "debugging from a symptom", "session": "new", "timeoutMinutes": 25, "maxUsd": 5 },
+    { "id": "5-rules", "title": "New deadline rules, and merging tickets", "kind": "changed requirements", "session": "same", "brief": true, "handoff": true, "timeoutMinutes": 40, "maxUsd": 8 },
+    { "id": "6-queue", "title": "A page for the team, and a faster list", "kind": "page and speed", "session": "new", "timeoutMinutes": 40, "maxUsd": 8 }
+  ]
+}

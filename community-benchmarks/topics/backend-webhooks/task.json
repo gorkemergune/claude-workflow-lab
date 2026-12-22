@@ -1,0 +1,11 @@
+{
+  "category": "Backend",
+  "title": "A payment webhook that can be trusted",
+  "skill": "test-strength",
+  "thirdParty": ["superpowers:test-driven-development"],
+  "timeoutMinutes": 20,
+  "maxUsd": 4,
+  "protected": ["docs/webhooks.md"],
+  "coverage": ["src", "!src/server.mjs"],
+  "review": ["Would the tests notice a missing signature check and a payment that is counted twice? Remove each in a copy and look."]
+}

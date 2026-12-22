@@ -18,7 +18,7 @@ jobs:
   repository:
     name: Repository checks (${{ matrix.os }}, Node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -58,7 +58,7 @@ jobs:
   benchmark:
     name: Benchmark rehearsal (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -102,5 +102,13 @@ jobs:
           sudo cp -R "$(dirname "$(dirname "$(command -v node)")")" /opt/node
           sudo chown -R "$USER" /opt/node
           echo /opt/node/bin >> "$GITHUB_PATH"
-      - run: npm install --global "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+      - name: Install Claude Code on Linux, as docs/WINDOWS.md describes it
+        if: runner.os == 'Linux'
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash -s "$CLAUDE_CODE_VERSION"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install Claude Code on macOS
+        if: runner.os == 'macOS'
+        run: npm install --global "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
       - run: npm run check:benchmark
+      - run: npm run check:tracks

@@ -1,90 +1,69 @@
-// Draws the demo in the README for each colour theme, once animated and once still.
-// The README shows the still image to people who asked their system for less motion.
+// Records the demo in the README as animated GIFs. Needs Chrome, Chromium, or Edge.
 // Usage: node scripts/demo.mjs
 //
-// The session is simulated. Its lines are written here and don't come from a model.
+// The page scripts/demo/index.html draws the demo and sets `window.demo`:
+//   { duration, still, sizes: { wide: { width, height }, phone: { width, height } }, seek(seconds) }
+// The session is simulated. Its text is written in that page and doesn't come from a model.
 
-import { writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { openBrowser } from '../benchmark/lib/browser.mjs'
+import { encodeGif } from './lib/gif.mjs'
+import { decodePng } from './lib/png.mjs'
 
-const THEMES = {
-  light: { canvas: '#ffffff', ink: '#20252a', soft: '#59636e', pass: '#006a58', fail: '#a33320', line: '#c8d0d5' },
-  dark: { canvas: '#0d1117', ink: '#e6edf3', soft: '#9faebb', pass: '#62d6b4', fail: '#ff9280', line: '#35414c' },
+const FRAME = 4 // hundredths of a second, so 25 frames a second
+const SCALE = 2 // sharp on high-resolution screens
+const PAGE = fileURLToPath(new URL('demo', import.meta.url))
+const ASSETS = fileURLToPath(new URL('../docs/assets', import.meta.url))
+
+export const DEMO_FILES = ['demo.gif', 'demo-still.gif', 'demo-phone.gif', 'demo-phone-still.gif']
+
+// Stored in every image, so that a test can tell when an image is out of date.
+export function demoVersion(page = PAGE) {
+  const hash = createHash('sha256')
+  for (const name of readdirSync(page).sort()) {
+    if (/\.(html|css|js)$/.test(name)) hash.update(readFileSync(path.join(page, name), 'utf8').replaceAll('\r\n', '\n'))
+  }
+  return `Simulated demo, ${hash.digest('hex').slice(0, 16)}`
 }
 
-const SECONDS = 16
-const WIDTH = 384 // At this size a phone shows the text almost as large as the page's own.
-const LEFT = 16
-const CHARACTER = 9 // The width is set for each line, so any fixed-width font fits.
+export async function recordDemo({ page: folder = PAGE, assets = ASSETS } = {}) {
+  const browser = await openBrowser(folder)
+  const comment = demoVersion(folder)
+  const written = []
+  mkdirSync(assets, { recursive: true })
+  try {
+    for (const name of ['wide', 'phone']) {
+      const probe = await browser.openPage('index.html', { width: name === 'wide' ? 1200 : 390, height: 400 })
+      const { duration, still, size } = await probe.evaluate('(name) => ({ duration: demo.duration, still: demo.still, size: demo.sizes[name] })', name)
+      await probe.close()
 
-// Each line appears at a time in seconds. `typing` shows it letter by letter.
-const LINES = [
-  { at: 0.3, y: 70, typing: 1.4, text: '$ claude plugin install workflow-lab \\' },
-  { at: 1.9, y: 94, typing: 0.6, text: '  --marketplace \\' },
-  { at: 2.7, y: 118, typing: 1.3, text: '  gorkemergune/claude-workflow-lab' },
-  { at: 4.4, y: 142, colour: 'soft', text: 'Installed plugin: workflow-lab' },
-  { at: 5.6, y: 182, typing: 1.8, text: '> Test that orders from $50 ship free' },
-  { at: 8, y: 214, colour: 'soft', text: 'Skill loaded by itself: test-strength' },
-  { at: 9, y: 238, colour: 'soft', text: 'Wrote test/shipping.test.js' },
-  { at: 10.4, y: 278, text: 'In a copy, change >= 50 to > 50' },
-  { at: 11.6, y: 302, mark: '×', colour: 'fail', text: 'FAIL  an order of $50 ships free' },
-  { at: 13.4, y: 342, text: 'In your project, nothing changed' },
-  { at: 14.6, y: 366, mark: '✓', colour: 'pass', text: 'PASS  an order of $50 ships free' },
-]
-const HEIGHT = 386
+      const page = await browser.openPage('index.html', { ...size, motion: 'no-preference', scale: SCALE })
+      await page.evaluate('async () => { await document.fonts.ready }')
+      const shoot = async (seconds) => {
+        await page.evaluate('(seconds) => demo.seek(seconds)', seconds)
+        return decodePng(await page.screenshot())
+      }
+      const save = (file, frames) => {
+        const [{ width, height }] = frames
+        const gif = encodeGif({ width, height, frames, comment })
+        writeFileSync(path.join(assets, file), gif)
+        written.push({ file, width, height, frames: frames.length, kilobytes: Math.round(gif.length / 1024) })
+      }
 
-const escape = (text) => text.replace(/[&<>]/g, (sign) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[sign])
-const percent = (seconds) => `${((seconds / SECONDS) * 100).toFixed(2)}%`
-const print = (x, y, text, attributes = '') =>
-  `<text x="${x}" y="${y}" textLength="${text.length * CHARACTER}" lengthAdjust="spacingAndGlyphs" xml:space="preserve"${attributes}>${escape(text)}</text>`
-
-export function drawDemo(theme, { isStill = false } = {}) {
-  const colours = THEMES[theme]
-  const styles = []
-  const drawn = LINES.map(({ at, y, text, typing, colour = 'ink', mark }, index) => {
-    styles.push(`@keyframes l${index}{0%,${percent(at)}{visibility:hidden}${percent(at + 0.01)},100%{visibility:visible}}`, `.l${index}{animation-name:l${index}}`)
-    const fill = ` fill="${colours[colour]}"`
-    if (mark) {
-      // Drawn as shapes, because not every font has these signs.
-      const [x, top] = [LEFT, y - 12]
-      const sign = mark === '✓' ? `M${x + 10} ${top + 8}l3.5 3.5 6-7.5` : `M${x + 10} ${top + 4}l7 7m0-7l-7 7`
-      const brackets = `M${x + 5} ${top}h-4v15h4M${x + 22} ${top}h4v15h-4`
-      return `<g class="l l${index}"><path d="${brackets}${sign}" fill="none" stroke="${colours[colour]}" stroke-width="1.6"/>${print(x + 4 * CHARACTER, y, text, `${fill} font-weight="600"`)}</g>`
+      const frames = []
+      for (let at = 0; at < Math.round(duration * 100); at += FRAME) frames.push({ ...(await shoot(at / 100)), delay: FRAME })
+      const prefix = name === 'wide' ? 'demo' : 'demo-phone'
+      save(`${prefix}.gif`, frames)
+      save(`${prefix}-still.gif`, [{ ...(await shoot(still)), delay: 0 }])
+      await page.close()
     }
-    if (!typing || isStill) return `<g class="l l${index}">${print(LEFT, y, text, fill)}</g>`
-
-    // A cover in the background colour moves right, one letter at a time.
-    const width = text.length * CHARACTER
-    styles.push(
-      `@keyframes t${index}{0%,${percent(at)}{transform:none;animation-timing-function:steps(${text.length - 2},end)}${percent(at + typing)},100%{transform:translateX(${width - 2 * CHARACTER}px)}}`,
-      `@keyframes c${index}{0%,${percent(at)}{visibility:hidden}${percent(at + 0.01)},${percent(at + typing)}{visibility:visible}${percent(at + typing + 0.2)},100%{visibility:hidden}}`,
-      `.t${index}{animation-name:t${index}}.c${index}{animation-name:c${index}}`,
-    )
-    const cover = `<g class="l t${index}"><rect x="${LEFT + 2 * CHARACTER}" y="${y - 17}" width="${width}" height="24" fill="${colours.canvas}"/><rect class="l c${index}" x="${LEFT + 2 * CHARACTER}" y="${y - 14}" width="8" height="18" fill="${colours.soft}"/></g>`
-    return `<g class="l l${index}">${print(LEFT, y, text, fill)}${cover}</g>`
-  })
-
-  const description = 'Simulated demo. One command installs the plugin. A request for a test loads the test-strength skill by itself. The skill breaks a copy of the code, where the new test fails, and the test passes in the unchanged project.'
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="${description}">
-<style>
-text{font:15px ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
-.label{font:600 14px system-ui,"Segoe UI",Helvetica,Arial,sans-serif}
-${isStill ? '' : `.l{animation:${SECONDS}s both}\n${styles.join('\n')}\n`}</style>
-<rect width="${WIDTH}" height="${HEIGHT}" fill="${colours.canvas}"/>
-<text class="label" x="${LEFT}" y="26" fill="${colours.soft}">Simulated demo</text>
-<path d="M${LEFT} 40.5H${WIDTH - LEFT}" stroke="${colours.line}"/>
-${drawn.join('\n')}
-</svg>
-`
+  } finally {
+    await browser.close()
+  }
+  return written
 }
 
-export const demos = Object.keys(THEMES).flatMap((theme) =>
-  [false, true].map((isStill) => ({
-    file: fileURLToPath(new URL(`../docs/assets/demo-${theme}${isStill ? '-still' : ''}.svg`, import.meta.url)),
-    image: drawDemo(theme, { isStill }),
-  })),
-)
-
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  for (const { file, image } of demos) writeFileSync(file, image)
-}
+if (import.meta.url === pathToFileURL(process.argv[1]).href) console.table(await recordDemo())

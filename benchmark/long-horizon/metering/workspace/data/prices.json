@@ -1,0 +1,10 @@
+{
+  "basic": {
+    "monthly": 1900,
+    "tiers": [
+      { "upTo": 1000, "price": "0" },
+      { "upTo": 10000, "price": "0.35" },
+      { "upTo": null, "price": "0.125" }
+    ]
+  }
+}

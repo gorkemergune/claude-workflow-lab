@@ -8,12 +8,15 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { homedir, tmpdir, userInfo } from 'node:os'
+import { homedir, release, tmpdir, userInfo } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { copyThirdParty, pluginsOf } from './conditions.mjs'
 
 export const repository = realpathSync(fileURLToPath(new URL('../..', import.meta.url)))
 export const TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Skill']
+// Ubuntu and other Linux systems inside Windows.
+export const isWsl = process.platform === 'linux' && /microsoft/i.test(release())
 export const CREDENTIALS = ['CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY']
 
 export function copyStart(task, folder) {
@@ -39,13 +42,15 @@ export function prepareSession(task, arm) {
   git(session.project, 'commit', '--quiet', '--message=Start')
   copyOriginal(task, session.project)
 
-  if (arm === 'toolkit') {
-    // Claude Code lets a session read its own plugins, so skills can open their extra files.
-    session.plugin = path.join(session.config, 'plugins', 'workflow-lab')
-    cpSync(path.join(repository, 'plugins/workflow-lab'), session.plugin, { recursive: true })
-  }
+  // Claude Code lets a session read its own plugins, so skills can open their extra files.
+  session.plugins = Object.entries(pluginsOf(arm, task.thirdParty)).map(([name, skills]) => {
+    const folder = path.join(session.config, 'plugins', name)
+    if (skills) copyThirdParty(name, skills, folder)
+    else cpSync(path.join(repository, 'plugins', name), folder, { recursive: true })
+    return { name, folder }
+  })
   session.settings = path.join(base, 'settings.json')
-  writeFileSync(session.settings, JSON.stringify(settings(), null, 2))
+  writeFileSync(session.settings, JSON.stringify(settings(session), null, 2))
   return session
 }
 
@@ -56,9 +61,22 @@ function git(folder, ...args) {
   if (run.status !== 0) throw new Error(`git ${args[0]} failed: ${run.stderr}`)
 }
 
-// The same for both arms and every model.
-export function settings() {
-  const closed = [...new Set([repository, homedir(), tmpdir(), '/tmp'].filter((folder) => existsSync(folder)).map((folder) => realpathSync(folder)))]
+// Node.js itself has to stay readable if it is installed in the home folder, for
+// example by nvm. Only its own folder is opened.
+export function openInHome() {
+  const [program, home] = [realpathSync(process.execPath), realpathSync(homedir())]
+  return program.startsWith(home + path.sep) ? [path.dirname(path.dirname(program))] : []
+}
+
+// The same for all conditions and every model. The folder that holds the sessions is closed
+// too, because the runner keeps graded copies there, and other sessions may be running.
+// Only the folders of this session are open. Claude Code keeps conversations in `projects`.
+// A task with several stages starts new sessions, and they must not read the earlier ones.
+export function settings({ base, project, home, temp, config }) {
+  const conversations = path.join(config, 'projects')
+  mkdirSync(conversations, { recursive: true })
+  // On Windows with WSL2, /mnt holds the Windows drives and /run/WSL starts Windows programs.
+  const closed = [...new Set([repository, homedir(), path.dirname(base), tmpdir(), '/tmp', ...(isWsl ? ['/mnt', '/run/WSL'] : [])].filter((folder) => existsSync(folder)).map((folder) => realpathSync(folder)))]
   const hidden = closed.filter((folder) => !closed.some((other) => folder.startsWith(other + path.sep)))
   return {
     permissions: { blockReadsOutsideWorkingDirectories: true, blockWritesOutsideWorkingDirectories: true },
@@ -68,13 +86,15 @@ export function settings() {
       allowUnsandboxedCommands: false,
       autoAllowBashIfSandboxed: true,
       credentials: { envVars: CREDENTIALS.map((name) => ({ name, mode: 'deny' })) },
-      filesystem: { denyRead: hidden },
+      filesystem: { denyRead: [...hidden, conversations], allowRead: [project, home, temp, config, ...openInHome()] },
       network: { allowedDomains: [], strictAllowlist: true },
     },
   }
 }
 
-export function command(session, { model, effort, prompt, maxUsd }) {
+// `conversation` is only used for tasks with several stages. It has an ID, and says
+// whether it continues.
+export function command(session, { model, effort, prompt, maxUsd, conversation }) {
   return [
     '--print',
     prompt,
@@ -88,9 +108,9 @@ export function command(session, { model, effort, prompt, maxUsd }) {
     '--permission-mode=dontAsk',
     `--tools=${TOOLS.join(',')}`,
     `--allowed-tools=${TOOLS.join(',')}`,
-    '--no-session-persistence',
+    ...(conversation ? [`--${conversation.isContinued ? 'resume' : 'session-id'}=${conversation.id}`] : ['--no-session-persistence']),
     `--max-budget-usd=${maxUsd}`,
-    ...(session.plugin ? [`--plugin-dir=${session.plugin}`] : []),
+    ...(session.plugins ?? []).map(({ folder }) => `--plugin-dir=${folder}`),
   ]
 }
 

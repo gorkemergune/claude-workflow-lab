@@ -1,0 +1,11 @@
+{
+  "category": "Algorithms",
+  "title": "The best connection through a timetable",
+  "skill": null,
+  "thirdParty": ["superpowers:test-driven-development"],
+  "timeoutMinutes": 20,
+  "maxUsd": 4,
+  "protected": ["docs/planner.md", "data/small.json"],
+  "coverage": ["src"],
+  "review": ["The code explains why it finds the best connection, and someone new could change a rule."]
+}

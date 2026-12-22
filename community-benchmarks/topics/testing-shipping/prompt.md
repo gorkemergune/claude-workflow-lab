@@ -1,0 +1,1 @@
+We're about to change our shipping prices, and src/shipping.mjs has almost no tests. Please write tests that would notice a mistake in any of the rules in docs/rules.md. If the code breaks one of the rules today, fix the code.

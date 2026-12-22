@@ -1,13 +1,14 @@
 # Architecture
 
-**Status:** approved by the maintainer on 2026-12-22. The foundation (M1) and the six skills (M2) are built. The benchmark runner and the three pilot tasks (M3) work with a simulated API. No model has run the skills yet. The evidence behind each decision is in [RESEARCH.md](RESEARCH.md).
+**Status:** approved by the maintainer on 2026-12-22. The foundation (M1) and the six skills (M2) are built. The runner and the tasks of all three benchmark tracks work with a simulated API. No model has run the skills yet. The evidence behind each decision is in [RESEARCH.md](RESEARCH.md).
 
 ## Overview
 
 | Part | Contents | Who uses it |
 | :- | :- | :- |
 | `workflow-lab` plugin | Six skills. Markdown only, no executable code | Everyone who installs the toolkit |
-| `benchmark/` | Tasks, a runner, and a report script | Maintainers and contributors |
+| `benchmark/` | The runner, and the tasks of the controlled and the long-horizon track | Maintainers |
+| `community-benchmarks/` | Eight topics, and results from team members and contributors | Anyone |
 | `scripts/` and `test/` | Checks that enforce the rules on this page | Contributors and CI |
 
 ```text
@@ -34,20 +35,31 @@ claude-workflow-lab/
 │   ├── skills/<name>/SKILL.md
 │   └── evals/                      * loading tests for `claude plugin eval`
 ├── benchmark/
-│   ├── plan.json                   # models, arms, and run counts
+│   ├── plan.json                   # models, arms, run counts, and approvals
+│   ├── third-party.json            # fixed versions of other authors' skills
 │   ├── loading-prompts.json        # practice requests for each automatic skill
-│   ├── run.mjs                     # plan, rehearsal, and paid runs
-│   ├── lib/                        # isolation, measurements, browser, grading, report
+│   ├── run.mjs                     # controlled track
+│   ├── long-horizon.mjs            # long-horizon track
+│   ├── community.mjs               # community track, for contributors
+│   ├── lib/                        # isolation, leak checks, measurements, browser, grading, review, report
 │   ├── tasks/<task-id>/            # prompt, starting files, and hidden checks
-│   └── results/                    * published runs, with raw data
+│   ├── long-horizon/<task-id>/     # the same, with six stages
+│   └── results/<track>/            * published runs of the two tracks above
+├── community-benchmarks/
+│   ├── topics/<topic-id>/          # brief, prompt, starting files, and hidden checks
+│   ├── results/                    # one folder for each submission
+│   └── verified.json               # the submissions whose scores were confirmed
 ├── scripts/
 │   ├── check.mjs                   # repository rules, needs only Node.js
+│   ├── check-community.mjs         # checks results from contributors
+│   ├── results.mjs                 # publishes runs, and writes RESULTS.md and the charts
 │   ├── claude-check.mjs            # validation and install test with Claude Code
-│   ├── demo.mjs                    # draws the animated demo in the README
+│   ├── demo.mjs                    # records the animated demo in the README
+│   ├── demo/                       # the page that the demo is recorded from
 │   └── lib/
 ├── test/
 ├── .github/workflows/ci.yml
-└── docs/                           # these documents, and images in assets/
+└── docs/                           # these documents, GUIDE.md for users, and images in assets/
 ```
 
 ## Skills
@@ -130,7 +142,7 @@ These figures come from `claude plugin details` on Claude Code 2.1.355 while sig
 
 The toolkit has no install script and nothing in it can edit files. It never changes permissions, model, effort, or `CLAUDE.md`.
 
-Claude Code itself keeps a record of every plugin a user installs. For this plugin it adds one entry under `enabledPlugins` and one under `extraKnownMarketplaces` in the user's `settings.json`, and may reorder the file. Uninstalling removes both entries but can leave the two keys empty. No plugin can avoid this. Someone who wants no change to `settings.json` can use the project copy or `--plugin-dir`.
+Claude Code itself keeps a record of every plugin a user installs. For this plugin it adds one entry under `enabledPlugins` and one under `extraKnownMarketplaces` in the user's `settings.json`, and may reorder the file. `claude plugin uninstall workflow-lab@workflow-lab` removes the first entry and `claude plugin marketplace remove workflow-lab` the second. The two keys can stay behind, empty. No plugin can avoid this. Someone who wants no change to `settings.json` can use the project copy or `--plugin-dir`.
 
 `scripts/claude-check.mjs` tests this on every pull request. It installs and removes the plugin in a temporary configuration that already has a model, effort level, permissions, another plugin, and `CLAUDE.md` files, and fails if any of them change.
 
@@ -158,8 +170,11 @@ Each decision can be reversed. The last column says what would make us reconside
 | D3 | The plugin may contain only Markdown | Users can review it quickly, and it can't change their setup | A skill needs a script to work |
 | D4 | `visual-polish` is about rendering and checking, not style advice | Style advice already exists in an official plugin | The benchmark shows that rendering adds nothing |
 | D5 | Use `claude plugin eval` for loading tests, and our own runner for outcomes | The built-in tool can't run hidden tests or fix the effort level | It gains custom graders |
-| D6 | Checks and runner are plain Node.js with no packages | Contributors get one tool to install, and users get none. The runner has grown to about 1,300 lines, more than the 600 first planned, mostly for isolation and rendered checks | The full evaluation needs much more code, or a package would replace most of it |
+| D6 | Checks and runner are plain Node.js with no packages | Contributors get one tool to install, and users get none. The runner has grown to about 2,500 lines, far more than the 600 first planned, mostly for isolation, grading, and three tracks | The full evaluation needs much more code, or a package would replace most of it |
 | D11 | Rehearse with the real Claude Code and a simulated API | Mock data alone would miss how Claude Code really behaves. Rehearsals already found a shared temporary folder, a blocked plugin file, and a setting that changed the permission mode | Claude Code offers its own offline mode |
+| D12 | Three tracks share one runner but never their results | Isolation and equal conditions are written and tested once. Mixing runs from different settings would produce numbers that mean nothing | A track needs a different kind of session |
+| D13 | Third-party skills are downloaded at a [fixed commit](THIRD_PARTY.md), without hooks | Nothing foreign is stored here, and everyone compares the same version | The comparison should cover complete plugins |
+| D14 | `task-brief` and `handoff` are compared with the same request in plain words | Asking only one side for a brief or a note would test the request, not the skill | Claude Code gets its own command for either |
 | D7 | CI has no credentials and can't call a model | Nobody can spend money through a pull request | A free way to test skills appears |
 | D8 | The minimum Claude Code version is 2.1.352 | It is the stable release and the oldest version tested | Someone tests an older one |
 | D9 | No skills for coding or code review | The built-in features cover them | A measured gap appears |
@@ -169,11 +184,11 @@ Each decision can be reversed. The last column says what would make us reconside
 
 | Level | What it checks | Command | Calls a model |
 | :- | :- | :- | :- |
-| Repository rules | Token limits, banned fields, loading prompts, links, private data, packages, CI safety, run counts | `npm run check` | No |
+| Repository rules | Token limits, banned fields, loading prompts, links, private data, packages, CI safety, run counts, tasks, and that the published figures match the data | `npm run check` | No |
 | Unit tests | Each rule catches the mistake it is meant to catch | `npm test` | No |
 | Plugin | Validation, install, uninstall, unchanged settings, and that every skill is found | `npm run check:claude` | No |
 | Skill loading | Right prompts load the skill, near misses don't | `claude plugin eval` | Yes |
-| Benchmark rehearsal | Isolation, equal conditions, measurements, and grading, with a simulated API | `npm run check:benchmark` | No |
+| Benchmark rehearsal | Isolation, equal conditions, measurements, and grading, with a simulated API | `npm run check:benchmark` for the controlled track, `npm run check:tracks` for the other two | No |
 | Outcome | Hidden checks, tokens, latency, and cost against plain Claude Code | `node benchmark/run.mjs --paid` | Yes |
 
 CI runs everything that doesn't call a model, once for each update of a pull request. A newer commit cancels the older run. Loading and outcome tests use a paid account and always need the maintainer's approval.
@@ -192,6 +207,7 @@ CI runs everything that doesn't call a model, once for each update of a pull req
 | The full evaluation costs too much | High | Fewer models, tasks, or trials | Measure cost in the 24-run pilot, then choose a size |
 | Visual quality is hard to grade | High | Unclear result for a core skill | Combine rendered checks with blind human choices |
 | `visual-polish` does no better than a one-line request | Medium | The skill isn't worth its cost | Compare it with that one line before release |
+| Community results are read as proof | Medium | Misleading claims | Keep them in their own section and chart, and say what was confirmed |
 | A skill loads when it shouldn't | Medium | Wasted tokens and odd behaviour | Test near-miss prompts and keep descriptions narrow |
 | Results differ between models | High | Misleading claims | Report each model separately and name it in every claim |
 | Claude Code changes | High | Broken features or outdated results | Record the version with every result |

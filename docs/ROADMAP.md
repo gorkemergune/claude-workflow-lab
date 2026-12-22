@@ -40,6 +40,22 @@ The pilot is the only paid evaluation planned for now, so it is also the first t
 
 **Decision point:** the maintainer uses the measured cost to choose the size of the full evaluation, or to stop.
 
+## Community benchmark (topics approved, not yet run)
+
+- [x] Eight [topics](../community-benchmarks/topics/README.md) with prompts, starting files, hidden checks, and reference solutions
+- [x] One command that runs four conditions, prepares a blind review, and writes the submission
+- [x] Topics approved by the maintainer
+- [ ] First results from team members
+
+It runs next to the milestones, and no milestone depends on it.
+
+## Long-horizon benchmark (design approved, not approved to run)
+
+- [x] Two [projects with six stages](LONG_HORIZON.md), rehearsed on macOS with a simulated API
+- [x] Briefs and notes for `task-brief` and `handoff`, with the same requests in every condition
+- [ ] A rehearsal in WSL2 on the maintainer's Windows desktop, with the [Windows guide](WINDOWS.md)
+- [ ] First paid run there, after approval of a model and a spending limit
+
 ## M4: Full evaluation (not approved)
 
 - Tune the skills with practice tasks and the loading prompts, then freeze them

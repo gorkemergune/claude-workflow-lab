@@ -1,0 +1,10 @@
+{
+  "category": "Debugging",
+  "title": "The shop sells more than it has",
+  "skill": "root-cause",
+  "thirdParty": ["superpowers:systematic-debugging"],
+  "timeoutMinutes": 15,
+  "maxUsd": 3,
+  "coverage": ["src"],
+  "review": ["The answer names the cause, and the evidence shown for it is convincing."]
+}

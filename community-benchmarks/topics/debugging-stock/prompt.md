@@ -1,0 +1,1 @@
+On Saturday we sold 14 desk lamps although only 12 were in stock. It only happens on busy days. My load test, which starts 50 orders at the same moment, always comes out right, so I'm not sure where to look. Please find out why this happens and fix it.

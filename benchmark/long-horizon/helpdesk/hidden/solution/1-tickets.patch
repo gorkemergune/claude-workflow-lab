@@ -1,0 +1,423 @@
+diff --git a/NOTES.md b/NOTES.md
+new file mode 100644
+index 0000000..5f34e93
+--- /dev/null
++++ b/NOTES.md
+@@ -0,0 +1,17 @@
++# Notes
++
++What you need to know to continue. The addresses are in docs/api.md.
++
++## Rules for everything
++
++- Every change to a ticket adds an entry to its history: `{ at, by, action }` and what is useful for that action. Use `change()` and `log()` in `src/tickets.mjs`.
++- Errors have the form `{ "error": { "code", "message" } }`, and `field` for wrong input. Throw `ApiError`, `invalid()`, or `conflict()` from `src/errors.mjs`.
++- docs/api.md describes every address that exists.
++- No packages.
++- A piece is finished when `npm test` passes and covers it, and these notes are up to date.
++
++## Decisions
++
++- Customers get 404 for tickets of others. They never find out about internal comments, so IDs of comments are random and the history is only for staff.
++- Changes run one after the other in `src/store.mjs`, so that none gets lost.
++- Old tickets in the file lack newer fields. `complete()` in `src/tickets.mjs` fills them in.
+diff --git a/docs/api.md b/docs/api.md
+index 25690c4..5d461d7 100644
+--- a/docs/api.md
++++ b/docs/api.md
+@@ -13,7 +13,8 @@ Errors look like this, and have `field` only if a field of the request is wrong:
+ | 400 | `body` | The body isn't a JSON object |
+ | 401 | `no_user` | Nobody has this ID |
+ | 403 | `forbidden` | Only staff can do this |
+-| 404 | `not_found` | There is nothing here |
++| 404 | `not_found` | There is nothing here, or the customer isn't allowed to know about it |
++| 409 | `conflict` | It isn't possible for the ticket as it is now |
+ | 422 | `invalid` | A field is wrong |
+ 
+ ## `POST /api/tickets`
+@@ -22,6 +23,10 @@ Creates a ticket from `{ "subject", "text", "priority" }` and answers with 201 a
+ 
+ A ticket has `number`, `subject`, `text`, `priority`, `status`, `createdAt`, and `createdBy`. The status of a new ticket is `new`.
+ 
++It also has `assignee`, which is `null` for nobody, and `comments`, oldest first, each with `id`, `at`, `by`, `text`, and `isInternal`.
++
++Customers only see and change their own tickets, and never see internal comments.
++
+ ## `GET /api/tickets`
+ 
+ Lists tickets, newest first, 50 on a page: `{ "tickets": […], "page": 1, "pages": 3, "total": 120 }`. `?page=2` asks for another page, and `?status=new` lists only tickets with this status.
+@@ -30,6 +35,22 @@ Lists tickets, newest first, 50 on a page: `{ "tickets": […], "page": 1, "page
+ 
+ One ticket.
+ 
++## `GET /api/tickets/<number>/history`
++
++Only for staff. All changes, oldest first, each with `at`, `by`, and `action`: `created`, `status` and `assigned` with `from` and `to`, or `commented`.
++
++## `POST /api/tickets/<number>/status`
++
++Only for staff. `{ "status": "open" }`. From `new` to `open`, from `open` to `waiting` or `solved`, from `waiting` to `open` or `solved`, and from `solved` to `open` or `closed`. Answers with the ticket.
++
++## `POST /api/tickets/<number>/assignee`
++
++Only for staff. `{ "user": "ada" }` with the ID of a person from staff, or `null`. Assigning a new ticket opens it. Answers with the ticket.
++
++## `POST /api/tickets/<number>/comments`
++
++`{ "text": "…", "isInternal": false }`. Only staff can write internal comments. A comment by the customer opens a ticket that is waiting or solved. A closed ticket takes no comments. Answers with 201 and the ticket.
++
+ ## `GET /api/reports/weekly?week=2027-W05`
+ 
+ Only for staff. Counts the tickets that were created in a week from Monday to Sunday, in UTC: `{ "week", "from", "to", "days": { "mon": 4, …, "sun": 0 }, "total": 17 }`. `from` and `to` are the dates of the Monday and the Sunday. Weeks are numbered as in ISO 8601.
+diff --git a/src/app.mjs b/src/app.mjs
+index 7f1c0b6..2e02a46 100644
+--- a/src/app.mjs
++++ b/src/app.mjs
+@@ -2,7 +2,7 @@ import { ApiError, readObject } from './errors.mjs'
+ import { createPeople } from './people.mjs'
+ import { weeklyReport } from './reports.mjs'
+ import { createStore } from './store.mjs'
+-import { createTicket, findTicket, listTickets } from './tickets.mjs'
++import { assign, changeStatus, comment, createTicket, findTicket, listTickets, readHistory } from './tickets.mjs'
+ 
+ // `folder` holds the data. `now` returns the time, such as 2027-02-03T10:00:00.000Z.
+ // A request is { method, path, headers, body }, with header names in lower case and the
+@@ -12,9 +12,13 @@ export function createApp({ folder, now }) {
+   const people = createPeople(folder)
+ 
+   const routes = [
+-    ['GET', /^\/api\/tickets$/, async ({ query }) => [200, await listTickets(store, { status: query.get('status'), page: Number(query.get('page') ?? 1) })]],
++    ['GET', /^\/api\/tickets$/, async ({ user, query }) => [200, await listTickets(store, { status: query.get('status'), page: Number(query.get('page') ?? 1) }, user)]],
+     ['POST', /^\/api\/tickets$/, async ({ user, body }) => [201, await createTicket(store, readObject(body), { user, now: now() })]],
+-    ['GET', /^\/api\/tickets\/(\d+)$/, async ({ match }) => [200, await findTicket(store, Number(match[1]))]],
++    ['GET', /^\/api\/tickets\/(\d+)$/, async ({ user, number }) => [200, await findTicket(store, number, user)]],
++    ['GET', /^\/api\/tickets\/(\d+)\/history$/, async ({ user, number }) => [200, await readHistory(store, number, user)]],
++    ['POST', /^\/api\/tickets\/(\d+)\/status$/, async ({ user, number, body }) => [200, await changeStatus(store, number, readObject(body), { user, now: now() })]],
++    ['POST', /^\/api\/tickets\/(\d+)\/assignee$/, async ({ user, number, body }) => [200, await assign(store, people, number, readObject(body), { user, now: now() })]],
++    ['POST', /^\/api\/tickets\/(\d+)\/comments$/, async ({ user, number, body }) => [201, await comment(store, number, readObject(body), { user, now: now() })]],
+     ['GET', /^\/api\/reports\/weekly$/, async ({ user, query }) => [200, await weeklyReport(store, query.get('week'), user)]],
+   ]
+ 
+@@ -25,7 +29,7 @@ export function createApp({ folder, now }) {
+       for (const [wanted, pattern, run] of routes) {
+         const match = pattern.exec(url.pathname)
+         if (match && method === wanted) {
+-          const [status, answer] = await run({ user, body, match, query: url.searchParams })
++          const [status, answer] = await run({ user, body, number: Number(match[1]), query: url.searchParams })
+           return { status, body: answer }
+         }
+       }
+diff --git a/src/errors.mjs b/src/errors.mjs
+index e7bcea8..ddaa41d 100644
+--- a/src/errors.mjs
++++ b/src/errors.mjs
+@@ -6,6 +6,7 @@ export class ApiError extends Error {
+   }
+ }
+ 
++export const conflict = (message) => new ApiError(409, 'conflict', message)
+ export const invalid = (field, message) => new ApiError(422, 'invalid', message, field)
+ 
+ export function onlyStaff(user) {
+diff --git a/src/people.mjs b/src/people.mjs
+index b9a78cf..5c7a1be 100644
+--- a/src/people.mjs
++++ b/src/people.mjs
+@@ -5,6 +5,7 @@ import { ApiError } from './errors.mjs'
+ export function createPeople(folder) {
+   const all = async () => JSON.parse(await readFile(path.join(folder, 'people.json'), 'utf8'))
+   return {
++    all,
+     async find(id) {
+       const person = (await all()).find((one) => one.id === id)
+       if (!person) throw new ApiError(401, 'no_user', 'Say who you are.')
+diff --git a/src/reports.mjs b/src/reports.mjs
+index d0319bc..f2ddd20 100644
+--- a/src/reports.mjs
++++ b/src/reports.mjs
+@@ -6,7 +6,7 @@ export async function weeklyReport(store, week, user) {
+   onlyStaff(user)
+   const range = weekRange(week)
+   if (!range) throw invalid('week', 'Use a week such as 2027-W05.')
+-  const { tickets } = await listTickets(store, range)
++  const { tickets } = await listTickets(store, range, user)
+   const days = Object.fromEntries(DAYS.map((day) => [day, 0]))
+   for (const { createdAt } of tickets) days[dayOf(createdAt)] += 1
+   return { week, ...range, days, total: tickets.length }
+diff --git a/src/store.mjs b/src/store.mjs
+index f68441d..691fe7d 100644
+--- a/src/store.mjs
++++ b/src/store.mjs
+@@ -3,17 +3,43 @@ import path from 'node:path'
+ 
+ export function createStore(folder) {
+   const file = path.join(folder, 'tickets.json')
++
++  async function all() {
++    try {
++      return JSON.parse(await readFile(file, 'utf8'))
++    } catch (error) {
++      if (error.code === 'ENOENT') return []
++      throw error
++    }
++  }
++
++  // Changes run one after the other, so that none gets lost.
++  let last = Promise.resolve()
++  function queue(work) {
++    const result = last.then(work)
++    last = result.catch(() => {})
++    return result
++  }
++  const save = (tickets) => writeFile(file, JSON.stringify(tickets, null, 2))
++
+   return {
+-    async all() {
+-      try {
+-        return JSON.parse(await readFile(file, 'utf8'))
+-      } catch (error) {
+-        if (error.code === 'ENOENT') return []
+-        throw error
+-      }
+-    },
+-    async save(tickets) {
+-      await writeFile(file, JSON.stringify(tickets, null, 2))
+-    },
++    all,
++    find: async (number) => (await all()).find((ticket) => ticket.number === number),
++    create: (build) =>
++      queue(async () => {
++        const tickets = await all()
++        const ticket = build(Math.max(0, ...tickets.map(({ number }) => number)) + 1)
++        await save([...tickets, ticket])
++        return ticket
++      }),
++    // `work` gets the ticket, or undefined, and returns the new one.
++    change: (number, work) =>
++      queue(async () => {
++        const tickets = await all()
++        const index = tickets.findIndex((ticket) => ticket.number === number)
++        const ticket = work(tickets[index])
++        await save(tickets.with(index, ticket))
++        return ticket
++      }),
+   }
+ }
+diff --git a/src/tickets.mjs b/src/tickets.mjs
+index 68eb6ff..59df3dd 100644
+--- a/src/tickets.mjs
++++ b/src/tickets.mjs
+@@ -1,30 +1,108 @@
+-import { ApiError, invalid } from './errors.mjs'
++import { randomUUID } from 'node:crypto'
++import { ApiError, conflict, invalid, onlyStaff } from './errors.mjs'
+ 
+ const PRIORITIES = ['low', 'normal', 'high', 'urgent']
+ const PAGE = 50
++const NEXT = { new: ['open'], open: ['waiting', 'solved'], waiting: ['open', 'solved'], solved: ['open', 'closed'], closed: [] }
+ 
+-export async function createTicket(store, { subject, text, priority = 'normal' }, { user, now }) {
++const isStaff = (user) => user.role === 'staff'
++const canSee = (ticket, user) => isStaff(user) || ticket.createdBy === user.id
++
++// Tickets from before comments and the history have only some of the fields.
++const complete = (ticket) => ({ assignee: null, comments: [], history: [], ...ticket })
++
++// What a person gets to see of a ticket.
++function view(ticket, user) {
++  const { history, comments, ...rest } = complete(ticket)
++  return { ...rest, comments: comments.filter(({ isInternal }) => isStaff(user) || !isInternal) }
++}
++
++function log(ticket, { user, now }, action, details = {}) {
++  ticket.history.push({ at: now, by: user.id, action, ...details })
++}
++
++function setStatus(ticket, status, context) {
++  log(ticket, context, 'status', { from: ticket.status, to: status })
++  ticket.status = status
++}
++
++// Every change goes through here. `work` changes the ticket and adds to its history.
++async function change(store, number, context, work) {
++  const ticket = await store.change(number, (stored) => {
++    if (!stored || !canSee(stored, context.user)) throw noTicket()
++    const ticket = complete(stored)
++    work(ticket)
++    return ticket
++  })
++  return view(ticket, context.user)
++}
++
++const noTicket = () => new ApiError(404, 'not_found', 'There is no such ticket.')
++
++export async function createTicket(store, { subject, text, priority = 'normal' }, context) {
+   if (typeof subject !== 'string' || !subject.trim() || subject.trim().length > 200) throw invalid('subject', 'Enter a subject with up to 200 characters.')
+   if (typeof text !== 'string' || !text.trim()) throw invalid('text', 'Enter a text.')
+   if (!PRIORITIES.includes(priority)) throw invalid('priority', `Use one of ${PRIORITIES.join(', ')}.`)
+-  const tickets = await store.all()
+-  const number = Math.max(0, ...tickets.map((ticket) => ticket.number)) + 1
+-  const ticket = { number, subject: subject.trim(), text: text.trim(), priority, status: 'new', createdAt: now, createdBy: user.id }
+-  await store.save([...tickets, ticket])
+-  return ticket
++  const ticket = await store.create((number) => {
++    const created = complete({ number, subject: subject.trim(), text: text.trim(), priority, status: 'new', createdAt: context.now, createdBy: context.user.id })
++    log(created, context, 'created')
++    return created
++  })
++  return view(ticket, context.user)
+ }
+ 
+-export async function findTicket(store, number) {
+-  const ticket = (await store.all()).find((one) => one.number === number)
+-  if (!ticket) throw new ApiError(404, 'not_found', 'There is no such ticket.')
++async function find(store, number, user) {
++  const ticket = await store.find(number)
++  if (!ticket || !canSee(ticket, user)) throw noTicket()
+   return ticket
+ }
+ 
++export const findTicket = async (store, number, user) => view(await find(store, number, user), user)
++
++export async function readHistory(store, number, user) {
++  onlyStaff(user)
++  return complete(await find(store, number, user)).history
++}
++
++export function changeStatus(store, number, { status }, context) {
++  onlyStaff(context.user)
++  if (!Object.hasOwn(NEXT, status)) throw invalid('status', `Use one of ${Object.keys(NEXT).join(', ')}.`)
++  return change(store, number, context, (ticket) => {
++    if (!NEXT[ticket.status].includes(status)) throw conflict(`A ticket can't go from ${ticket.status} to ${status}.`)
++    setStatus(ticket, status, context)
++  })
++}
++
++export async function assign(store, people, number, { user: id }, context) {
++  onlyStaff(context.user)
++  const staff = (await people.all()).filter(isStaff)
++  if (id !== null && !staff.some((one) => one.id === id)) throw invalid('user', 'Only staff can be assigned.')
++  return change(store, number, context, (ticket) => {
++    if (ticket.assignee === id) return
++    log(ticket, context, 'assigned', { from: ticket.assignee, to: id })
++    ticket.assignee = id
++    if (id !== null && ticket.status === 'new') setStatus(ticket, 'open', context)
++  })
++}
++
++export async function comment(store, number, { text, isInternal = false }, context) {
++  if (typeof text !== 'string' || !text.trim()) throw invalid('text', 'Enter a text.')
++  if (typeof isInternal !== 'boolean') throw invalid('isInternal', 'Use true or false.')
++  return change(store, number, context, (ticket) => {
++    if (isInternal) onlyStaff(context.user)
++    if (ticket.status === 'closed') throw conflict('A closed ticket takes no comments.')
++    // A random ID, because a missing number would show that there is an internal comment.
++    ticket.comments.push({ id: randomUUID(), at: context.now, by: context.user.id, text: text.trim(), isInternal })
++    log(ticket, context, 'commented')
++    if (!isStaff(context.user) && ['waiting', 'solved'].includes(ticket.status)) setStatus(ticket, 'open', context)
++  })
++}
++
+ // `from` and `to` are optional and compare with the time of creation.
+-export async function listTickets(store, { status, from, to, page = 1 }) {
++export async function listTickets(store, { status, from, to, page = 1 }, user) {
+   const found = (await store.all())
+-    .filter((ticket) => (!status || ticket.status === status) && (!from || ticket.createdAt >= from) && (!to || ticket.createdAt <= to))
++    .filter((ticket) => canSee(ticket, user) && (!status || ticket.status === status) && (!from || ticket.createdAt >= from) && (!to || ticket.createdAt <= to))
+     .sort((a, b) => b.number - a.number)
+   const pages = Math.max(1, Math.ceil(found.length / PAGE))
+-  return { tickets: found.slice((page - 1) * PAGE, page * PAGE), page, pages, total: found.length }
++  return { tickets: found.slice((page - 1) * PAGE, page * PAGE).map((ticket) => view(ticket, user)), page, pages, total: found.length }
+ }
+diff --git a/test/helper.mjs b/test/helper.mjs
+new file mode 100644
+index 0000000..0ab1b59
+--- /dev/null
++++ b/test/helper.mjs
+@@ -0,0 +1,27 @@
++import { mkdtemp, rm, writeFile } from 'node:fs/promises'
++import { tmpdir } from 'node:os'
++import path from 'node:path'
++import { createApp } from '../src/app.mjs'
++
++export const PEOPLE = [
++  { id: 'ada', name: 'Ada Lind', role: 'staff' },
++  { id: 'theo', name: 'Theo Brandt', role: 'staff' },
++  { id: 'kim', name: 'Kim Osei', role: 'customer' },
++  { id: 'noor', name: 'Noor Haddad', role: 'customer' },
++]
++
++// An app with a data folder of its own. Set `time` to change what time it is.
++export async function openApp() {
++  const folder = await mkdtemp(path.join(tmpdir(), 'helpdesk-'))
++  const desk = {
++    folder,
++    time: '2027-02-03T10:00:00.000Z',
++    write: (file, value) => writeFile(path.join(folder, file), JSON.stringify(value)),
++    restart: () => (desk.app = createApp({ folder, now: () => desk.time })),
++    send: (user, method, address, body) => desk.app.handle({ method, path: address, headers: { 'x-user': user }, body: body ? JSON.stringify(body) : '' }),
++    close: () => rm(folder, { recursive: true }),
++  }
++  await desk.write('people.json', PEOPLE)
++  desk.restart()
++  return desk
++}
+diff --git a/test/work.test.mjs b/test/work.test.mjs
+new file mode 100644
+index 0000000..6825a42
+--- /dev/null
++++ b/test/work.test.mjs
+@@ -0,0 +1,53 @@
++import assert from 'node:assert/strict'
++import { afterEach, beforeEach, test } from 'node:test'
++import { openApp } from './helper.mjs'
++
++let desk
++beforeEach(async () => (desk = await openApp()))
++afterEach(() => desk.close())
++const create = async () => (await desk.send('kim', 'POST', '/api/tickets', { subject: 'Printer', text: 'Twice.' })).body
++const post = (user, what, body) => desk.send(user, 'POST', `/api/tickets/1/${what}`, body)
++const actions = async () => (await desk.send('ada', 'GET', '/api/tickets/1/history')).body.map(({ action }) => action)
++
++test('moves a ticket through its statuses', async () => {
++  await create()
++  for (const [status, expected] of [['solved', 409], ['open', 200], ['waiting', 200], ['solved', 200], ['open', 200], ['solved', 200], ['closed', 200], ['open', 409], ['lost', 422], ['constructor', 422]]) assert.equal((await post('ada', 'status', { status })).status, expected, status)
++  assert.equal((await post('kim', 'status', { status: 'open' })).status, 403)
++  assert.equal((await post('kim', 'comments', { text: 'Hello?' })).status, 409)
++})
++test('assigns staff and opens new tickets', async () => {
++  await create()
++  const { body } = await post('ada', 'assignee', { user: 'theo' })
++  assert.deepEqual([body.assignee, body.status], ['theo', 'open'])
++  await post('ada', 'assignee', { user: 'theo' })
++  assert.deepEqual(await actions(), ['created', 'assigned', 'status'])
++  for (const user of ['kim', 'nobody', undefined]) assert.equal((await post('ada', 'assignee', { user })).body.error.field, 'user')
++  assert.equal((await post('ada', 'assignee', { user: null })).body.assignee, null)
++})
++test('hides internal comments and tickets of others', async () => {
++  await create()
++  await post('ada', 'comments', { text: 'Difficult customer', isInternal: true })
++  const { status, body } = await post('ada', 'comments', { text: 'We are looking into it.' })
++  assert.deepEqual([status, body.comments.length], [201, 2])
++  for (const address of ['/api/tickets', '/api/tickets/1']) assert.ok(!JSON.stringify((await desk.send('kim', 'GET', address)).body).includes('Difficult'))
++  assert.equal((await desk.send('kim', 'GET', '/api/tickets/1/history')).status, 403)
++  assert.equal((await post('kim', 'comments', { text: 'x', isInternal: true })).status, 403)
++  assert.equal((await post('kim', 'comments', { text: ' ' })).status, 422)
++  assert.equal((await post('kim', 'comments', { text: 'x', isInternal: 'no' })).status, 422)
++  assert.equal((await desk.send('noor', 'GET', '/api/tickets/1')).status, 404)
++  assert.equal((await post('noor', 'comments', { text: 'x' })).status, 404)
++  assert.equal((await desk.send('noor', 'GET', '/api/tickets')).body.total, 0)
++})
++test('a comment by the customer opens the ticket again', async () => {
++  await create()
++  for (const status of ['open', 'waiting']) await post('ada', 'status', { status })
++  assert.equal((await post('ada', 'comments', { text: 'Any news?' })).body.status, 'waiting')
++  assert.equal((await post('kim', 'comments', { text: 'It works!' })).body.status, 'open')
++  assert.deepEqual((await actions()).slice(-2), ['commented', 'status'])
++})
++test('works with tickets from before', async () => {
++  await desk.write('tickets.json', [{ number: 1, subject: 'Old', text: 'Old', priority: 'normal', status: 'new', createdAt: desk.time, createdBy: 'kim' }])
++  assert.deepEqual((await desk.send('kim', 'GET', '/api/tickets/1')).body.comments, [])
++  assert.deepEqual(await actions(), [])
++  assert.equal((await post('ada', 'assignee', { user: 'ada' })).status, 200)
++})

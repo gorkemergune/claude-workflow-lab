@@ -1,0 +1,27 @@
+{
+  "superpowers": {
+    "repository": "https://github.com/obra/superpowers",
+    "version": "7.1.0",
+    "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
+    "date": "2026-12-11",
+    "license": "MIT",
+    "licenseFile": "LICENSE",
+    "skills": {
+      "systematic-debugging": "7367e2614a0ab0228a7718048ebf3faf7d94150249bd5d2dac4730ab7ba90a77",
+      "test-driven-development": "8e8772822d25e4dfc9295cf4526c6251a10458c7417ac50c4b42e5d9fc91e0b0",
+      "verification-before-completion": "d8a53168f152b6163bd3447f7d4c20b6b4cddf6bd907f9aa5856b514c032db0e",
+      "writing-plans": "0da342a77f570d0d12cce3f8e67a1dbc430c7810e7677afc9551103985796cb2"
+    }
+  },
+  "anthropic-skills": {
+    "repository": "https://github.com/anthropics/skills",
+    "version": null,
+    "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+    "date": "2026-12-04",
+    "license": "Apache-2.0",
+    "licenseFile": "skills/frontend-design/LICENSE.txt",
+    "skills": {
+      "frontend-design": "7e9c2af00fd5b3144f49ce6fb1b16037b392ab9c2f049423b0b6114d99381ba2"
+    }
+  }
+}

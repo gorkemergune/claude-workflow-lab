@@ -1,0 +1,45 @@
+name: Community benchmark topics
+description: Choose or assign the 2 or 3 topics that one person will run
+title: "Community benchmark: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [guide](https://github.com/gorkemergune/claude-workflow-lab/blob/main/docs/COMMUNITY_BENCHMARK.md) explains every step. Runs use your own Claude account.
+  - type: checkboxes
+    id: topics
+    attributes:
+      label: Topics
+      description: Choose 2 or 3.
+      options:
+        - label: "`frontend-expenses`: build a page that works on every screen"
+        - label: "`fullstack-rooms`: add booking, from the file to the form"
+        - label: "`backend-webhooks`: reject forged payment events and count real ones once"
+        - label: "`debugging-stock`: find out why a shop oversells"
+        - label: "`testing-shipping`: write tests that notice broken rules"
+        - label: "`algorithms-journeys`: find the best connection"
+        - label: "`math-loans`: calculate a schedule that is right to the cent"
+        - label: "`planning-billing`: plan a move to new software"
+  - type: input
+    id: model
+    attributes:
+      label: Model and effort
+      placeholder: claude-sonnet-5-6, medium
+    validations:
+      required: true
+  - type: dropdown
+    id: conditions
+    attributes:
+      label: Conditions
+      options:
+        - A, B, and C
+        - A, B, C, and D
+    validations:
+      required: true
+  - type: input
+    id: person
+    attributes:
+      label: Who will run it?
+      description: Your GitHub name, or the name of the team member this is assigned to.
+    validations:
+      required: true

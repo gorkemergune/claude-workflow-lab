@@ -4,8 +4,10 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { demos } from '../scripts/demo.mjs'
+import { DEMO_FILES, demoVersion } from '../scripts/demo.mjs'
+import { readComment } from '../scripts/lib/gif.mjs'
 import { parseFrontmatter } from '../scripts/lib/frontmatter.mjs'
+import { buildResults } from '../scripts/lib/results.mjs'
 import { checkRepository } from '../scripts/lib/rules.mjs'
 import { settingsChanges } from '../scripts/lib/settings.mjs'
 
@@ -19,7 +21,12 @@ const manifest = {
   engines: { 'claude-code': '>=2.0.0' },
 }
 const price = { cacheWrite: 1, cacheRead: 1, output: 1 }
-const task = { skill: 'find-fault', timeoutMinutes: 1, maxUsd: 1, protected: ['a.txt'] }
+const task = { skill: 'find-fault', timeoutMinutes: 1, maxUsd: 1, protected: ['README.md'] }
+const topic = { category: 'Testing', title: 'A', thirdParty: ['others:good-habit'], timeoutMinutes: 1, maxUsd: 1, review: ['Is it clear?'] }
+const long = { stages: [{ id: '1-start', session: 'new', timeoutMinutes: 1, maxUsd: 1 }, { id: '2-more', session: 'same', timeoutMinutes: 1, maxUsd: 1 }] }
+const others = { repository: 'https://github.com/someone/others', version: '3.2.1', commit: 'b'.repeat(40), date: '2030-01-15', license: 'MIT', licenseFile: 'LICENSE', skills: { 'good-habit': 'c'.repeat(64) } }
+const thirdPartyPage = `# Others\n\nVersion 3.2.1, 2030-01-15, MIT: [\`others:good-habit\`](${others.repository}/tree/${others.commit}/skills/good-habit)\n`
+const NOTHING = '# Sample\n\n<!-- results:start -->\n<!-- results:end -->\n'
 const plan = {
   arms: ['baseline', 'toolkit'],
   models: [{ id: 'model-a', price }, { id: 'model-b', price }],
@@ -36,6 +43,7 @@ const plan = {
     runsPerModel: 15,
     loadingRunsPerModel: 8,
   },
+  longHorizon: { tasks: ['grows'], arms: ['baseline', 'toolkit'], approvedToRun: false },
 }
 
 const requests = { load: ['a', 'b', 'c', 'd', 'e'], skip: ['f', 'g', 'h', 'i', 'j'] }
@@ -67,9 +75,21 @@ beforeEach(() => {
   write('benchmark/plan.json', plan)
   write('benchmark/tasks/sample/task.json', task)
   write('benchmark/tasks/sample/prompt.md', 'Please repair this.')
-  write('benchmark/tasks/sample/workspace/a.txt', 'text')
+  write('benchmark/tasks/sample/workspace/README.md', 'text')
   write('benchmark/tasks/sample/hidden/grade.mjs', '')
   write('benchmark/tasks/sample/hidden/solution/a.txt', 'better')
+  write('benchmark/third-party.json', { others })
+  write('docs/THIRD_PARTY.md', thirdPartyPage)
+  for (const [folder, about, prompts, solutions] of [
+    ['benchmark/long-horizon/grows', long, ['stages/1-start.md', 'stages/2-more.md'], ['1-start.patch', '2-more.patch']],
+    ['community-benchmarks/topics/project', topic, ['prompt.md', 'README.md'], ['a.txt']],
+  ]) {
+    write(`${folder}/task.json`, about)
+    for (const file of [...prompts, 'workspace/README.md', 'hidden/grade.mjs', ...solutions.map((name) => `hidden/solution/${name}`)]) write(`${folder}/${file}`, 'text')
+  }
+  write('README.md', NOTHING)
+  for (const name of ['BENCHMARK', 'LONG_HORIZON', 'COMMUNITY_BENCHMARK']) write(`docs/${name}.md`, '# Three tracks\n')
+  for (const [file, content] of Object.entries(buildResults(root))) if (content !== null) write(file, content)
   writePrompts('find-fault')
   write('.github/workflows/ci.yml', `steps:\n  - uses: actions/checkout@${HASH}\n`)
 })
@@ -79,12 +99,22 @@ test('this repository follows its own rules', () => {
   assert.deepEqual(checkRepository(fileURLToPath(new URL('..', import.meta.url))), [])
 })
 
-test('the demo images match the script that draws them, and say that they are simulated', () => {
-  assert.equal(demos.length, 4)
-  for (const { file, image } of demos) {
-    assert.equal(readFileSync(file, 'utf8'), image, 'run "node scripts/demo.mjs"')
-    assert.match(image, />Simulated demo</)
-    assert.equal(image.includes('animation'), !file.includes('-still'))
+test('the four simulated demo GIFs match the page and respect the size limit', () => {
+  const version = demoVersion()
+  const page = readFileSync(new URL('../scripts/demo/index.html', import.meta.url), 'utf8')
+  assert.match(page, />Simulated</)
+  assert.match(version, /^Simulated demo,/)
+  assert.equal(DEMO_FILES.length, 4)
+  for (const file of DEMO_FILES) {
+    const image = readFileSync(new URL(`../docs/assets/${file}`, import.meta.url))
+    assert.equal(image.toString('ascii', 0, 6), 'GIF89a')
+    assert.equal(readComment(image), version, 'run "node scripts/demo.mjs"')
+    assert.ok(image.length < 2_000_000, file)
+    // Our encoder writes one graphic control extension per frame.
+    const frame = Buffer.from([0x21, 0xf9, 4, 5])
+    const first = image.indexOf(frame)
+    assert.ok(first >= 0, file)
+    assert.equal(image.includes(frame, first + frame.length), !file.includes('-still'), file)
   }
 })
 
@@ -211,7 +241,8 @@ describe('repository', () => {
     assertProblem(/grade.mjs: is missing/)
   })
   test('reports a pilot skill without a task', () => {
-    write('benchmark/tasks/sample/task.json', { ...task, skill: 'other' })
+    write('plugins/sample/skills/find-more/SKILL.md', skill({ name: 'find-more', extra: 'disable-model-invocation: true\n' }))
+    write('benchmark/tasks/sample/task.json', { ...task, skill: 'find-more' })
     assertProblem(/1 pilot task\(s\) for find-fault/)
   })
   test('reports a task that gives away what is tested', () => {
@@ -220,6 +251,33 @@ describe('repository', () => {
     write('benchmark/tasks/sample/prompt.md', 'Please repair this.')
     write('benchmark/tasks/sample/workspace/README.md', 'Part of a benchmark.')
     assertProblem(/mentions the skill/)
+  })
+  test('looks at topics and long-horizon tasks in the same way', () => {
+    write('community-benchmarks/topics/project/prompt.md', 'Use good-habit.')
+    assertProblem(/topics\/project\/prompt\.md: mentions the skill/)
+    write('community-benchmarks/topics/project/prompt.md', 'Please add this.')
+    write('community-benchmarks/topics/project/task.json', { ...topic, thirdParty: ['others:unknown'] })
+    assertProblem(/third-party\.json doesn't list/)
+    write('community-benchmarks/topics/project/task.json', topic)
+    write('benchmark/long-horizon/grows/stages/2-more.md', 'This is a benchmark.')
+    assertProblem(/2-more\.md: mentions/)
+    rmSync(path.join(root, 'benchmark/long-horizon/grows/stages/2-more.md'))
+    assertProblem(/2-more\.md: is missing/)
+  })
+  test('requires fixed and documented versions of third-party skills', () => {
+    write('docs/THIRD_PARTY.md', thirdPartyPage.replace('3.2.1', '3.2.0'))
+    assertProblem(/doesn't state 3\.2\.1 for others/)
+    write('docs/THIRD_PARTY.md', thirdPartyPage.replace('/tree/b', '/tree/d'))
+    assert.match(messages().join('\n'), /doesn't link others:good-habit at its fixed commit/)
+    write('docs/THIRD_PARTY.md', thirdPartyPage)
+    write('benchmark/third-party.json', { others: { ...others, commit: 'main' } })
+    assertProblem(/needs a "repository", "version", full "commit"/)
+    write('benchmark/third-party.json', { others: { ...others, skills: { 'good-habit': 'latest' } } })
+    assertProblem(/needs the hash of its files/)
+  })
+  test('reports results that were edited by hand', () => {
+    write('README.md', NOTHING.replace('<!-- results:end', 'Much better!\n<!-- results:end'))
+    assertProblem(/README\.md: doesn't match the published results/)
   })
   test('requires loading prompts for automatic skills only', () => {
     writePrompts()

@@ -1,0 +1,13 @@
+{
+  "category": "Full-stack",
+  "title": "Booking a meeting room, from the page to the file",
+  "skill": "visual-polish",
+  "thirdParty": ["anthropic-skills:frontend-design", "superpowers:test-driven-development"],
+  "timeoutMinutes": 25,
+  "maxUsd": 6,
+  "screenshots": true,
+  "isVisual": true,
+  "protected": ["docs/bookings.md", "web/tokens.css"],
+  "coverage": ["src", "!src/server.mjs"],
+  "review": ["Someone who gets an error on the page knows what to change, without losing what they typed."]
+}

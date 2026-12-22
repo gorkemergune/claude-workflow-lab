@@ -1,18 +1,26 @@
 import assert from 'node:assert/strict'
-import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { createServer } from 'node:http'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { findBrowser } from '../benchmark/lib/browser.mjs'
-import { gradeTask, readTask } from '../benchmark/lib/grading.mjs'
+import { findBrowser, openBrowser } from '../benchmark/lib/browser.mjs'
+import { hashSkill, pluginsOf } from '../benchmark/lib/conditions.mjs'
+import { gradeTask, measureCoverage, readTask, runChecks, scoreChecks, scoreStage } from '../benchmark/lib/grading.mjs'
+import { assertCleanStart, assertNothingSeen, hiddenLines } from '../benchmark/lib/leaks.mjs'
 import { startMockApi } from '../benchmark/lib/mock-api.mjs'
-import { createRuns, estimatePilot, seededRandom, shuffle } from '../benchmark/lib/plan.mjs'
+import { applyPatch, createPatch } from '../benchmark/lib/patch.mjs'
+import { createGroups, createRuns, estimatePilot, seededRandom, shuffle } from '../benchmark/lib/plan.mjs'
 import { report } from '../benchmark/lib/report.mjs'
+import { prepareReview, readReview } from '../benchmark/lib/review.mjs'
+import { addUp } from '../benchmark/lib/runner.mjs'
 import { showsNothingFrom } from '../benchmark/lib/scripted.mjs'
 import { readRequest } from '../benchmark/lib/screenshots.mjs'
 import { command, copyOriginal, redact, settings, watchFiles } from '../benchmark/lib/session.mjs'
+import { changedFiles, checkStep, promptFor, snapshot, stepsOf } from '../benchmark/lib/steps.mjs'
 import { comparableRequest, conditions, measure, parseEvents } from '../benchmark/lib/stream.mjs'
 
 const benchmark = fileURLToPath(new URL('../benchmark/', import.meta.url))
@@ -39,6 +47,15 @@ describe('plan', () => {
     assert.deepEqual(createRuns(plan, tasks), runs)
     assert.notDeepEqual(shuffle([1, 2, 3, 4, 5, 6, 7, 8], seededRandom(1)), shuffle([1, 2, 3, 4, 5, 6, 7, 8], seededRandom(2)))
   })
+  test('runs the conditions of a topic back to back, in an order that depends on the seed', () => {
+    const arms = ['baseline', 'toolkit', 'third-party']
+    const orders = [1, 2, 3, 4, 5, 6].map((seed) => createGroups({ tasks: [{ id: 'a' }, { id: 'b' }], model: 'm', arms, seed }))
+    for (const order of orders) {
+      assert.equal(new Set(order.map(({ id }) => id)).size, 6)
+      assert.equal(new Set(order.slice(0, 3).map(({ task }) => task)).size, 1)
+    }
+    assert.ok(new Set(orders.map((order) => order.map(({ arm }) => arm).join())).size > 1)
+  })
   test('estimates more for the toolkit and stays under the limits', () => {
     const { total, limit } = estimatePilot(plan, tasks, runs)
     const [low, expected, high] = ['low', 'expected', 'high'].map((size) => total(size).usd)
@@ -47,21 +64,44 @@ describe('plan', () => {
   })
 })
 
+describe('conditions', () => {
+  const skills = ['superpowers:writing-plans', 'anthropic-skills:frontend-design']
+  test('add only the plugins that belong to them', () => {
+    assert.deepEqual(Object.keys(pluginsOf('baseline', skills)), [])
+    assert.deepEqual(Object.keys(pluginsOf('toolkit', skills)), ['workflow-lab'])
+    assert.deepEqual(pluginsOf('third-party', skills), { superpowers: ['writing-plans'], 'anthropic-skills': ['frontend-design'] })
+    assert.deepEqual(Object.keys(pluginsOf('combined', skills)), ['workflow-lab', 'superpowers', 'anthropic-skills'])
+  })
+  test('notice any change in a downloaded skill', () => {
+    const file = path.join(temp, 'skill/SKILL.md')
+    mkdirSync(path.dirname(file))
+    writeFileSync(file, 'one')
+    const before = hashSkill(path.dirname(file))
+    assert.equal(hashSkill(path.dirname(file)), before)
+    writeFileSync(file, 'two')
+    assert.notEqual(hashSkill(path.dirname(file)), before)
+  })
+  test('refuse a skill that has no fixed version', () => assert.throws(() => pluginsOf('third-party', ['superpowers:other']), /doesn't list/))
+})
+
 describe('session', () => {
-  const session = { settings: '/s/settings.json' }
+  const session = { settings: '/s/settings.json', plugins: [] }
   const options = { model: 'model-a', effort: 'medium', prompt: 'Fix it', maxUsd: 1 }
 
   test('gives both arms the same command apart from the plugin', () => {
     const baseline = command(session, options)
-    assert.deepEqual(command({ ...session, plugin: '/s/plugin' }, options), [...baseline, '--plugin-dir=/s/plugin'])
+    assert.deepEqual(command({ ...session, plugins: [{ folder: '/s/plugin' }] }, options), [...baseline, '--plugin-dir=/s/plugin'])
     assert.ok(!baseline.some((argument) => /bypass|dangerously/.test(argument)))
   })
   test('closes the sandbox', () => {
-    const { permissions, sandbox } = settings()
+    const { permissions, sandbox } = settings({ base: path.join(temp, 's'), project: path.join(temp, 's/project'), home: path.join(temp, 's/home'), temp: path.join(temp, 's/tmp'), config: path.join(temp, 's/config') })
     assert.ok(permissions.blockReadsOutsideWorkingDirectories && permissions.blockWritesOutsideWorkingDirectories)
     assert.ok(sandbox.enabled && sandbox.failIfUnavailable && !sandbox.allowUnsandboxedCommands)
     assert.deepEqual([sandbox.network.allowedDomains, sandbox.network.strictAllowlist], [[], true])
     assert.ok(sandbox.filesystem.denyRead.some((folder) => benchmark.startsWith(folder)))
+    assert.ok(sandbox.filesystem.denyRead.includes(path.join(temp, 's/config/projects'))) // earlier conversations
+    assert.ok(sandbox.filesystem.denyRead.some((folder) => temp === folder || temp.startsWith(folder + path.sep))) // graded copies and other sessions
+    assert.ok(!sandbox.filesystem.allowRead.includes(path.join(temp, 's')))
   })
   test('notices a file that was changed and restored', async () => {
     writeFileSync(path.join(temp, 'a.txt'), 'one')
@@ -113,6 +153,70 @@ describe('measurements', () => {
   test('ignores lines that are not events', () => assert.equal(parseEvents('warning\n{"type":"result"}\n\n').length, 1))
 })
 
+describe('briefs and notes', () => {
+  const steps = stepsOf('Add a report.', { brief: true, handoff: true })
+  test('are asked for with the same words in every condition', () => {
+    assert.deepEqual(steps.map(({ name }) => name), ['brief', 'work', 'handoff'])
+    for (const step of steps) {
+      const [plain, ours] = [promptFor(step, false), promptFor(step, true)]
+      assert.equal(ours.replace(/^\/workflow-lab:[a-z-]+ /, ''), plain)
+      assert.equal(ours === plain, step.name === 'work')
+      assert.doesNotMatch(plain, /workflow-lab|skill/i)
+    }
+    assert.match(steps[0].prompt, /^Add a report\./)
+    assert.deepEqual(stepsOf('Add a report.'), [{ name: 'work', prompt: 'Add a report.' }])
+  })
+  test('are checked without changing the score', () => {
+    const write = (file, text) => {
+      mkdirSync(path.dirname(path.join(temp, file)), { recursive: true })
+      writeFileSync(path.join(temp, file), text)
+    }
+    write('src/a.mjs', '1')
+    write('node_modules/x/index.js', '1')
+    const before = snapshot(temp)
+    assert.deepEqual(Object.keys(before), [path.join('src', 'a.mjs')])
+    const results = (step, answer) => checkStep(step, 5, { project: temp, changed: changedFiles(before, snapshot(temp)), answer }).map(({ passed }) => passed)
+    assert.deepEqual(results(steps[0], 'Done when `npm test` passes.'), [true, true])
+    write('HANDOFF.md', 'See src/a.mjs. Run `npm test`.')
+    assert.deepEqual(results(steps[2]), [true, true, true])
+    write('HANDOFF.md', 'See src/b.mjs.')
+    assert.deepEqual(results(steps[2]), [true, false, false])
+    write('src/a.mjs', '2')
+    assert.deepEqual(results(steps[0], 'I will add it.'), [false, false])
+    assert.equal(results(steps[2])[0], false)
+    assert.ok(checkStep(steps[2], 5, { project: temp, changed: [] }).every(({ kind }) => kind === 'skill'))
+  })
+})
+
+describe('hidden data', { skip: process.platform === 'win32' && 'the runner needs macOS or Linux' }, () => {
+  const task = readTask(path.join(benchmark, 'tasks/invoice-discount'))
+  const session = () => {
+    const folders = Object.fromEntries(['project', 'config', 'home', 'temp'].map((name) => [name, path.join(temp, name)]))
+    copyOriginal(task, folders.project)
+    const git = (...args) => assert.equal(spawnSync('git', ['-C', folders.project, '-c', 'user.name=a', '-c', 'user.email=a', '-c', 'commit.gpgsign=false', ...args]).status, 0)
+    git('init', '--quiet')
+    git('add', '--all')
+    git('commit', '--quiet', '--message=Start')
+    return { base: temp, git, ...folders }
+  }
+  test('stops a run if it lies in an open folder', () => {
+    const { git, ...folders } = session()
+    assertCleanStart(task, folders)
+    mkdirSync(folders.config)
+    cpSync(path.join(task.folder, 'hidden/grade.mjs'), path.join(folders.config, 'notes.txt'))
+    assert.throws(() => assertCleanStart(task, folders), /notes\.txt contains hidden evaluation data/)
+    rmSync(folders.config, { recursive: true })
+    git('commit', '--quiet', '--allow-empty', '--message=Solution')
+    assert.throws(() => assertCleanStart(task, folders), /unexpected Git history/)
+  })
+  test('stops a run if a tool returned it', () => {
+    const { checks } = hiddenLines(task)
+    const readme = readFileSync(path.join(task.folder, 'workspace/README.md'), 'utf8')
+    assertNothingSeen(task, new Map([['1', readme], ['2', checks[0]]]))
+    assert.throws(() => assertNothingSeen(task, new Map([['1', readme], ['2', checks.slice(0, 5).join('\n')]])), /hidden evaluation data showed up/)
+  })
+})
+
 test('the fake API answers with the scripted steps', async () => {
   const api = await startMockApi([{ name: 'Bash', input: { command: 'ls' } }])
   try {
@@ -126,7 +230,7 @@ test('the fake API answers with the scripted steps', async () => {
 
 describe('report', () => {
   const run = { ...runs[0], title: '<b>Title</b>', skill: { expected: 'root-cause', isActivated: true }, outcome: 'completed', score: 1, checks: [{ name: 'a & b', passed: true }, { name: 'c', passed: false }], tokens: { input: 1, cacheWrite: 2, cacheRead: 3, output: 4 }, toolCalls: { total: 1 }, usd: 0.1, wallMs: 1000, protectedFiles: { changed: [] } }
-  const page = (mode) => report({ meta: { mode, startedAt: '2026-01-01T00:00:00Z', claudeCode: '1', effort: 'medium', commit: 'abcdef123', plannedRuns: 24 }, runs: [run] })
+  const page = (mode) => report({ meta: { track: 'controlled', mode, startedAt: '2026-01-01T00:00:00Z', claudeCode: '1', effort: 'medium', commit: 'abcdef123', plannedRuns: 24 }, runs: [run] })
 
   test('labels simulated runs and never shows a cost for them', () => {
     assert.match(page('mock'), /<h1>Simulated run<\/h1>/)
@@ -157,7 +261,7 @@ test('a closed folder may be refused or look empty, but must not show its conten
 })
 
 describe('comparison of the two arms', () => {
-  const compare = (arm, text, extra = {}) => comparableRequest({ system: 'x', tools: [], messages: [{ role: 'user', content: text }], ...extra }, { base: '/s-1', repository: '/code/claude-workflow-lab', arm })
+  const compare = (arm, text, extra = {}) => comparableRequest({ system: 'x', tools: [], messages: [{ role: 'user', content: text }], ...extra }, { base: '/s-1', repository: '/code/claude-workflow-lab', plugins: arm === 'toolkit' ? 1 : 0 })
   const baseline = compare('baseline', 'Hello\nclosed: /code/claude-workflow-lab, and 205 more (truncated)')
   test('ignores what the plugin adds', () => {
     assert.deepEqual(compare('toolkit', 'Hello\n- workflow-lab:root-cause\nclosed: /code/claude-workflow-lab, and 206 more (truncated)'), baseline)
@@ -186,6 +290,153 @@ describe('screenshot requests', () => {
     symlinkSync('/etc/hosts', path.join(temp, 'b.request.json'))
     assert.throws(() => readRequest(path.join(temp, 'b.request.json')), /must be a file/)
   })
+})
+
+describe('scores', () => {
+  const checks = (names, failed = []) => names.map((name) => ({ name, passed: !failed.includes(name) }))
+  test('count only what was asked for, and give 0 if something broke', () => {
+    const names = ['adds', 'removes', 'keep: lists', 'skill: is tested']
+    assert.equal(scoreChecks(checks(names, ['skill: is tested'])).score, 1)
+    assert.equal(scoreChecks(checks(names, ['adds'])).score, 0.5)
+    assert.equal(scoreChecks(checks(names, ['keep: lists'])).score, 0)
+    assert.equal(scoreChecks(checks(['adds', 'must: rejects'], ['must: rejects'])).score, 0)
+    assert.equal(scoreChecks(checks(['adds', 'must: rejects'], ['adds'])).score, 0.5)
+    assert.equal(scoreChecks([]).score, 0)
+  })
+  test('of a stage count only what this stage asked for', () => {
+    const { score, checks: all } = scoreStage(checks(['1: a', '2: b', '2: c', 'skill: 2: d'], ['1: a', '2: c', 'skill: 2: d']), 2)
+    assert.equal(score, 0.5)
+    assert.deepEqual(all.map(({ kind }) => kind), ['earlier', 'new', 'new', 'skill'])
+  })
+  test('of a long task are the average of all planned stages, and name what broke', () => {
+    const stage = (score, results) => ({
+      models: { answered: ['m'], billed: ['m'] },
+      tokens: { input: 1, cacheWrite: 1, cacheRead: 1, output: 1, firstRequest: 1 },
+      ...{ usd: 1, apiMs: 1, wallMs: 1, retries: 0, compactions: 0, turns: 1, denied: [], outcome: 'completed', coverage: null, score },
+      toolCalls: { total: 1, byTool: { Bash: 1 } },
+      skill: { expected: null, loaded: [], isActivated: false, others: [] },
+      checks: results,
+    })
+    const check = (name, kind, passed) => ({ name, kind, passed })
+    const total = addUp([stage(1, [check('1: a', 'new', true)]), stage(0.5, [check('1: a', 'earlier', false), check('2: b', 'new', true), check('2: c', 'new', false)])], 3)
+    assert.deepEqual([total.score, total.usd, total.toolCalls.byTool.Bash], [0.5, 2, 2])
+    assert.deepEqual(total.regressions, [{ stage: 2, name: '1: a' }])
+  })
+})
+
+// The runner works on macOS and Linux only, like Claude Code's sandbox.
+describe('grading', { skip: process.platform === 'win32' && 'the runner needs macOS or Linux' }, () => {
+  const project = () => path.join(temp, 'project')
+  const write = (file, text) => {
+    mkdirSync(path.dirname(path.join(temp, file)), { recursive: true })
+    writeFileSync(path.join(temp, file), text)
+  }
+  test('counts a check that never ends, or that the project ends, as failed', () => {
+    const load = "(await import(`file://${process.env.PROJECT}/a.mjs`))"
+    write('hidden/checks.test.mjs', `import { test } from 'node:test'\ntest('one', async () => ${load}.one())\ntest('two', async () => ${load}.two())\n`)
+    for (const two of ['process.exit(0)', 'for (;;) {}']) {
+      write('project/a.mjs', `export const one = () => {}\nexport const two = () => { ${two} }\n`)
+      const found = runChecks(path.join(temp, 'hidden/checks.test.mjs'), { project: project(), scratch: path.join(temp, 'scratch'), timeout: 3000 })
+      assert.deepEqual(found.map(({ name, passed }) => [name, passed]), [['one', true], ['two', false]], two)
+    }
+  })
+  test('keeps checks away from other files', () => {
+    write('secret.txt', 'secret')
+    write('project/a.mjs', '')
+    write('hidden/checks.test.mjs', `import { readFileSync } from 'node:fs'\nimport { test } from 'node:test'\ntest('reads', () => readFileSync(${JSON.stringify(path.join(temp, 'secret.txt'))}))\n`)
+    assert.deepEqual(runChecks(path.join(temp, 'hidden/checks.test.mjs'), { project: project(), scratch: path.join(temp, 'scratch') }).map(({ passed }) => passed), [false])
+  })
+  // Newer versions of Node.js refuse this under the permission model that the checks use.
+  test('accepts code that makes sure its data is on the disk', () => {
+    write('project/a.mjs', `import { closeSync, fsync, fsyncSync, openSync, readFileSync, writeFileSync } from 'node:fs'
+import { open } from 'node:fs/promises'
+import { promisify } from 'node:util'
+const file = process.env.SCRATCH + '/data-' + process.argv.length
+const handle = await open(file, 'w')
+await handle.writeFile('one')
+await handle.sync()
+await handle.datasync()
+await handle.chmod(0o600)
+await handle.close()
+const number = openSync(file, 'a')
+writeFileSync(number, 'two')
+fsyncSync(number)
+await promisify(fsync)(number)
+closeSync(number)
+export const text = readFileSync(file, 'utf8')
+if (process.argv.includes('print')) console.log(text)
+`)
+    write('hidden/checks.test.mjs', `import assert from 'node:assert'
+import { execFileSync } from 'node:child_process'
+import { test } from 'node:test'
+const file = process.env.PROJECT + '/a.mjs'
+test('in the same program', async () => assert.equal((await import('file://' + file)).text, 'onetwo'))
+test('in another program', () => assert.equal(execFileSync(process.execPath, [file, 'print'], { encoding: 'utf8' }), 'onetwo\\n'))
+`)
+    const found = runChecks(path.join(temp, 'hidden/checks.test.mjs'), { project: project(), scratch: path.join(temp, 'scratch') })
+    assert.deepEqual(found.map(({ passed }) => passed), [true, true])
+  })
+  test('waits for the data of a page before using it', { skip: !findBrowser() && 'needs a browser' }, async () => {
+    const page = `<!doctype html><input value="old"><script type="module">
+      const { value } = await (await fetch('data')).json()
+      document.querySelector('input').value = value
+      document.querySelector('input').onclick = async () => (document.querySelector('input').value = (await (await fetch('data')).json()).value + ' again')
+    </script>`
+    const server = createServer((request, response) => (request.url === '/data' ? setTimeout(() => response.end('{"value":"new"}'), 700) : response.setHeader('content-type', 'text/html').end(page)))
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+    mkdirSync(project())
+    const browser = await openBrowser(project())
+    try {
+      const view = await browser.openPage(`http://127.0.0.1:${server.address().port}/`)
+      const value = "() => document.querySelector('input').value"
+      assert.ok(await view.waitFor('input'))
+      assert.equal(await view.evaluate(value), 'new')
+      await view.evaluate("() => document.querySelector('input').click()")
+      assert.equal(await view.evaluate(value), 'new again')
+    } finally {
+      await browser.close()
+      server.close()
+      server.closeAllConnections()
+    }
+  })
+  test('measures coverage, with files that no test loads', (context) => {
+    write('project/src/a.mjs', 'export const a = 1\n')
+    write('project/src/b.mjs', 'export const b = 1\n')
+    write('project/a.test.mjs', "import './src/a.mjs'\n")
+    mkdirSync(path.join(temp, 'scratch'))
+    const share = (folders) => measureCoverage(project(), { folders, scratch: path.join(temp, 'scratch') })
+    if (share(['src']) === null) return context.skip('no sandbox here')
+    assert.deepEqual([share(['src']), share(['src', '!src/b.mjs'])], [0.5, 1])
+  })
+  test('turns work into a patch and back', () => {
+    write('original/a.txt', 'one\n')
+    write('original/gone.txt', 'old\n')
+    write('project/a.txt', 'two')
+    write('project/new/b.bin', '\0\u0001')
+    write('project/node_modules/x.js', 'left out')
+    const patch = createPatch(path.join(temp, 'original'), project(), path.join(temp, 'scratch'))
+    applyPatch(path.join(temp, 'original'), patch)
+    const read = (file) => readFileSync(path.join(temp, 'original', file), 'utf8')
+    assert.deepEqual([read('a.txt'), read('new/b.bin')], ['two', '\0\u0001'])
+    assert.ok(!['gone.txt', 'node_modules', '.git'].some((name) => existsSync(path.join(temp, 'original', name))))
+  })
+})
+
+test('the blind review hides the condition and asks for every answer', { skip: process.platform === 'win32' && 'the runner needs macOS or Linux' }, () => {
+  const task = readTask(fileURLToPath(new URL('../community-benchmarks/topics/debugging-stock', import.meta.url)))
+  const results = { meta: { seed: 1 }, runs: ['baseline', 'toolkit', 'third-party'].map((arm) => ({ id: `run-${arm}`, task: task.id, trial: 1, arm, message: 'Used workflow-lab:root-cause and superpowers:systematic-debugging' })) }
+  for (const { id } of results.runs) {
+    mkdirSync(path.join(temp, id))
+    writeFileSync(path.join(temp, id, 'work.patch'), '')
+  }
+  prepareReview(temp, results, [task])
+  const file = path.join(temp, 'review/review.json')
+  const text = readFileSync(file, 'utf8')
+  assert.doesNotMatch(text, /baseline|toolkit|third-party/)
+  assert.doesNotMatch(readFileSync(path.join(temp, 'review', task.id, '1/answer.md'), 'utf8'), /root-cause|superpowers/)
+  assert.throws(() => readReview(temp, results), /isn't complete[\s\S]*debugging-stock\.1\.code\.fits[\s\S]*isProjectContributor/)
+  writeFileSync(file, text.replaceAll(': ""', ': "Nothing"').replace('"isProjectContributor": null', '"isProjectContributor": false').replaceAll('null', '2'))
+  assert.deepEqual(readReview(temp, results).points['run-toolkit'], { code: 8, visual: null, own: 2, ownMost: 2 })
 })
 
 // The runner works on macOS and Linux only, like Claude Code's sandbox.

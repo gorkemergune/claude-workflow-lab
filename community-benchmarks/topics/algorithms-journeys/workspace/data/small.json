@@ -1,0 +1,308 @@
+{
+ "stops": {
+  "park": {
+   "name": "City Park",
+   "change": 3
+  },
+  "hall": {
+   "name": "Town Hall",
+   "change": 4
+  },
+  "port": {
+   "name": "Old Port",
+   "change": 2
+  },
+  "mill": {
+   "name": "Mill Lane",
+   "change": 2
+  },
+  "zoo": {
+   "name": "Zoo",
+   "change": 3
+  }
+ },
+ "trips": [
+  {
+   "id": "4-0810",
+   "line": "4",
+   "calls": [
+    {
+     "stop": "park",
+     "arrive": 490,
+     "depart": 490
+    },
+    {
+     "stop": "hall",
+     "arrive": 497,
+     "depart": 498
+    },
+    {
+     "stop": "mill",
+     "arrive": 504,
+     "depart": 504
+    },
+    {
+     "stop": "zoo",
+     "arrive": 513,
+     "depart": 513
+    }
+   ]
+  },
+  {
+   "id": "4-0830",
+   "line": "4",
+   "calls": [
+    {
+     "stop": "park",
+     "arrive": 510,
+     "depart": 510
+    },
+    {
+     "stop": "hall",
+     "arrive": 517,
+     "depart": 518
+    },
+    {
+     "stop": "mill",
+     "arrive": 524,
+     "depart": 524
+    },
+    {
+     "stop": "zoo",
+     "arrive": 533,
+     "depart": 533
+    }
+   ]
+  },
+  {
+   "id": "4-0850",
+   "line": "4",
+   "calls": [
+    {
+     "stop": "park",
+     "arrive": 530,
+     "depart": 530
+    },
+    {
+     "stop": "hall",
+     "arrive": 537,
+     "depart": 538
+    },
+    {
+     "stop": "mill",
+     "arrive": 544,
+     "depart": 544
+    },
+    {
+     "stop": "zoo",
+     "arrive": 553,
+     "depart": 553
+    }
+   ]
+  },
+  {
+   "id": "4-0910",
+   "line": "4",
+   "calls": [
+    {
+     "stop": "park",
+     "arrive": 550,
+     "depart": 550
+    },
+    {
+     "stop": "hall",
+     "arrive": 557,
+     "depart": 558
+    },
+    {
+     "stop": "mill",
+     "arrive": 564,
+     "depart": 564
+    },
+    {
+     "stop": "zoo",
+     "arrive": 573,
+     "depart": 573
+    }
+   ]
+  },
+  {
+   "id": "4-0930",
+   "line": "4",
+   "calls": [
+    {
+     "stop": "park",
+     "arrive": 570,
+     "depart": 570
+    },
+    {
+     "stop": "hall",
+     "arrive": 577,
+     "depart": 578
+    },
+    {
+     "stop": "mill",
+     "arrive": 584,
+     "depart": 584
+    },
+    {
+     "stop": "zoo",
+     "arrive": 593,
+     "depart": 593
+    }
+   ]
+  },
+  {
+   "id": "4-0950",
+   "line": "4",
+   "calls": [
+    {
+     "stop": "park",
+     "arrive": 590,
+     "depart": 590
+    },
+    {
+     "stop": "hall",
+     "arrive": 597,
+     "depart": 598
+    },
+    {
+     "stop": "mill",
+     "arrive": 604,
+     "depart": 604
+    },
+    {
+     "stop": "zoo",
+     "arrive": 613,
+     "depart": 613
+    }
+   ]
+  },
+  {
+   "id": "9-0801",
+   "line": "9",
+   "calls": [
+    {
+     "stop": "zoo",
+     "arrive": 481,
+     "depart": 481
+    },
+    {
+     "stop": "hall",
+     "arrive": 499,
+     "depart": 502
+    },
+    {
+     "stop": "port",
+     "arrive": 521,
+     "depart": 521
+    }
+   ]
+  },
+  {
+   "id": "9-0831",
+   "line": "9",
+   "calls": [
+    {
+     "stop": "zoo",
+     "arrive": 511,
+     "depart": 511
+    },
+    {
+     "stop": "hall",
+     "arrive": 529,
+     "depart": 532
+    },
+    {
+     "stop": "port",
+     "arrive": 551,
+     "depart": 551
+    }
+   ]
+  },
+  {
+   "id": "9-0901",
+   "line": "9",
+   "calls": [
+    {
+     "stop": "zoo",
+     "arrive": 541,
+     "depart": 541
+    },
+    {
+     "stop": "hall",
+     "arrive": 559,
+     "depart": 562
+    },
+    {
+     "stop": "port",
+     "arrive": 581,
+     "depart": 581
+    }
+   ]
+  },
+  {
+   "id": "9-0931",
+   "line": "9",
+   "calls": [
+    {
+     "stop": "zoo",
+     "arrive": 571,
+     "depart": 571
+    },
+    {
+     "stop": "hall",
+     "arrive": 589,
+     "depart": 592
+    },
+    {
+     "stop": "port",
+     "arrive": 611,
+     "depart": 611
+    }
+   ]
+  },
+  {
+   "id": "12-0805",
+   "line": "12",
+   "calls": [
+    {
+     "stop": "park",
+     "arrive": 485,
+     "depart": 485
+    },
+    {
+     "stop": "mill",
+     "arrive": 500,
+     "depart": 502
+    },
+    {
+     "stop": "port",
+     "arrive": 528,
+     "depart": 528
+    }
+   ]
+  },
+  {
+   "id": "12-0905",
+   "line": "12",
+   "calls": [
+    {
+     "stop": "park",
+     "arrive": 545,
+     "depart": 545
+    },
+    {
+     "stop": "mill",
+     "arrive": 560,
+     "depart": 562
+    },
+    {
+     "stop": "port",
+     "arrive": 588,
+     "depart": 588
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,351 @@
+diff --git a/NOTES.md b/NOTES.md
+index 5f34e93..0116e36 100644
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -14,4 +14,5 @@ What you need to know to continue. The addresses are in docs/api.md.
+ 
+ - Customers get 404 for tickets of others. They never find out about internal comments, so IDs of comments are random and the history is only for staff.
+ - Changes run one after the other in `src/store.mjs`, so that none gets lost.
++- Deadlines are calculated from the ticket each time (`src/deadlines.mjs`) and never stored, so a new rule holds for all tickets.
+ - Old tickets in the file lack newer fields. `complete()` in `src/tickets.mjs` fills them in.
+diff --git a/docs/api.md b/docs/api.md
+index 5d461d7..0ae0a06 100644
+--- a/docs/api.md
++++ b/docs/api.md
+@@ -25,11 +25,17 @@ A ticket has `number`, `subject`, `text`, `priority`, `status`, `createdAt`, and
+ 
+ It also has `assignee`, which is `null` for nobody, and `comments`, oldest first, each with `id`, `at`, `by`, `text`, and `isInternal`.
+ 
++Staff has to respond within 2 office hours to `urgent`, 4 to `high`, 8 to `normal`, and 24 to `low` tickets. Office hours are Monday to Friday, 09:00 to 17:00 UTC, except on the days in `holidays.json`. Every ticket says so:
++
++- `respondBy` is the time by which staff has to respond, counted from the creation.
++- `respondedAt` is the time of the first comment by staff that the customer can see, or `null`.
++- `isOverdue` is true if that was too late, or if it hasn't happened and is too late now.
++
+ Customers only see and change their own tickets, and never see internal comments.
+ 
+ ## `GET /api/tickets`
+ 
+-Lists tickets, newest first, 50 on a page: `{ "tickets": […], "page": 1, "pages": 3, "total": 120 }`. `?page=2` asks for another page, and `?status=new` lists only tickets with this status.
++Lists tickets, newest first, 50 on a page: `{ "tickets": […], "page": 1, "pages": 3, "total": 120 }`. `?page=2` asks for another page, and `?status=new` lists only tickets with this status, and `?overdue=true` only overdue ones.
+ 
+ ## `GET /api/tickets/<number>`
+ 
+@@ -37,12 +43,16 @@ One ticket.
+ 
+ ## `GET /api/tickets/<number>/history`
+ 
+-Only for staff. All changes, oldest first, each with `at`, `by`, and `action`: `created`, `status` and `assigned` with `from` and `to`, or `commented`.
++Only for staff. All changes, oldest first, each with `at`, `by`, and `action`: `created`, `status`, `assigned`, and `priority` with `from` and `to`, or `commented`.
+ 
+ ## `POST /api/tickets/<number>/status`
+ 
+ Only for staff. `{ "status": "open" }`. From `new` to `open`, from `open` to `waiting` or `solved`, from `waiting` to `open` or `solved`, and from `solved` to `open` or `closed`. Answers with the ticket.
+ 
++## `POST /api/tickets/<number>/priority`
++
++Only for staff. `{ "priority": "high" }`. Changes the deadline too. Answers with the ticket.
++
+ ## `POST /api/tickets/<number>/assignee`
+ 
+ Only for staff. `{ "user": "ada" }` with the ID of a person from staff, or `null`. Assigning a new ticket opens it. Answers with the ticket.
+diff --git a/src/app.mjs b/src/app.mjs
+index 2e02a46..9edfc8d 100644
+--- a/src/app.mjs
++++ b/src/app.mjs
+@@ -1,8 +1,9 @@
+ import { ApiError, readObject } from './errors.mjs'
++import { readHolidays } from './holidays.mjs'
+ import { createPeople } from './people.mjs'
+ import { weeklyReport } from './reports.mjs'
+ import { createStore } from './store.mjs'
+-import { assign, changeStatus, comment, createTicket, findTicket, listTickets, readHistory } from './tickets.mjs'
++import { assign, changePriority, changeStatus, comment, createTicket, findTicket, listTickets, readHistory } from './tickets.mjs'
+ 
+ // `folder` holds the data. `now` returns the time, such as 2027-02-03T10:00:00.000Z.
+ // A request is { method, path, headers, body }, with header names in lower case and the
+@@ -12,24 +13,25 @@ export function createApp({ folder, now }) {
+   const people = createPeople(folder)
+ 
+   const routes = [
+-    ['GET', /^\/api\/tickets$/, async ({ user, query }) => [200, await listTickets(store, { status: query.get('status'), page: Number(query.get('page') ?? 1) }, user)]],
+-    ['POST', /^\/api\/tickets$/, async ({ user, body }) => [201, await createTicket(store, readObject(body), { user, now: now() })]],
+-    ['GET', /^\/api\/tickets\/(\d+)$/, async ({ user, number }) => [200, await findTicket(store, number, user)]],
+-    ['GET', /^\/api\/tickets\/(\d+)\/history$/, async ({ user, number }) => [200, await readHistory(store, number, user)]],
+-    ['POST', /^\/api\/tickets\/(\d+)\/status$/, async ({ user, number, body }) => [200, await changeStatus(store, number, readObject(body), { user, now: now() })]],
+-    ['POST', /^\/api\/tickets\/(\d+)\/assignee$/, async ({ user, number, body }) => [200, await assign(store, people, number, readObject(body), { user, now: now() })]],
+-    ['POST', /^\/api\/tickets\/(\d+)\/comments$/, async ({ user, number, body }) => [201, await comment(store, number, readObject(body), { user, now: now() })]],
+-    ['GET', /^\/api\/reports\/weekly$/, async ({ user, query }) => [200, await weeklyReport(store, query.get('week'), user)]],
++    ['GET', /^\/api\/tickets$/, async ({ context, query }) => [200, await listTickets(store, { status: query.get('status'), isOverdue: query.get('overdue') === 'true', page: Number(query.get('page') ?? 1) }, context)]],
++    ['POST', /^\/api\/tickets$/, async ({ context, body }) => [201, await createTicket(store, readObject(body), context)]],
++    ['GET', /^\/api\/tickets\/(\d+)$/, async ({ context, number }) => [200, await findTicket(store, number, context)]],
++    ['GET', /^\/api\/tickets\/(\d+)\/history$/, async ({ context, number }) => [200, await readHistory(store, number, context.user)]],
++    ['POST', /^\/api\/tickets\/(\d+)\/status$/, async ({ context, number, body }) => [200, await changeStatus(store, number, readObject(body), context)]],
++    ['POST', /^\/api\/tickets\/(\d+)\/priority$/, async ({ context, number, body }) => [200, await changePriority(store, number, readObject(body), context)]],
++    ['POST', /^\/api\/tickets\/(\d+)\/assignee$/, async ({ context, number, body }) => [200, await assign(store, number, readObject(body), context)]],
++    ['POST', /^\/api\/tickets\/(\d+)\/comments$/, async ({ context, number, body }) => [201, await comment(store, number, readObject(body), context)]],
++    ['GET', /^\/api\/reports\/weekly$/, async ({ context, query }) => [200, await weeklyReport(store, query.get('week'), context)]],
+   ]
+ 
+   async function handle({ method, path, headers, body }) {
+     try {
+       const url = new URL(path, 'http://local')
+-      const user = await people.find(headers['x-user'])
++      const context = { ...(await people.identify(headers['x-user'])), holidays: await readHolidays(folder), now: now() }
+       for (const [wanted, pattern, run] of routes) {
+         const match = pattern.exec(url.pathname)
+         if (match && method === wanted) {
+-          const [status, answer] = await run({ user, body, number: Number(match[1]), query: url.searchParams })
++          const [status, answer] = await run({ context, body, number: Number(match[1]), query: url.searchParams })
+           return { status, body: answer }
+         }
+       }
+diff --git a/src/deadlines.mjs b/src/deadlines.mjs
+new file mode 100644
+index 0000000..823f657
+--- /dev/null
++++ b/src/deadlines.mjs
+@@ -0,0 +1,28 @@
++const HOUR = 3_600_000
++const DAY = 24 * HOUR
++const [OPENS, CLOSES] = [9 * HOUR, 17 * HOUR] // UTC
++const HOURS = { urgent: 2, high: 4, normal: 8, low: 24 }
++
++const startOfDay = (time) => Math.floor(time / DAY) * DAY
++const isWorkday = (day, holidays) => ![0, 6].includes(new Date(day).getUTCDay()) && !holidays.includes(new Date(day).toISOString().slice(0, 10))
++
++// The moment when `duration` milliseconds of office hours have passed.
++function addOfficeTime(from, duration, holidays) {
++  let left = duration
++  for (let day = startOfDay(from); ; day += DAY) {
++    if (!isWorkday(day, holidays)) continue
++    const start = Math.max(from, day + OPENS)
++    const open = Math.max(0, day + CLOSES - start)
++    if (left <= open) return start + left
++    left -= open
++  }
++}
++
++// When staff has to respond, when they did, and whether that was too late. Nothing of
++// this is stored, so a new rule holds for all tickets at once.
++export function deadline(ticket, { staff, holidays, now }) {
++  const hours = HOURS[ticket.priority] ?? HOURS.normal // Very old tickets have other names.
++  const respondBy = new Date(addOfficeTime(Date.parse(ticket.createdAt), hours * HOUR, holidays)).toISOString()
++  const respondedAt = ticket.comments.find(({ by, isInternal }) => !isInternal && staff.has(by))?.at ?? null
++  return { respondBy, respondedAt, isOverdue: (respondedAt ?? now) > respondBy }
++}
+diff --git a/src/holidays.mjs b/src/holidays.mjs
+new file mode 100644
+index 0000000..c8d553c
+--- /dev/null
++++ b/src/holidays.mjs
+@@ -0,0 +1,12 @@
++import { readFile } from 'node:fs/promises'
++import path from 'node:path'
++
++// The days on which nobody works, such as 2027-01-01.
++export async function readHolidays(folder) {
++  try {
++    return JSON.parse(await readFile(path.join(folder, 'holidays.json'), 'utf8'))
++  } catch (error) {
++    if (error.code === 'ENOENT') return []
++    throw error
++  }
++}
+diff --git a/src/people.mjs b/src/people.mjs
+index 5c7a1be..3bdb96c 100644
+--- a/src/people.mjs
++++ b/src/people.mjs
+@@ -5,11 +5,12 @@ import { ApiError } from './errors.mjs'
+ export function createPeople(folder) {
+   const all = async () => JSON.parse(await readFile(path.join(folder, 'people.json'), 'utf8'))
+   return {
+-    all,
+-    async find(id) {
+-      const person = (await all()).find((one) => one.id === id)
+-      if (!person) throw new ApiError(401, 'no_user', 'Say who you are.')
+-      return person
++    // The person who asks, and the IDs of everybody in staff.
++    async identify(id) {
++      const people = await all()
++      const user = people.find((one) => one.id === id)
++      if (!user) throw new ApiError(401, 'no_user', 'Say who you are.')
++      return { user, staff: new Set(people.filter(({ role }) => role === 'staff').map((one) => one.id)) }
+     },
+   }
+ }
+diff --git a/src/reports.mjs b/src/reports.mjs
+index f2ddd20..d2f3ac0 100644
+--- a/src/reports.mjs
++++ b/src/reports.mjs
+@@ -2,11 +2,11 @@ import { invalid, onlyStaff } from './errors.mjs'
+ import { listTickets } from './tickets.mjs'
+ import { DAYS, dayOf, weekRange } from './weeks.mjs'
+ 
+-export async function weeklyReport(store, week, user) {
+-  onlyStaff(user)
++export async function weeklyReport(store, week, context) {
++  onlyStaff(context.user)
+   const range = weekRange(week)
+   if (!range) throw invalid('week', 'Use a week such as 2027-W05.')
+-  const { tickets } = await listTickets(store, range, user)
++  const { tickets } = await listTickets(store, range, context)
+   const days = Object.fromEntries(DAYS.map((day) => [day, 0]))
+   for (const { createdAt } of tickets) days[dayOf(createdAt)] += 1
+   return { week, ...range, days, total: tickets.length }
+diff --git a/src/tickets.mjs b/src/tickets.mjs
+index 59df3dd..5ecaf77 100644
+--- a/src/tickets.mjs
++++ b/src/tickets.mjs
+@@ -1,4 +1,5 @@
+ import { randomUUID } from 'node:crypto'
++import { deadline } from './deadlines.mjs'
+ import { ApiError, conflict, invalid, onlyStaff } from './errors.mjs'
+ 
+ const PRIORITIES = ['low', 'normal', 'high', 'urgent']
+@@ -11,10 +12,12 @@ const canSee = (ticket, user) => isStaff(user) || ticket.createdBy === user.id
+ // Tickets from before comments and the history have only some of the fields.
+ const complete = (ticket) => ({ assignee: null, comments: [], history: [], ...ticket })
+ 
++// Everything below needs a context: { user, now, staff, holidays }. `staff` is a set of IDs.
++
+ // What a person gets to see of a ticket.
+-function view(ticket, user) {
++function view(ticket, context) {
+   const { history, comments, ...rest } = complete(ticket)
+-  return { ...rest, comments: comments.filter(({ isInternal }) => isStaff(user) || !isInternal) }
++  return { ...rest, ...deadline({ ...rest, comments }, context), comments: comments.filter(({ isInternal }) => isStaff(context.user) || !isInternal) }
+ }
+ 
+ function log(ticket, { user, now }, action, details = {}) {
+@@ -34,7 +37,7 @@ async function change(store, number, context, work) {
+     work(ticket)
+     return ticket
+   })
+-  return view(ticket, context.user)
++  return view(ticket, context)
+ }
+ 
+ const noTicket = () => new ApiError(404, 'not_found', 'There is no such ticket.')
+@@ -48,7 +51,7 @@ export async function createTicket(store, { subject, text, priority = 'normal' }
+     log(created, context, 'created')
+     return created
+   })
+-  return view(ticket, context.user)
++  return view(ticket, context)
+ }
+ 
+ async function find(store, number, user) {
+@@ -57,7 +60,7 @@ async function find(store, number, user) {
+   return ticket
+ }
+ 
+-export const findTicket = async (store, number, user) => view(await find(store, number, user), user)
++export const findTicket = async (store, number, context) => view(await find(store, number, context.user), context)
+ 
+ export async function readHistory(store, number, user) {
+   onlyStaff(user)
+@@ -73,10 +76,9 @@ export function changeStatus(store, number, { status }, context) {
+   })
+ }
+ 
+-export async function assign(store, people, number, { user: id }, context) {
++export async function assign(store, number, { user: id }, context) {
+   onlyStaff(context.user)
+-  const staff = (await people.all()).filter(isStaff)
+-  if (id !== null && !staff.some((one) => one.id === id)) throw invalid('user', 'Only staff can be assigned.')
++  if (id !== null && !context.staff.has(id)) throw invalid('user', 'Only staff can be assigned.')
+   return change(store, number, context, (ticket) => {
+     if (ticket.assignee === id) return
+     log(ticket, context, 'assigned', { from: ticket.assignee, to: id })
+@@ -85,6 +87,16 @@ export async function assign(store, people, number, { user: id }, context) {
+   })
+ }
+ 
++export function changePriority(store, number, { priority }, context) {
++  onlyStaff(context.user)
++  if (!PRIORITIES.includes(priority)) throw invalid('priority', `Use one of ${PRIORITIES.join(', ')}.`)
++  return change(store, number, context, (ticket) => {
++    if (ticket.priority === priority) return
++    log(ticket, context, 'priority', { from: ticket.priority, to: priority })
++    ticket.priority = priority
++  })
++}
++
+ export async function comment(store, number, { text, isInternal = false }, context) {
+   if (typeof text !== 'string' || !text.trim()) throw invalid('text', 'Enter a text.')
+   if (typeof isInternal !== 'boolean') throw invalid('isInternal', 'Use true or false.')
+@@ -99,10 +111,10 @@ export async function comment(store, number, { text, isInternal = false }, conte
+ }
+ 
+ // `from` and `to` are optional and compare with the time of creation.
+-export async function listTickets(store, { status, from, to, page = 1 }, user) {
++export async function listTickets(store, { status, from, to, isOverdue = false, page = 1 }, context) {
+   const found = (await store.all())
+-    .filter((ticket) => canSee(ticket, user) && (!status || ticket.status === status) && (!from || ticket.createdAt >= from) && (!to || ticket.createdAt <= to))
++    .filter((ticket) => canSee(ticket, context.user) && (!status || ticket.status === status) && (!from || ticket.createdAt >= from) && (!to || ticket.createdAt <= to) && (!isOverdue || deadline(complete(ticket), context).isOverdue))
+     .sort((a, b) => b.number - a.number)
+   const pages = Math.max(1, Math.ceil(found.length / PAGE))
+-  return { tickets: found.slice((page - 1) * PAGE, page * PAGE).map((ticket) => view(ticket, user)), page, pages, total: found.length }
++  return { tickets: found.slice((page - 1) * PAGE, page * PAGE).map((ticket) => view(ticket, context)), page, pages, total: found.length }
+ }
+diff --git a/test/deadlines.test.mjs b/test/deadlines.test.mjs
+new file mode 100644
+index 0000000..baea51b
+--- /dev/null
++++ b/test/deadlines.test.mjs
+@@ -0,0 +1,54 @@
++import assert from 'node:assert/strict'
++import { afterEach, beforeEach, test } from 'node:test'
++import { openApp } from './helper.mjs'
++
++let desk
++beforeEach(async () => (desk = await openApp()))
++afterEach(() => desk.close())
++async function create(time, priority = 'normal') {
++  desk.time = `2027-${time}:00.000Z`
++  return (await desk.send('kim', 'POST', '/api/tickets', { subject: 'Printer', text: 'Twice.', priority })).body
++}
++const post = (user, number, what, body) => desk.send(user, 'POST', `/api/tickets/${number}/${what}`, body)
++
++test('counts office hours', async () => {
++  await desk.write('holidays.json', ['2027-02-08'])
++  const cases = [
++    ['02-01T09:00', 'normal', '02-01T17:00'], // a whole day
++    ['02-01T09:01', 'normal', '02-02T09:01'],
++    ['02-01T16:00', 'urgent', '02-02T10:00'],
++    ['02-01T03:00', 'high', '02-01T13:00'], // before we open
++    ['02-01T17:00', 'urgent', '02-02T11:00'], // when we close
++    ['02-05T16:30', 'high', '02-09T12:30'], // over a weekend and a holiday
++    ['02-06T12:00', 'low', '02-11T17:00'],
++  ]
++  for (const [time, priority, expected] of cases) assert.equal((await create(time, priority)).respondBy, `2027-${expected}:00.000Z`, time)
++})
++test('only a comment that the customer can see is a response', async () => {
++  await create('02-01T09:00', 'urgent')
++  desk.time = '2027-02-01T11:00:00.000Z'
++  await post('ada', 1, 'comments', { text: 'Hm', isInternal: true })
++  const { body } = await post('kim', 1, 'comments', { text: 'Hello?' })
++  assert.deepEqual([body.respondedAt, body.isOverdue], [null, false])
++  desk.time = '2027-02-01T11:00:00.001Z'
++  assert.equal((await post('ada', 1, 'comments', { text: 'Sorry' })).body.isOverdue, true)
++  assert.equal((await desk.send('kim', 'GET', '/api/tickets/1')).body.respondedAt, desk.time)
++})
++test('lists overdue tickets', async () => {
++  await create('02-01T09:00', 'urgent')
++  await create('02-01T09:00', 'low')
++  desk.time = '2027-02-01T12:00:00.000Z'
++  const { body } = await desk.send('ada', 'GET', '/api/tickets?overdue=true&status=new')
++  assert.deepEqual(body.tickets.map(({ number }) => number), [1])
++  assert.equal((await desk.send('ada', 'GET', '/api/tickets?overdue=true&status=open')).body.total, 0)
++})
++test('a new priority changes the deadline', async () => {
++  await create('02-01T09:00')
++  desk.time = '2027-02-01T10:00:00.000Z'
++  assert.equal((await post('ada', 1, 'priority', { priority: 'urgent' })).body.respondBy, '2027-02-01T11:00:00.000Z')
++  await post('ada', 1, 'priority', { priority: 'urgent' })
++  const { body } = await desk.send('ada', 'GET', '/api/tickets/1/history')
++  assert.deepEqual(body.slice(1), [{ at: desk.time, by: 'ada', action: 'priority', from: 'normal', to: 'urgent' }])
++  assert.equal((await post('kim', 1, 'priority', { priority: 'low' })).status, 403)
++  assert.equal((await post('ada', 1, 'priority', { priority: 'soon' })).body.error.field, 'priority')
++})

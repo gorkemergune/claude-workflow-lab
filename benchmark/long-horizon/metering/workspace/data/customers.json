@@ -1,0 +1,4 @@
+[
+  { "id": "acme", "name": "Acme Tools", "plan": "basic" },
+  { "id": "borealis", "name": "Borealis Data", "plan": "basic" }
+]

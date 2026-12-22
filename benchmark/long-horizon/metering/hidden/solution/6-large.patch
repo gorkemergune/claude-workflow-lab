@@ -1,0 +1,192 @@
+diff --git a/NOTES.md b/NOTES.md
+index 16aff97..833da88 100644
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -15,6 +15,7 @@ What you need to know to continue. The commands and files are in docs/formats.md
+ 
+ - The number of an invoice is the last one plus 1, and its file is created only if the number is free (`src/invoices.mjs`). If it isn't, we look again at which invoices are missing. This way, two people can issue at the same moment without gaps or doubles.
+ - `src/usage.mjs` had two faults until February 2027. It took the month from the text of a time and not from the time in UTC, and it lost the last line of files without a line break at the end. Invoices from before that can be wrong.
++- Usage is read line by line, because exports have more than half a million lines. Only the sums and the IDs stay in memory. Every command that needs usage goes through `eachLine()` in `src/usage.mjs`.
+ - Lines are in euro cents. Only the total is converted, once, so that rounding can't add up (`src/currencies.mjs`).
+ - Our first invoices have no currency. `describe()` in `src/cli.mjs` treats them as euros.
+ - A correction is the difference between a right invoice and everything invoiced so far, so all of them together are always right to the cent. It uses the `terms` of the original, and today's values only for what an old invoice doesn't say.
+diff --git a/README.md b/README.md
+index cc9bca4..5308098 100644
+--- a/README.md
++++ b/README.md
+@@ -15,4 +15,6 @@ npm run metering -- total 2027-01
+ - `data/` is an example of a data folder. `METERING_DATA` says where the real one is
+ - `docs/formats.md` describes the commands and files
+ 
++A normal month looks like this: `check`, then `issue <month>`, and `correct <month>` whenever late usage has arrived.
++
+ `npm test` runs the tests. They call `main(args, { folder, now, print })` directly, which returns the exit code.
+diff --git a/docs/formats.md b/docs/formats.md
+index 1d8da72..d3d2513 100644
+--- a/docs/formats.md
++++ b/docs/formats.md
+@@ -1,5 +1,11 @@
+ # Commands and files
+ 
++## `metering check`
++
++Lists all faulty lines in the usage. With `--json`, it prints `{ "lines": 1200, "faulty": [{ "file": "2027-01.csv", "line": 17, "reason": "…" }] }`. `lines` counts all lines with content except the names of the fields, and `line` counts from 1. A line is faulty if it doesn't have 4 fields, if the ID is empty, if the time isn't a date and a time with a time zone, if the units aren't a whole number from 0, or if the customer isn't in `customers.json`.
++
++All other commands that read usage stop at the first faulty line.
++
+ ## `metering total <month>`
+ 
+ Adds up the units of all customers in a month, such as `2027-01`. With `--json`, it prints `{ "month": "2027-01", "customers": { "acme": 12000, "borealis": 0 } }`, in the order of the IDs. Months are in UTC.
+@@ -78,4 +84,4 @@ a-000001,2027-01-04T09:15:00Z,acme,250
+ a-000002,2027-01-04T11:15:00+02:00,borealis,40
+ ```
+ 
+-`id` is different for every line. `time` is a time as in ISO 8601 with its time zone. `units` is a whole number. The last line can end with or without a line break.
++`id` is the ID of the usage. If a line has an ID that was there before, in the same file or an earlier one, it doesn't count. `time` is a time as in ISO 8601 with its time zone. `units` is a whole number. The last line can end with or without a line break.
+diff --git a/src/cli.mjs b/src/cli.mjs
+index 796fc96..268f500 100644
+--- a/src/cli.mjs
++++ b/src/cli.mjs
+@@ -5,9 +5,9 @@ import { issueInvoices, readInvoice, readInvoices } from './invoices.mjs'
+ import { onlyFinished, readMonth } from './months.mjs'
+ import { calculate, readPrices, termsOf } from './prices.mjs'
+ import { Problem } from './problem.mjs'
+-import { unitsByCustomer } from './usage.mjs'
++import { checkUsage, unitsByCustomer } from './usage.mjs'
+ 
+-const COMMANDS = { total, invoice, issue, correct, show }
++const COMMANDS = { check, total, invoice, issue, correct, show }
+ 
+ // Runs one command and returns the exit code. `now` returns a Date, and `print` gets text.
+ export async function main(args, { folder, now, print }) {
+@@ -25,6 +25,12 @@ export async function main(args, { folder, now, print }) {
+   }
+ }
+ 
++async function check(_, { folder }) {
++  const data = await checkUsage(folder)
++  const faulty = data.faulty.map(({ file, line, reason }) => `usage/${file}, line ${line}: ${reason}`)
++  return { data, text: [`${data.lines.toLocaleString('en-US')} lines, ${faulty.length || 'none'} faulty`, ...faulty].join('\n') }
++}
++
+ async function total([month], { folder }) {
+   readMonth(month)
+   const units = await unitsByCustomer(folder, month)
+diff --git a/src/usage.mjs b/src/usage.mjs
+index 520cd0d..8410463 100644
+--- a/src/usage.mjs
++++ b/src/usage.mjs
+@@ -1,26 +1,72 @@
+-import { readdir, readFile } from 'node:fs/promises'
++import { createReadStream } from 'node:fs'
++import { readdir } from 'node:fs/promises'
+ import path from 'node:path'
++import { createInterface } from 'node:readline'
++import { readCustomers } from './customers.mjs'
++import { Problem } from './problem.mjs'
++
++const TIME = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$/
+ 
+ // The month in UTC. The text itself can say another month, because it has a time zone.
+ const monthOf = (time) => new Date(time).toISOString().slice(0, 7)
+ 
+-async function readUsage(folder) {
++function isTime(text) {
++  const day = TIME.exec(text)?.[1]
++  const midnight = new Date(`${day}T00:00:00Z`)
++  return day !== undefined && !Number.isNaN(midnight.getTime()) && midnight.toISOString().startsWith(day) // There is no 30 February.
++}
++
++function findFault(fields, customers) {
++  const [id, time, customer, units] = fields
++  if (fields.length !== 4) return `it has ${fields.length} fields instead of 4`
++  if (!id) return 'the ID is empty'
++  if (!isTime(time)) return `${JSON.stringify(time)} isn't a time with a time zone`
++  if (!customers.has(customer)) return `there is no customer ${JSON.stringify(customer)}`
++  if (!/^\d+$/.test(units) || !Number.isSafeInteger(Number(units))) return `${JSON.stringify(units)} isn't a whole number`
++  return null
++}
++
++// Reads all files piece by piece and calls `use` with each line that has content:
++// { file, line, fault } or { file, line, time, customer, units, isRepeated }.
++async function eachLine(folder, use) {
++  const customers = new Set((await readCustomers(folder)).map(({ id }) => id))
++  const known = new Set()
+   const files = (await readdir(path.join(folder, 'usage'))).filter((name) => name.endsWith('.csv')).sort()
+-  const usage = []
+   for (const file of files) {
+-    const lines = (await readFile(path.join(folder, 'usage', file), 'utf8')).split('\n')
+-    // The new exporter doesn't end the last line with a line break, so it can't just be left out.
+-    for (const line of lines.slice(1).filter((text) => text.trim())) {
+-      const [id, time, customer, units] = line.split(',')
+-      usage.push({ id, time, customer, units: Number(units) })
++    let line = 0
++    for await (const text of createInterface({ input: createReadStream(path.join(folder, 'usage', file)), crlfDelay: Infinity })) {
++      line += 1
++      if (line === 1 || !text.trim()) continue
++      const fields = text.split(',').map((field) => field.trim())
++      const fault = findFault(fields, customers)
++      if (fault) {
++        use({ file, line, fault })
++        continue
++      }
++      const [id, time, customer, units] = fields
++      const isRepeated = known.has(id)
++      // Node.js keeps the whole piece of the file in memory for a part of its text. A copy avoids that.
++      if (!isRepeated) known.add(Buffer.from(id).toString())
++      use({ file, line, time, customer, units: Number(units), isRepeated })
+     }
+   }
+-  return usage
+ }
+ 
+ // The units of each customer in a month, as a map.
+ export async function unitsByCustomer(folder, month) {
+   const units = new Map()
+-  for (const one of await readUsage(folder)) if (monthOf(one.time) === month) units.set(one.customer, (units.get(one.customer) ?? 0) + one.units)
++  await eachLine(folder, (one) => {
++    if (one.fault) throw new Problem(`usage/${one.file}, line ${one.line}: ${one.fault}`)
++    if (!one.isRepeated && monthOf(one.time) === month) units.set(one.customer, (units.get(one.customer) ?? 0) + one.units)
++  })
+   return units
+ }
++
++export async function checkUsage(folder) {
++  const result = { lines: 0, faulty: [] }
++  await eachLine(folder, ({ file, line, fault }) => {
++    result.lines += 1
++    if (fault) result.faulty.push({ file, line, reason: fault })
++  })
++  return result
++}
+diff --git a/test/usage.test.mjs b/test/usage.test.mjs
+index b8206f6..b5bc8e2 100644
+--- a/test/usage.test.mjs
++++ b/test/usage.test.mjs
+@@ -1,6 +1,6 @@
+ import assert from 'node:assert/strict'
+ import { afterEach, beforeEach, test } from 'node:test'
+-import { openFolder } from './helper.mjs'
++import { fails, openFolder } from './helper.mjs'
+ 
+ let data
+ beforeEach(async () => (data = await openFolder()))
+@@ -18,3 +18,18 @@ test('counts the last line with and without a line break', async () => {
+   await data.write('usage/3.csv', `${text(3)}4\r\n\r\n`.replaceAll('\n', '\r\n').replaceAll('\r\r', '\r'))
+   assert.equal(await total('2027-01'), 757)
+ })
++test('counts repeated lines once, also from other files', async () => {
++  await data.write('usage/1.csv', 'id,time,customer,units\na,2027-01-04T09:15:00Z,acme,1\na,2027-01-04T09:15:00Z,acme,1\nb,2027-01-04T09:15:00Z,acme,10\n')
++  await data.write('usage/2.csv', 'id,time,customer,units\nb,2027-01-04T09:15:00Z,acme,10\nc,2027-01-04T09:15:00Z,acme,100\n')
++  assert.equal(await total('2027-01'), 111)
++  assert.deepEqual(await data.json('check'), { lines: 5, faulty: [] })
++})
++test('finds faulty lines and stops at the first one', async () => {
++  const good = 'a,2027-01-04T09:15:00Z,acme,1'
++  const bad = ['b,2027-01-04T09:15:00Z,acme', ',2027-01-04T09:15:00Z,acme,1', 'c,2027-01-04T09:15:00,acme,1', 'd,2027-02-30T09:15:00Z,acme,1', 'e,2027-01-04T09:15:00Z,nobody,1', 'f,2027-01-04T09:15:00Z,acme,1.5', 'g,2027-01-04T09:15:00Z,acme,-1', 'h,2027-01-04T09:15:00Z,acme,']
++  await data.write('usage/1.csv', ['id,time,customer,units', good, '', ...bad].join('\n'))
++  const { lines, faulty } = await data.json('check')
++  assert.deepEqual([lines, faulty.map(({ file, line }) => `${file} ${line}`)], [9, bad.map((_, i) => `1.csv ${i + 4}`)])
++  for (const args of [['total', '2027-01'], ['invoice', 'acme', '2027-01'], ['issue', '2027-01']]) assert.match(await fails(data, ...args), /1\.csv, line 4/)
++  assert.match((await data.run('check')).text, /^9 lines, 8 faulty\nusage\/1\.csv, line 4: /)
++})

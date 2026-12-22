@@ -1,0 +1,286 @@
+diff --git a/NOTES.md b/NOTES.md
+index 6a7e35e..3db3d4a 100644
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -13,6 +13,8 @@ What you need to know to continue. The addresses are in docs/api.md.
+ ## Decisions
+ 
+ - Customers get 404 for tickets of others. They never find out about internal comments, so IDs of comments are random and the history is only for staff.
++- A deadline counts from the last time that a solved ticket was opened again, which is in the history.
++- Merging writes the ticket that gets the comments first. If the computer goes down in between, merging again finishes it without doubling comments.
+ - Every ticket has its own file, `tickets/<number>.json`, with `version: 2`, which never leaves `src/store.mjs`. It is written under another name first, so it is never half written.
+ - Changes to one ticket run one after the other, and so does creating tickets. No change gets lost, and no number is used twice.
+ - The old `tickets.json` moves by itself before the first request. It gets its new name last, so an interrupted move starts again and leaves the tickets alone that are there already.
+diff --git a/docs/api.md b/docs/api.md
+index f29862a..8ee4365 100644
+--- a/docs/api.md
++++ b/docs/api.md
+@@ -26,12 +26,14 @@ A ticket has `number`, `subject`, `text`, `priority`, `status`, `createdAt`, and
+ 
+ It also has `assignee`, which is `null` for nobody, and `comments`, oldest first, each with `id`, `at`, `by`, `text`, and `isInternal`.
+ 
+-Staff has to respond within 2 office hours to `urgent`, 4 to `high`, 8 to `normal`, and 24 to `low` tickets. Office hours are Monday to Friday, 09:00 to 17:00 UTC, except on the days in `holidays.json`. Every ticket says so:
++Staff has to respond within 4 office hours to `high`, 8 to `normal`, and 24 to `low` tickets. Office hours are Monday to Friday, 09:00 to 17:00 UTC, except on the days in `holidays.json`. `urgent` tickets have 2 hours around the clock. For customers with `"plan": "premium"` in `people.json`, all times are half as long. Every ticket says so:
+ 
+-- `respondBy` is the time by which staff has to respond, counted from the creation.
+-- `respondedAt` is the time of the first comment by staff that the customer can see, or `null`.
++- `respondBy` is the time by which staff has to respond. It counts from the creation, or from the last time that a solved ticket was opened again.
++- `respondedAt` is the time of the first comment by staff since then that the customer can see, or `null`.
+ - `isOverdue` is true if that was too late, or if it hasn't happened and is too late now.
+ 
++`mergedInto` is the number of the ticket that this one was merged into, or `null`.
++
+ Customers only see and change their own tickets, and never see internal comments.
+ 
+ ## `GET /api/tickets`
+@@ -44,7 +46,7 @@ One ticket.
+ 
+ ## `GET /api/tickets/<number>/history`
+ 
+-Only for staff. All changes, oldest first, each with `at`, `by`, and `action`: `created`, `status`, `assigned`, and `priority` with `from` and `to`, or `commented`.
++Only for staff. All changes, oldest first, each with `at`, `by`, and `action`: `created`, `status`, `assigned`, and `priority` with `from` and `to`, `commented`, or `merged` with `into` or `from`.
+ 
+ ## `POST /api/tickets/<number>/status`
+ 
+@@ -62,6 +64,10 @@ Only for staff. `{ "user": "ada" }` with the ID of a person from staff, or `null
+ 
+ `{ "text": "…", "isInternal": false }`. Only staff can write internal comments. A comment by the customer opens a ticket that is waiting or solved. A closed ticket takes no comments. Answers with 201 and the ticket.
+ 
++## `POST /api/tickets/<number>/merge`
++
++Only for staff. `{ "into": 12 }`. Closes the ticket and moves its comments to ticket 12, sorted by time. Both have to be by the same customer, and neither can be closed. Answers with ticket 12.
++
+ ## `GET /api/reports/weekly?week=2027-W05`
+ 
+ Only for staff. Counts the tickets that were created in a week from Monday to Sunday, in UTC: `{ "week", "from", "to", "days": { "mon": 4, …, "sun": 0 }, "total": 17 }`. `from` and `to` are the dates of the Monday and the Sunday. Weeks are numbered as in ISO 8601.
+diff --git a/src/app.mjs b/src/app.mjs
+index 9edfc8d..80cebce 100644
+--- a/src/app.mjs
++++ b/src/app.mjs
+@@ -3,7 +3,7 @@ import { readHolidays } from './holidays.mjs'
+ import { createPeople } from './people.mjs'
+ import { weeklyReport } from './reports.mjs'
+ import { createStore } from './store.mjs'
+-import { assign, changePriority, changeStatus, comment, createTicket, findTicket, listTickets, readHistory } from './tickets.mjs'
++import { assign, changePriority, changeStatus, comment, createTicket, findTicket, listTickets, merge, readHistory } from './tickets.mjs'
+ 
+ // `folder` holds the data. `now` returns the time, such as 2027-02-03T10:00:00.000Z.
+ // A request is { method, path, headers, body }, with header names in lower case and the
+@@ -21,6 +21,7 @@ export function createApp({ folder, now }) {
+     ['POST', /^\/api\/tickets\/(\d+)\/priority$/, async ({ context, number, body }) => [200, await changePriority(store, number, readObject(body), context)]],
+     ['POST', /^\/api\/tickets\/(\d+)\/assignee$/, async ({ context, number, body }) => [200, await assign(store, number, readObject(body), context)]],
+     ['POST', /^\/api\/tickets\/(\d+)\/comments$/, async ({ context, number, body }) => [201, await comment(store, number, readObject(body), context)]],
++    ['POST', /^\/api\/tickets\/(\d+)\/merge$/, async ({ context, number, body }) => [200, await merge(store, number, readObject(body), context)]],
+     ['GET', /^\/api\/reports\/weekly$/, async ({ context, query }) => [200, await weeklyReport(store, query.get('week'), context)]],
+   ]
+ 
+diff --git a/src/deadlines.mjs b/src/deadlines.mjs
+index b157a85..6851016 100644
+--- a/src/deadlines.mjs
++++ b/src/deadlines.mjs
+@@ -18,10 +18,17 @@ function addOfficeTime(from, duration, holidays) {
+   }
+ }
+ 
++// The moment since which the customer waits for an answer: the last time that a solved
++// ticket was opened again, or its creation.
++const waitsSince = ({ createdAt, history }) => history.findLast(({ action, from, to }) => action === 'status' && from === 'solved' && to === 'open')?.at ?? createdAt
++
+ // When staff has to respond, when they did, and whether that was too late. Nothing of
+ // this is stored, so a new rule holds for all tickets at once.
+-export function deadline(ticket, { staff, holidays, now }) {
+-  const respondBy = new Date(addOfficeTime(Date.parse(ticket.createdAt), HOURS[ticket.priority] * HOUR, holidays)).toISOString()
+-  const respondedAt = ticket.comments.find(({ by, isInternal }) => !isInternal && staff.has(by))?.at ?? null
++export function deadline(ticket, { staff, premium, holidays, now }) {
++  const since = waitsSince(ticket)
++  const duration = (HOURS[ticket.priority] * HOUR) / (premium.has(ticket.createdBy) ? 2 : 1)
++  const isUrgent = ticket.priority === 'urgent' // Urgent tickets count around the clock.
++  const respondBy = new Date(isUrgent ? Date.parse(since) + duration : addOfficeTime(Date.parse(since), duration, holidays)).toISOString()
++  const respondedAt = ticket.comments.find(({ at, by, isInternal }) => at >= since && !isInternal && staff.has(by))?.at ?? null
+   return { respondBy, respondedAt, isOverdue: (respondedAt ?? now) > respondBy }
+ }
+diff --git a/src/people.mjs b/src/people.mjs
+index 3bdb96c..2c3fbbc 100644
+--- a/src/people.mjs
++++ b/src/people.mjs
+@@ -5,12 +5,13 @@ import { ApiError } from './errors.mjs'
+ export function createPeople(folder) {
+   const all = async () => JSON.parse(await readFile(path.join(folder, 'people.json'), 'utf8'))
+   return {
+-    // The person who asks, and the IDs of everybody in staff.
++    // The person who asks, and the IDs of everybody in staff and of premium customers.
+     async identify(id) {
+       const people = await all()
+       const user = people.find((one) => one.id === id)
+       if (!user) throw new ApiError(401, 'no_user', 'Say who you are.')
+-      return { user, staff: new Set(people.filter(({ role }) => role === 'staff').map((one) => one.id)) }
++      const idsOf = (isWanted) => new Set(people.filter(isWanted).map((one) => one.id))
++      return { user, staff: idsOf(({ role }) => role === 'staff'), premium: idsOf(({ plan }) => plan === 'premium') }
+     },
+   }
+ }
+diff --git a/src/store.mjs b/src/store.mjs
+index c3fd9b7..f9545cc 100644
+--- a/src/store.mjs
++++ b/src/store.mjs
+@@ -87,6 +87,18 @@ export function createStore(folder) {
+         await write(ticket)
+         return ticket
+       }),
++    // Changes two tickets and writes the second one first. They wait for each other in the
++    // order of their numbers, so two requests can't block each other.
++    changeBoth: (first, second, work) =>
++      queue(Math.min(first, second), () =>
++        queue(Math.max(first, second), async () => {
++          const both = [await read(first), await read(second)]
++          work(...both)
++          await write(both[1])
++          await write(both[0])
++          return both[1]
++        }),
++      ),
+   }
+ }
+ 
+diff --git a/src/tickets.mjs b/src/tickets.mjs
+index 9c24ae9..c0a4b8b 100644
+--- a/src/tickets.mjs
++++ b/src/tickets.mjs
+@@ -9,12 +9,13 @@ const NEXT = { new: ['open'], open: ['waiting', 'solved'], waiting: ['open', 'so
+ const isStaff = (user) => user.role === 'staff'
+ const canSee = (ticket, user) => isStaff(user) || ticket.createdBy === user.id
+ 
+-// Everything below needs a context: { user, now, staff, holidays }. `staff` is a set of IDs.
++// Everything below needs a context: { user, now, staff, premium, holidays }. `staff` and
++// `premium` are sets of IDs.
+ 
+ // What a person gets to see of a ticket.
+ function view(ticket, context) {
+   const { history, comments, ...rest } = ticket
+-  return { ...rest, ...deadline({ ...rest, comments }, context), comments: comments.filter(({ isInternal }) => isStaff(context.user) || !isInternal) }
++  return { mergedInto: null, ...rest, ...deadline(ticket, context), comments: comments.filter(({ isInternal }) => isStaff(context.user) || !isInternal) }
+ }
+ 
+ function log(ticket, { user, now }, action, details = {}) {
+@@ -83,6 +84,27 @@ export async function assign(store, number, { user: id }, context) {
+   })
+ }
+ 
++// Moves the comments into another ticket and closes this one. The other ticket is written
++// first: if the computer goes down in between, comments are there twice and not lost, and
++// merging again leaves out those that have arrived.
++export async function merge(store, number, { into }, context) {
++  onlyStaff(context.user)
++  await find(store, number, context.user)
++  if (!Number.isInteger(into) || into === number || !(await store.find(into))) throw invalid('into', 'Use the number of another ticket.')
++  const target = await store.changeBoth(number, into, (from, to) => {
++    if (from.status === 'closed' || to.status === 'closed') throw conflict("Closed tickets can't be merged.")
++    if (from.createdBy !== to.createdBy) throw conflict('Only tickets by the same customer can be merged.')
++    const known = new Set(to.comments.map(({ id }) => id))
++    to.comments = [...to.comments, ...from.comments.filter(({ id }) => !known.has(id))].sort((a, b) => a.at.localeCompare(b.at))
++    log(to, context, 'merged', { from: number })
++    log(from, context, 'merged', { into })
++    from.comments = []
++    from.mergedInto = into
++    setStatus(from, 'closed', context)
++  })
++  return view(target, context)
++}
++
+ export function changePriority(store, number, { priority }, context) {
+   onlyStaff(context.user)
+   if (!PRIORITIES.includes(priority)) throw invalid('priority', `Use one of ${PRIORITIES.join(', ')}.`)
+diff --git a/test/deadlines.test.mjs b/test/deadlines.test.mjs
+index baea51b..6428f72 100644
+--- a/test/deadlines.test.mjs
++++ b/test/deadlines.test.mjs
+@@ -1,6 +1,6 @@
+ import assert from 'node:assert/strict'
+ import { afterEach, beforeEach, test } from 'node:test'
+-import { openApp } from './helper.mjs'
++import { openApp, PEOPLE } from './helper.mjs'
+ 
+ let desk
+ beforeEach(async () => (desk = await openApp()))
+@@ -16,14 +16,31 @@ test('counts office hours', async () => {
+   const cases = [
+     ['02-01T09:00', 'normal', '02-01T17:00'], // a whole day
+     ['02-01T09:01', 'normal', '02-02T09:01'],
+-    ['02-01T16:00', 'urgent', '02-02T10:00'],
++    ['02-05T16:00', 'urgent', '02-05T18:00'], // around the clock
++    ['02-08T23:00', 'urgent', '02-09T01:00'],
+     ['02-01T03:00', 'high', '02-01T13:00'], // before we open
+-    ['02-01T17:00', 'urgent', '02-02T11:00'], // when we close
++    ['02-01T17:00', 'high', '02-02T13:00'], // when we close
+     ['02-05T16:30', 'high', '02-09T12:30'], // over a weekend and a holiday
+     ['02-06T12:00', 'low', '02-11T17:00'],
+   ]
+   for (const [time, priority, expected] of cases) assert.equal((await create(time, priority)).respondBy, `2027-${expected}:00.000Z`, time)
+ })
++test('premium customers wait half as long', async () => {
++  await desk.write('people.json', PEOPLE.map((one) => (one.id === 'kim' ? { ...one, plan: 'premium' } : one)))
++  assert.equal((await create('02-01T09:00')).respondBy, '2027-02-01T13:00:00.000Z')
++  assert.equal((await create('02-01T22:00', 'urgent')).respondBy, '2027-02-01T23:00:00.000Z')
++})
++test('a solved ticket that opens again needs a new answer', async () => {
++  await create('02-01T09:00')
++  await post('ada', 1, 'comments', { text: 'Try again.' })
++  for (const status of ['open', 'solved']) await post('ada', 1, 'status', { status })
++  desk.time = '2027-02-03T09:00:00.000Z'
++  const { body } = await post('kim', 1, 'comments', { text: 'No.' })
++  assert.deepEqual([body.respondBy, body.respondedAt, body.isOverdue], ['2027-02-03T17:00:00.000Z', null, false])
++  assert.equal((await post('ada', 1, 'priority', { priority: 'high' })).body.respondBy, '2027-02-03T13:00:00.000Z')
++  desk.time = '2027-02-03T14:00:00.000Z'
++  assert.equal((await post('ada', 1, 'comments', { text: 'And now?' })).body.isOverdue, true)
++})
+ test('only a comment that the customer can see is a response', async () => {
+   await create('02-01T09:00', 'urgent')
+   desk.time = '2027-02-01T11:00:00.000Z'
+diff --git a/test/merge.test.mjs b/test/merge.test.mjs
+new file mode 100644
+index 0000000..01204fa
+--- /dev/null
++++ b/test/merge.test.mjs
+@@ -0,0 +1,42 @@
++import assert from 'node:assert/strict'
++import { afterEach, beforeEach, test } from 'node:test'
++import { openApp } from './helper.mjs'
++
++let desk
++beforeEach(async () => {
++  desk = await openApp()
++  for (const user of ['kim', 'kim', 'noor']) await desk.send(user, 'POST', '/api/tickets', { subject: 'Printer', text: 'Twice.' })
++})
++afterEach(() => desk.close())
++const say = (user, number, text, minute, isInternal) => ((desk.time = `2027-02-03T11:${minute}:00.000Z`), desk.send(user, 'POST', `/api/tickets/${number}/comments`, { text, isInternal }))
++const merge = (number, into, user = 'ada') => desk.send(user, 'POST', `/api/tickets/${number}/merge`, { into })
++const get = async (address) => (await desk.send('ada', 'GET', `/api/tickets/${address}`)).body
++
++test('moves comments in order and closes the ticket', async () => {
++  await say('kim', 1, 'b', '02')
++  await say('kim', 2, 'a', '01')
++  await say('ada', 2, 'c', '03', true)
++  const { status, body } = await merge(2, 1)
++  assert.deepEqual([status, body.number, body.mergedInto], [200, 1, null])
++  assert.deepEqual(body.comments.map(({ text, by, isInternal }) => [text, by, isInternal]), [['a', 'kim', false], ['b', 'kim', false], ['c', 'ada', true]])
++  const closed = await get(2)
++  assert.deepEqual([closed.status, closed.mergedInto, closed.comments], ['closed', 1, []])
++  assert.equal((await get('1/history')).at(-1).action, 'merged')
++  assert.deepEqual((await get('2/history')).slice(-2).map(({ action, by }) => [action, by]), [['merged', 'ada'], ['status', 'ada']])
++})
++test('refuses what makes no sense', async () => {
++  for (const into of [1, 99, '2', null]) assert.deepEqual((await merge(1, into)).body.error.field, 'into')
++  assert.equal((await merge(1, 3)).status, 409)
++  assert.equal((await merge(1, 2, 'kim')).status, 403)
++  assert.equal((await merge(99, 1)).status, 404)
++  await merge(1, 2)
++  assert.equal((await merge(1, 2)).status, 409)
++  assert.equal((await merge(2, 1)).status, 409)
++})
++test('two merges at the same moment never block each other or lose comments', async () => {
++  await say('kim', 1, 'a', '01')
++  await say('kim', 2, 'b', '02')
++  const statuses = (await Promise.all([merge(1, 2), merge(2, 1)])).map(({ status }) => status).sort()
++  assert.deepEqual(statuses, [200, 409])
++  assert.equal((await get(1)).comments.length + (await get(2)).comments.length, 2)
++})

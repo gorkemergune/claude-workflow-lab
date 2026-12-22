@@ -1,0 +1,8 @@
+[
+  { "name": "a rate that never changes", "find": "current = rateFrom.get(month)", "replace": "current = current" },
+  { "name": "the old payment after a changed rate", "find": "regular = regularPayment(balance, current, months - month + 1)", "replace": "" },
+  { "name": "halves rounded down", "find": "(2n * top + bottom) / (2n * bottom)", "replace": "(2n * top + bottom - 1n) / (2n * bottom)" },
+  { "name": "extra payments missing from the total", "find": "sum('payment') + sum('extra')", "replace": "sum('payment')" },
+  { "name": "an effective rate without the fee", "find": "amount - fee) }", "replace": "amount) }" },
+  { "name": "a last payment that leaves something over", "find": "const isLast = month === months || balance + interest <= regular", "replace": "const isLast = balance + interest <= regular || month > months" }
+]
