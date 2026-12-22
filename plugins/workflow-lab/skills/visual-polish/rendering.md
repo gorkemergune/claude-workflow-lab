@@ -8,6 +8,8 @@ Chrome, Chromium, and Edge accept the same options. Usual locations:
 
 In the commands below, `$BROWSER` is that program, `$OUT` is a temporary folder, and `$URL` is a local address or a `file://` path.
 
+On macOS, the browser can't start inside Claude Code's sandbox. If it stops at once without a picture, that is the likely reason. Look for a screenshot script or browser tool in the project, or report that the page wasn't rendered. Don't loosen the sandbox yourself.
+
 ## Desktop width
 
 ```bash

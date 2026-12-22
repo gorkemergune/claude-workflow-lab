@@ -9,7 +9,7 @@ Workflow skills for Claude Code that cover debugging, testing, calculations, and
 | Skill | Starts | What it does |
 | :- | :- | :- |
 | `visual-polish` | Automatically | Renders a page, looks at the screenshots, and fixes what is wrong |
-| `test-strength` | Automatically | Breaks the code on purpose to confirm that tests can fail |
+| `test-strength` | Automatically | Breaks a copy of the code to confirm that tests can fail |
 | `root-cause` | Automatically | Proves the cause of a bug before changing code |
 | `math-check` | Automatically | Calculates with a tool and confirms by a second method |
 | `task-brief` | `/workflow-lab:task-brief [request]` | Writes a goal, limits, and checks that pass or fail |
@@ -19,10 +19,8 @@ You can also start the automatic skills yourself, for example with `/workflow-la
 
 ## Install
 
-After the first release:
-
-```text
-/plugin install workflow-lab --marketplace gorkemergune/claude-workflow-lab
+```bash
+claude plugin install workflow-lab --marketplace gorkemergune/claude-workflow-lab
 ```
 
 It needs Claude Code 2.1.352 or later. `visual-polish` gives the best results with Chrome, Chromium, or Edge installed, or with Playwright in the project.
