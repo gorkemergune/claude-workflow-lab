@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { createServer } from 'node:http'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { findBrowser } from '../benchmark/lib/browser.mjs'
+import { findBrowser, openBrowser } from '../benchmark/lib/browser.mjs'
 import { hashSkill, pluginsOf } from '../benchmark/lib/conditions.mjs'
 import { gradeTask, measureCoverage, readTask, runChecks, scoreChecks, scoreStage } from '../benchmark/lib/grading.mjs'
 import { assertCleanStart, assertNothingSeen, hiddenLines } from '../benchmark/lib/leaks.mjs'
@@ -344,6 +345,59 @@ describe('grading', { skip: process.platform === 'win32' && 'the runner needs ma
     write('project/a.mjs', '')
     write('hidden/checks.test.mjs', `import { readFileSync } from 'node:fs'\nimport { test } from 'node:test'\ntest('reads', () => readFileSync(${JSON.stringify(path.join(temp, 'secret.txt'))}))\n`)
     assert.deepEqual(runChecks(path.join(temp, 'hidden/checks.test.mjs'), { project: project(), scratch: path.join(temp, 'scratch') }).map(({ passed }) => passed), [false])
+  })
+  // Newer versions of Node.js refuse this under the permission model that the checks use.
+  test('accepts code that makes sure its data is on the disk', () => {
+    write('project/a.mjs', `import { closeSync, fsync, fsyncSync, openSync, readFileSync, writeFileSync } from 'node:fs'
+import { open } from 'node:fs/promises'
+import { promisify } from 'node:util'
+const file = process.env.SCRATCH + '/data-' + process.argv.length
+const handle = await open(file, 'w')
+await handle.writeFile('one')
+await handle.sync()
+await handle.datasync()
+await handle.chmod(0o600)
+await handle.close()
+const number = openSync(file, 'a')
+writeFileSync(number, 'two')
+fsyncSync(number)
+await promisify(fsync)(number)
+closeSync(number)
+export const text = readFileSync(file, 'utf8')
+if (process.argv.includes('print')) console.log(text)
+`)
+    write('hidden/checks.test.mjs', `import assert from 'node:assert'
+import { execFileSync } from 'node:child_process'
+import { test } from 'node:test'
+const file = process.env.PROJECT + '/a.mjs'
+test('in the same program', async () => assert.equal((await import('file://' + file)).text, 'onetwo'))
+test('in another program', () => assert.equal(execFileSync(process.execPath, [file, 'print'], { encoding: 'utf8' }), 'onetwo\\n'))
+`)
+    const found = runChecks(path.join(temp, 'hidden/checks.test.mjs'), { project: project(), scratch: path.join(temp, 'scratch') })
+    assert.deepEqual(found.map(({ passed }) => passed), [true, true])
+  })
+  test('waits for the data of a page before using it', { skip: !findBrowser() && 'needs a browser' }, async () => {
+    const page = `<!doctype html><input value="old"><script type="module">
+      const { value } = await (await fetch('data')).json()
+      document.querySelector('input').value = value
+      document.querySelector('input').onclick = async () => (document.querySelector('input').value = (await (await fetch('data')).json()).value + ' again')
+    </script>`
+    const server = createServer((request, response) => (request.url === '/data' ? setTimeout(() => response.end('{"value":"new"}'), 700) : response.setHeader('content-type', 'text/html').end(page)))
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+    mkdirSync(project())
+    const browser = await openBrowser(project())
+    try {
+      const view = await browser.openPage(`http://127.0.0.1:${server.address().port}/`)
+      const value = "() => document.querySelector('input').value"
+      assert.ok(await view.waitFor('input'))
+      assert.equal(await view.evaluate(value), 'new')
+      await view.evaluate("() => document.querySelector('input').click()")
+      assert.equal(await view.evaluate(value), 'new again')
+    } finally {
+      await browser.close()
+      server.close()
+      server.closeAllConnections()
+    }
   })
   test('measures coverage, with files that no test loads', (context) => {
     write('project/src/a.mjs', 'export const a = 1\n')

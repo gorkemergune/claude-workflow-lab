@@ -50,7 +50,7 @@ function permissions(file, { project, scratch }) {
     `--allow-fs-write=${path.join(real(temp), '*')}`,
     '--allow-child-process',
   ]
-  const env = { PATH: process.env.PATH, PROJECT: real(project), SCRATCH: real(temp), TMPDIR: real(temp), TZ: 'UTC', NODE_NO_WARNINGS: '1' }
+  const env = { PATH: process.env.PATH, PROJECT: real(project), SCRATCH: real(temp), TMPDIR: real(temp), TZ: 'UTC', NODE_NO_WARNINGS: '1', NODE_OPTIONS: `--import=${pathToFileURL(path.join(real(lib), 'allow-sync.mjs')).href}` }
   if (process.platform === 'win32') Object.assign(env, { SystemRoot: process.env.SystemRoot, TEMP: real(temp), TMP: real(temp) })
   return { args, env }
 }

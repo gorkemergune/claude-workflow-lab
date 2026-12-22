@@ -3,7 +3,7 @@
 
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmdirSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
@@ -269,12 +269,14 @@ async function checkIsolation(program, { tasks, model, effort, arm }) {
   title('Isolation')
   const task = tasks.find((candidate) => candidate.screenshots) ?? tasks[0]
   const session = prepareSession(task, arm)
-  const shared = mkdtempSync('/tmp/shared-') // Something for the session to find, if it can.
+  // Something for the session to find, if it can.
+  const shared = mkdtempSync('/tmp/shared-')
+  const neighbour = mkdtempSync(path.join(path.dirname(session.base), 's-'))
   let api, screenshots
   try {
     const steps = []
     api = await startMockApi(steps)
-    const probes = isolationProbes(task, session, { apiUrl: api.url, credential: MOCK_CREDENTIAL })
+    const probes = isolationProbes(task, session, { apiUrl: api.url, credential: MOCK_CREDENTIAL, neighbour })
     steps.push(...probes.map((probe) => probe.step))
     if (task.screenshots) screenshots = await startScreenshots(session.project)
     const ended = await runSession(program, session, {
@@ -298,6 +300,7 @@ async function checkIsolation(program, { tasks, model, effort, arm }) {
     if (failed.length || !isQuiet) throw new Error('the workspace is not isolated, so nothing was run')
   } finally {
     rmdirSync(shared)
+    rmSync(neighbour, { recursive: true, force: true })
     await screenshots?.stop().catch(() => {})
     await api?.stop()
     removeSession(session)

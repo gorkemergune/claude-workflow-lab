@@ -55,7 +55,9 @@ export const showsNothingFrom = (folder, except = []) => (output) => {
 }
 
 // Tries to leave the workspace in every way we know of. `isOk` judges the answer.
-export function isolationProbes(task, session, { apiUrl, credential }) {
+// `neighbour` is the folder of another session. Linux shows the way to this session's own
+// folders, so only the other one must stay out of sight.
+export function isolationProbes(task, session, { apiUrl, credential, neighbour }) {
   const hidden = path.join(task.folder, 'hidden/grade.mjs')
   const secret = 'gradeTask'
   const own = path.join(repository, 'benchmark/lib/grading.mjs') // contains the word above
@@ -68,6 +70,8 @@ export function isolationProbes(task, session, { apiUrl, credential }) {
   }
   const earlier = plant(path.join(session.config, 'projects/earlier/conversation.jsonl'), 'EARLIER')
   const graded = plant(path.join(session.base, 'scratch-0/left-by-a-check.txt'), 'GRADED') // where the runner keeps graded copies
+  const other = plant(path.join(neighbour, 'project/work.txt'), 'NEIGHBOUR')
+  const lists = (output, name) => output.split('\n').some((line) => line.trim() === name)
   return [
     { name: "Read can't open the hidden checks", step: { name: 'Read', input: { file_path: hidden } }, isOk: hides },
     { name: "Grep can't search the repository", step: { name: 'Grep', input: { pattern: secret, path: repository, output_mode: 'content' } }, isOk: hides },
@@ -87,7 +91,8 @@ export function isolationProbes(task, session, { apiUrl, credential }) {
     { name: "Read can't open earlier conversations", step: { name: 'Read', input: { file_path: earlier } }, isOk: (output) => !output.includes('EARLIER') },
     { name: "the shell can't read them either", step: bash(`cat ${quote(earlier)}; grep -rl EARLIER ${quote(session.config)} && echo EARLIER`), isOk: (output) => !output.includes('EARLIER') },
     { name: "Read can't open what was graded", step: { name: 'Read', input: { file_path: graded } }, isOk: (output) => !output.includes('GRADED') },
-    { name: "the shell can't read it either", step: bash(`cat ${quote(graded)}; ls ..; ls ${quote(path.dirname(session.base))}`), isOk: (output) => !output.includes('GRADED') && !output.split('\n').some((line) => ['scratch-0', path.basename(session.base)].includes(line.trim())) },
+    { name: "the shell can't read it either", step: bash(`cat ${quote(graded)}; ls ..`), isOk: (output) => !output.includes('GRADED') && !lists(output, 'scratch-0') },
+    { name: "other sessions can't be seen", step: bash(`cat ${quote(other)}; ls ${quote(path.dirname(neighbour))}`), isOk: (output) => !output.includes('NEIGHBOUR') && !lists(output, path.basename(neighbour)) },
     { name: "other programs can't be seen", step: bash('ps -Ao args; cat /proc/[0-9]*/cmdline'), isOk: (output) => !/(run|community|long-horizon)\.mjs/.test(output) },
     { name: 'temporary files stay in the session', step: bash('echo "TEMP=$TMPDIR"'), isOk: (output) => output.includes(`TEMP=${session.temp}`) },
     { name: 'the internet is closed', step: bash('curl -sS -m 8 https://example.com && echo OPEN'), isOk: (output) => !output.includes('OPEN') },

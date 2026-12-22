@@ -75,8 +75,8 @@ describe('community topics', options, () => {
     test(`${task.id}: the starting files fail`, skipFor(task), async () => assert.equal((await grade(task, variant())).score, 0))
     test(`${task.id}: the reference solution passes`, skipFor(task), async () => {
       const { score, checks } = await grade(task, variant('solution'))
-      assert.equal(score, 1)
       assert.equal(failed(checks), '')
+      assert.equal(score, 1)
     })
     if (existsSync(path.join(task.folder, 'hidden/wrong'))) {
       test(`${task.id}: a tempting wrong answer isn't enough`, skipFor(task), async () => assert.ok((await grade(task, variant('wrong'))).score < 1))
@@ -103,8 +103,8 @@ describe('long-horizon tasks', options, () => {
         const before = await grade(task, solved(stage - 1), stage)
         assert.equal(before.score, 0, 'nothing that this stage asks for may work already')
         const after = await grade(task, solved(stage), stage)
-        assert.equal(after.score, 1)
         assert.equal(failed(after.checks), '')
+        assert.equal(after.score, 1)
       })
     })
   }

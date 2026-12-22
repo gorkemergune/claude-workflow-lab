@@ -103,6 +103,25 @@ export async function openBrowser(folder) {
     await call('Page.enable')
     await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false })
     await call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, { name: 'prefers-reduced-motion', value: motion }] })
+    // Requests that are still open. Streams stay open on purpose, so they don't count.
+    const requests = new Set()
+    let lastChange = Date.now()
+    const watch = ({ sessionId: from, method, params }) => {
+      if (from !== sessionId) return
+      if (method === 'Network.requestWillBeSent' && !['EventSource', 'WebSocket'].includes(params.type)) requests.add(params.requestId)
+      else if (['Network.loadingFinished', 'Network.loadingFailed'].includes(method)) requests.delete(params.requestId)
+      else return
+      lastChange = Date.now()
+    }
+    listeners.add(watch)
+    await call('Network.enable')
+    // A page may show its form before its data has arrived. On a slow computer, using it at
+    // once would give another result than on a fast one.
+    const quiet = async () => {
+      for (const end = Date.now() + 5000; requests.size || Date.now() - lastChange < 200; await new Promise((resolve) => setTimeout(resolve, 25))) {
+        if (Date.now() > end) return requests.clear() // It never ends, so don't wait for it again.
+      }
+    }
     if (init) await call('Page.addScriptToEvaluateOnNewDocument', { source: init }) // Runs before the page's own scripts.
     const loaded = new Promise((resolve) => {
       const listener = (message) => {
@@ -117,6 +136,7 @@ export async function openBrowser(folder) {
     await loaded
 
     const evaluate = async (script, ...values) => {
+      await quiet()
       const expression = `(${script})(...${JSON.stringify(values)})`
       const { result, exceptionDetails } = await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
       if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text)
@@ -141,7 +161,7 @@ export async function openBrowser(folder) {
       for (const end = Date.now() + timeout; Date.now() < end; await new Promise((resolve) => setTimeout(resolve, 25))) if (await evaluate(isThere, selector)) return true
       return false
     }
-    return { evaluate, press, screenshot, waitFor, close: () => send('Target.closeTarget', { targetId }) }
+    return { evaluate, press, screenshot, waitFor, close: () => (listeners.delete(watch), send('Target.closeTarget', { targetId })) }
   }
 
   const exited = new Promise((resolve) => child.once('exit', resolve).once('error', resolve))
