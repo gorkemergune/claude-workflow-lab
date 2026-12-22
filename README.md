@@ -2,7 +2,7 @@
 
 A small toolkit of skills for [Claude Code](https://code.claude.com/docs/en/overview), and a benchmark that decides which of them are worth keeping.
 
-> **Status: early development.** The plugin structure and its checks exist, but the skills and the benchmark runner don't. Installing the plugin adds nothing yet, and there are no performance results.
+> **Status: early development.** The six skills are written but haven't been tested with a model. There is no release and there are no performance results.
 
 ## Why
 
@@ -13,7 +13,7 @@ Claude Code already handles most general work well. Extra instructions use conte
 - **It stays out of the way.** It contains only Markdown, and never changes your `CLAUDE.md`, model, effort level, or permissions.
 - **It needs nothing else.** No packages, MCP servers, accounts, or outside services.
 
-## Planned skills
+## Skills
 
 | Skill | Starts | Purpose |
 | :- | :- | :- |
@@ -24,7 +24,7 @@ Claude Code already handles most general work well. Extra instructions use conte
 | `task-brief` | When you ask | Turn a request into a goal with a check that passes or fails |
 | `handoff` | When you ask | Write a short, verified note to carry into a new session |
 
-**Context use:** the names and descriptions of the automatic skills may use at most 300 tokens in a session. A skill's instructions, up to 1,500 tokens, load only when it is needed. The work a skill leads to uses more, and the benchmark measures that. See [Context cost](docs/ARCHITECTURE.md#context-cost).
+**Context use:** the names and descriptions of the automatic skills use about 290 tokens in every session, with a limit of 300. A skill's instructions, up to 1,500 tokens, load only when it is needed. The work a skill leads to uses more, and the benchmark measures that. See [Context cost](docs/ARCHITECTURE.md#context-cost).
 
 ## Models
 
@@ -38,7 +38,7 @@ After the first release, with Claude Code 2.1.352 or later:
 /plugin install workflow-lab --marketplace gorkemergune/claude-workflow-lab
 ```
 
-Or copy single skill folders into your project's `.claude/skills/` folder.
+To try the skills before that, clone this repository and run `claude --plugin-dir plugins/workflow-lab`, or copy single skill folders into your project's `.claude/skills/` folder.
 
 Claude Code records installed plugins in your settings file. Your existing settings keep their values. [What installing changes](docs/ARCHITECTURE.md#what-installing-changes) has the details.
 

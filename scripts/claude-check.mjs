@@ -1,5 +1,5 @@
 // Checks the plugin with a real copy of Claude Code: validation, a full install
-// and uninstall, and the token cost that Claude Code reports.
+// and uninstall, and whether every skill is found.
 //
 // Everything runs in a temporary folder with its own configuration. API keys and
 // sign-in tokens aren't passed on, so nothing here can call a model or touch your
@@ -10,8 +10,6 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parseFrontmatter } from './lib/frontmatter.mjs'
-import { DISCOVERY_TOKENS } from './lib/limits.mjs'
 import { settingsChanges } from './lib/settings.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -73,23 +71,16 @@ function changedFiles() {
   return [...changed, ...extra]
 }
 
-// Claude Code's own total also counts skills that only a user can start, which
-// aren't sent to the model, so this adds up the automatic skills only.
-function discoveryCost(plugin) {
+// The token figures in this output are only rough without a sign-in, so
+// scripts/check.mjs enforces the limits instead.
+function missingSkills(plugin) {
   const { isOk, output } = claude('plugin', 'details', plugin)
   if (!isOk) return [output.trim()]
+  const listed = /^\s*Skills \(\d+\) *(.*)$/m.exec(output)?.[1].split(/,\s*/) ?? []
   const folder = path.join(root, 'plugins', plugin, 'skills')
-  const skills = existsSync(folder) ? readdirSync(folder).filter((name) => existsSync(path.join(folder, name, 'SKILL.md'))) : []
-  let total = 0
-  for (const skill of skills) {
-    const { data } = parseFrontmatter(readFileSync(path.join(folder, skill, 'SKILL.md'), 'utf8'))
-    if (data['disable-model-invocation'] === true) continue
-    const cost = new RegExp(`^\\s*${skill}\\s+~([\\d,]+)`, 'm').exec(output)?.[1]
-    if (!cost) return [`Claude Code reported no cost for ${skill}:\n${output}`]
-    total += Number(cost.replaceAll(',', ''))
-  }
-  console.log(`     ${plugin}: ${skills.length} skill(s), about ${total} tokens in every session (limit ${DISCOVERY_TOKENS})`)
-  return total > DISCOVERY_TOKENS ? [`${plugin} is over the limit`] : []
+  return readdirSync(folder)
+    .filter((name) => existsSync(path.join(folder, name, 'SKILL.md')) && !listed.includes(name))
+    .map((name) => `Claude Code doesn't list ${name}`)
 }
 
 try {
@@ -109,7 +100,7 @@ try {
   step('marketplace can be added', succeeds('plugin', 'marketplace', 'add', root))
   for (const plugin of plugins) {
     step(`${plugin} installs`, succeeds('plugin', 'install', `${plugin}@${marketplace.name}`))
-    step(`${plugin} stays within its token limit`, discoveryCost(plugin))
+    step(`${plugin} provides every skill`, missingSkills(plugin))
   }
   const added = {
     enabledPlugins: plugins.map((plugin) => `${plugin}@${marketplace.name}`),

@@ -35,6 +35,9 @@ const plan = {
   },
 }
 
+const requests = { load: ['a', 'b', 'c', 'd', 'e'], skip: ['f', 'g', 'h', 'i', 'j'] }
+const writePrompts = (...skills) => write('benchmark/loading-prompts.json', { skills: Object.fromEntries(skills.map((name) => [name, requests])) })
+
 let root
 const write = (file, content) => {
   const full = path.join(root, file)
@@ -59,6 +62,7 @@ beforeEach(() => {
   write(SKILL, skill())
   write('package.json', { private: true })
   write('benchmark/plan.json', plan)
+  writePrompts('find-fault')
   write('.github/workflows/ci.yml', `steps:\n  - uses: actions/checkout@${HASH}\n`)
 })
 afterEach(() => rmSync(root, { recursive: true, force: true }))
@@ -118,6 +122,7 @@ describe('skills', () => {
 
   test('reports a built-in name', () => {
     write('plugins/sample/skills/verify/SKILL.md', skill({ name: 'verify' }))
+    writePrompts('find-fault', 'verify')
     assertProblem(/built-in command/)
   })
   test('reports files that are not Markdown', () => {
@@ -133,6 +138,7 @@ describe('skills', () => {
     write(SKILL, skill({ description }))
     assert.deepEqual(messages(), [])
     write('plugins/sample/skills/find-more/SKILL.md', skill({ name: 'find-more', description }))
+    writePrompts('find-fault', 'find-more')
     assertProblem(/in every session; the limit is 300/)
   })
   test('leaves user-only skills out of the discovery cost', () => {
@@ -179,6 +185,14 @@ describe('repository', () => {
     assertProblem(/pilot\.runs should be 4/)
     write('benchmark/plan.json', { ...plan, full: { ...plan.full, runsPerModel: 1 } })
     assertProblem(/runsPerModel should be 15/)
+  })
+  test('requires loading prompts for automatic skills only', () => {
+    writePrompts()
+    assertProblem(/at least 5 "load" and 5 "skip" prompts for find-fault/)
+    writePrompts('find-fault', 'gone')
+    assertProblem(/has prompts for gone/)
+    write('benchmark/loading-prompts.json', { skills: { 'find-fault': { ...requests, load: ['a', 'b', 'c', 'd', 'Use find-fault here'] } } })
+    assertProblem(/names the skill/)
   })
   test('reports an excluded model', () => {
     write('benchmark/plan.json', { ...plan, models: [{ id: 'model-a' }, { id: 'model-b' }, { id: 'claude-fable-9' }], pilot: { ...plan.pilot, runs: 6 } })

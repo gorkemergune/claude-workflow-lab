@@ -1,6 +1,6 @@
 # Benchmark design
 
-**Status: design only. No benchmark has been run and there are no results.** Any future claim about performance must link to a published result that follows this document.
+**Status: design only. The skills are written, but no benchmark has been run and there are no results.** Any future claim about performance must link to a published result that follows this document.
 
 ## Questions
 
@@ -62,7 +62,7 @@ Rules for tasks:
 - Prompts are written the way a user would write them, and never mention a skill.
 - A reference solution must pass the hidden checks, and the starting files must fail them.
 - Tasks are fixed before the first scored run. A broken task is removed for every arm and model, and the removal is published.
-- Skills are tuned on separate practice tasks, never on the scored ones.
+- Skills are tuned on separate practice tasks, never on the scored ones. The prompts in [`benchmark/loading-prompts.json`](../benchmark/loading-prompts.json) are for practice only.
 
 ### Grading visual work
 
@@ -131,6 +131,8 @@ Published runs should use a container, so that Claude can't read the hidden chec
 **What it can show:** whether the runner, isolation, and hidden checks work, whether skills load in real tasks, and roughly what a run costs on each model.
 
 **What it can't show:** whether the toolkit helps. One trial for each combination says nothing reliable about quality, so pilot scores are never used as evidence. `math-check` is left out because its tasks are the shortest and the simplest to grade.
+
+The pilot is the only paid evaluation planned for now, and the first time any model runs these skills. If it leads to changes in a skill, its tasks become practice tasks and aren't scored later.
 
 The size is approved. Starting it still needs the maintainer's go-ahead, because it calls paid models.
 

@@ -7,9 +7,10 @@ export const DISCOVERY_TOKENS = 300
 export const ACTIVATION_TOKENS = 1500
 export const BODY_LINES = 150
 
-// `claude plugin details` 2.1.352 counted 3.5 to 4 characters per token in
-// probes, so 3.5 errs on the high side.
-export const CHARS_PER_TOKEN = 3.5
+// `claude plugin details` uses Anthropic's token counter when it is signed in. It
+// counted 2.8 to 3.2 characters per token for these skills, so 2.8 errs on the high
+// side. Without a sign-in it only guesses, and reports about 30% less.
+export const CHARS_PER_TOKEN = 2.8
 
 export const estimateTokens = (text) => Math.ceil(text.length / CHARS_PER_TOKEN)
 
@@ -28,7 +29,7 @@ export const MANIFEST_KEYS = [
   'engines',
 ]
 
-export const SKILL_KEYS = ['name', 'description', 'license', 'metadata', 'disable-model-invocation']
+export const SKILL_KEYS = ['name', 'description', 'license', 'metadata', 'argument-hint', 'disable-model-invocation']
 
 export const RESERVED_PLUGIN_PREFIXES = ['claude-', 'anthropic-', 'anthropics-', 'cc-plugin-']
 

@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for your interest. The project is in [early development](docs/ROADMAP.md), and the skills aren't written yet.
+Thank you for your interest. The project is in [early development](docs/ROADMAP.md), and the skills haven't been tested with a model yet.
 
 ## What helps now
 
@@ -37,7 +37,7 @@ The skill is accepted only if it meets the [rule for keeping a skill](docs/BENCH
 ## Requirements for changes
 
 - All checks pass.
-- Skills follow the [rules for every skill](docs/ARCHITECTURE.md#rules-for-every-skill).
+- Skills follow the [rules for every skill](docs/ARCHITECTURE.md#rules-for-every-skill), and automatic ones have prompts in `benchmark/loading-prompts.json`.
 - No new packages.
 - Documents that mention a changed name, limit, or behaviour are updated in the same pull request.
 - The change is listed under "Unreleased" in [CHANGELOG.md](CHANGELOG.md).

@@ -4,7 +4,7 @@ Claude Workflow Lab is a set of Claude Code skills and a benchmark for them. Rea
 
 ## Current stage
 
-M1 in `docs/ROADMAP.md` is built. The skills (M2) and the benchmark runner (M3) aren't. Start a milestone only after the maintainer approves it, and update this section when one is finished.
+M1 and M2 in `docs/ROADMAP.md` are built. No model has run the skills yet, and the benchmark runner (M3) doesn't exist. Start a milestone only after the maintainer approves it, and update this section when one is finished.
 
 ## Commands
 
@@ -28,7 +28,9 @@ npm run check:claude   # validation and an install test in a temporary folder
 ## Writing skills
 
 - The plugin may contain only Markdown. `scripts/lib/limits.mjs` holds the limits and the allowed fields.
-- 300 tokens is the limit for the names and descriptions of all automatic skills together. A skill's body has its own limit of 1,500 tokens.
+- 300 tokens is the limit for the names and descriptions of all automatic skills together. A skill's body has its own limit of 1,500 tokens. The names and descriptions already use about 288, so a longer description needs a shorter one elsewhere.
+- Give each automatic skill at least 5 "load" and 5 "skip" prompts in `benchmark/loading-prompts.json`.
+- Run any command that a skill recommends before adding it.
 - Ask for evidence, such as a command and its output. Asking Claude to write out its reasoning can cause a refusal.
 - Check the tables of built-in features and other plugins in `docs/RESEARCH.md` before proposing a skill.
 

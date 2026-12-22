@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** approved by the maintainer on 2026-12-22. The foundation (M1) is built. The skills and the benchmark runner aren't. The evidence behind each decision is in [RESEARCH.md](RESEARCH.md).
+**Status:** approved by the maintainer on 2026-12-22. The foundation (M1) and the six skills (M2) are built. The skills haven't been run with a model yet, and the benchmark runner doesn't exist. The evidence behind each decision is in [RESEARCH.md](RESEARCH.md).
 
 ## Overview
 
@@ -31,10 +31,11 @@ claude-workflow-lab/
 ├── plugins/workflow-lab/
 │   ├── .claude-plugin/plugin.json
 │   ├── README.md
-│   ├── skills/<name>/SKILL.md      * six skills
+│   ├── skills/<name>/SKILL.md
 │   └── evals/                      * loading tests for `claude plugin eval`
 ├── benchmark/
 │   ├── plan.json                   # models, arms, and run counts
+│   ├── loading-prompts.json        # practice requests for each automatic skill
 │   ├── run.mjs                     * runs paired trials
 │   ├── report.mjs                  * turns raw results into tables
 │   ├── tasks/<task-id>/            * prompt, starting files, and hidden checks
@@ -82,7 +83,7 @@ It leaves other work to tools that already do it:
 | Mockups on a canvas | `/design`, built in |
 | Broad advice on style and typography | `frontend-design`, Anthropic's own plugin |
 
-The skill uses a browser that is already installed and never installs one. If there is none, it reviews the code only and says that nothing was rendered.
+The skill uses a browser that is already installed and never installs one. A separate file, `rendering.md`, holds the browser commands and loads only when they are needed. It also covers a trap: headless Chrome doesn't go narrower than 500 pixels, so a plain phone-size screenshot shows a page that looks cut off when it isn't. If there is none, it reviews the code only and says that nothing was rendered.
 
 ### Rules for every skill
 
@@ -104,13 +105,16 @@ A skill uses context in three separate ways. The 300-token target covers only th
 
 | Cost | What it is | When it is paid | Limit | Measured by |
 | :- | :- | :- | :- | :- |
-| **Discovery** | Names and descriptions of the four automatic skills | Every session, even if no skill is used | 300 tokens for all four together | `scripts/claude-check.mjs`, using Claude Code's own estimate |
+| **Discovery** | Names and descriptions of the four automatic skills | Every session, even if no skill is used | 300 tokens for all four together | `scripts/check.mjs`, estimated from length |
 | **Activation** | The instructions of a skill that loads | Only in sessions that use the skill. They then stay in context | 1,500 tokens and 150 lines for each skill | `scripts/check.mjs`, estimated from length |
 | **Extra work** | Additional steps, tool output, and screenshots that the skill leads to | Only in sessions that use the skill | No fixed limit. It counts towards the cost rule for keeping a skill | The benchmark, by comparing both arms |
 
 - A session that uses no skill pays at most about 300 tokens. One that uses a single skill pays up to about 1,800 plus the extra work, which can be far larger than both.
-- The two skills that only a user can start have no discovery cost, because Claude isn't told about them. `claude plugin details` still counts them in its total, so the check adds up the automatic skills only.
-- Four trial descriptions of about 200 characters came to about 240 tokens on Claude Code 2.1.352 and 2.1.355. This is Claude Code's estimate, and the real figure can differ by model. The benchmark also measures it from the first request of each run.
+- The two skills that only a user can start have no discovery cost, because Claude isn't told about them. `claude plugin details` still counts them in its total.
+
+**Current size:** the four automatic skills use about 288 tokens for discovery. The skill bodies take about 490 to 900 tokens each when loaded.
+
+These figures come from `claude plugin details` on Claude Code 2.1.355 while signed in, when it uses Anthropic's token counter. Without a sign-in it only guesses, and reported about 30% less for the same files. CI has no sign-in, so `scripts/check.mjs` estimates from text length instead, at 2.8 characters per token. That matches the real discovery count and overstates the bodies by up to 15%. The benchmark also measures the cost from the first request of each run.
 
 ## Installation
 
@@ -163,9 +167,9 @@ Each decision can be reversed. The last column says what would make us reconside
 
 | Level | What it checks | Command | Calls a model |
 | :- | :- | :- | :- |
-| Repository rules | Limits, banned fields, links, private data, packages, CI safety, run counts | `npm run check` | No |
+| Repository rules | Token limits, banned fields, loading prompts, links, private data, packages, CI safety, run counts | `npm run check` | No |
 | Unit tests | Each rule catches the mistake it is meant to catch | `npm test` | No |
-| Plugin | Validation, install, uninstall, unchanged settings, discovery cost | `npm run check:claude` | No |
+| Plugin | Validation, install, uninstall, unchanged settings, and that every skill is found | `npm run check:claude` | No |
 | Skill loading | Right prompts load the skill, near misses don't | `claude plugin eval` | Yes |
 | Outcome | Hidden checks, tokens, latency, and cost against plain Claude Code | `benchmark/run.mjs` (planned) | Yes |
 
@@ -180,6 +184,7 @@ CI runs the first three on every pull request. The last two use a paid account a
 
 | Risk | Likelihood | Effect | Response |
 | :- | :- | :- | :- |
+| The skills have never been run with a model | Certain, until the pilot | Unclear or badly worded instructions | Treat the pilot as the first real test, and expect changes after it |
 | A skill gives no measurable benefit | High | Fewer skills ship | Accept it and publish the result |
 | The full evaluation costs too much | High | Fewer models, tasks, or trials | Measure cost in the 24-run pilot, then choose a size |
 | Visual quality is hard to grade | High | Unclear result for a core skill | Combine rendered checks with blind human choices |

@@ -4,10 +4,13 @@ This file lists notable changes. It follows [Keep a Changelog](https://keepachan
 
 ## [Unreleased]
 
-The plugin has no skills yet, and no benchmark has been run.
+The skills haven't been tested with a model, and no benchmark has been run.
 
 ### Added
 
+- Skills that Claude can start: `visual-polish`, `test-strength`, `root-cause`, and `math-check`
+- Skills that only a user can start: `task-brief` and `handoff`
+- Practice loading prompts, and a check that every automatic skill has them
 - Marketplace and plugin manifests for `workflow-lab`
 - Repository checks for skill limits, banned settings, links, private data, packages, CI safety, and benchmark run counts
 - An install test that confirms existing user settings and `CLAUDE.md` files don't change

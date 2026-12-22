@@ -179,19 +179,23 @@ The descriptions come from the marketplace listing, plus the first part of the `
 | Validate a plugin named `claude-workflow-lab` | Fails: the name is reserved |
 | Validate a plugin named `workflow-lab` with `--strict` | Passes |
 | Validation and `claude plugin details` with an empty configuration | Both work without a sign-in, so CI can use them |
-| `claude plugin details` on four skills with descriptions of about 200 characters | About 60 tokens each, 240 in total |
+| `claude plugin details` on the six skills, signed in | 358 tokens in total, of which about 288 are for the four automatic skills |
+| The same command without a sign-in or a network connection | About 30% lower, because it falls back to a rough estimate |
 | `claude plugin details` on a skill that only a user can start | Counted in the total, although the documentation says Claude isn't told about it |
 | Install and uninstall in a separate configuration | Existing settings keep their values. Two plugin records are added, then removed |
 | Validate a small mod with a `Stop` handler | Passes, and lists its events and its `$.process.run` call |
 | `claude plugin test` on that mod | 1 test passes in 0.15 s, without a session |
+| Headless Chrome 159 with a 360-pixel window | The page is laid out at 500 pixels and the picture is cropped to 360 |
+| The same page inside a 360-pixel frame | The page is laid out at 360 pixels, as on a phone |
 | Proposed skill names against the built-in command list | No collisions |
 
 ## Not verified
 
 These points are assumptions until the milestone shown in [ROADMAP.md](ROADMAP.md).
 
-- The checks on Linux and Windows, and the CI workflow on GitHub. They have run only on macOS. (M1)
-- Whether `claude plugin eval --json` includes token counts. (M2)
+- Whether the skills load at the right time, and whether Claude follows them as intended. No model has run them. (M3)
+- The browser commands in `visual-polish` on Linux and Windows. They were tested only on macOS. (M3)
+- Whether `claude plugin eval --json` includes token counts. (M4)
 - `--max-turns` is documented but doesn't appear in `claude --help` for 2.1.352. The runner will rely on `--max-budget-usd` and a time limit instead. (M3)
 - Whether a page can be rendered and checked with an installed browser and no packages. (M3)
 - Whether the four model IDs are all available to the account used for the benchmark. (M3)

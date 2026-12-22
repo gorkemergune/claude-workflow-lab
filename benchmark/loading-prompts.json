@@ -1,0 +1,69 @@
+{
+  "purpose": "Practice prompts for tuning skill descriptions. Scored loading tests must use other prompts.",
+  "skills": {
+    "visual-polish": {
+      "load": [
+        "Build a landing page for a small bakery in index.html.",
+        "The settings screen looks cramped on my phone. Can you clean it up?",
+        "Restyle the login form so it matches the rest of the app.",
+        "Something about the spacing on the pricing cards is off. Fix it.",
+        "Make this admin table nicer to look at and easier to scan."
+      ],
+      "skip": [
+        "Rename the Button component to PrimaryButton everywhere.",
+        "Plot monthly revenue from sales.csv as a bar chart.",
+        "The submit button on the checkout page does nothing when I click it.",
+        "Which CSS files does the build include?",
+        "Upgrade the project from Tailwind 3 to Tailwind 4 without changing how anything looks."
+      ]
+    },
+    "test-strength": {
+      "load": [
+        "Write unit tests for src/discount.py.",
+        "Add tests for the new date parser, including edge cases.",
+        "Coverage is 95% but bugs keep getting through. Are these tests any good?",
+        "This module has no tests yet. Please add some.",
+        "Improve the tests in cart.test.ts, they feel too shallow."
+      ],
+      "skip": [
+        "Run the test suite and tell me what fails.",
+        "Move the test files into a __tests__ folder.",
+        "Why does CI take 20 minutes to run the tests?",
+        "Switch the test runner from Jest to Vitest.",
+        "Write a load test plan for the launch event."
+      ]
+    },
+    "root-cause": {
+      "load": [
+        "test_invoice_total started failing yesterday and I don't know why.",
+        "The export sometimes produces an empty file. Can you fix it?",
+        "Users in Brazil see the wrong date on their receipts.",
+        "The worker crashes with a segmentation fault after a few hours.",
+        "Orders are being charged twice now and then. Find out what's going on."
+      ],
+      "skip": [
+        "Review my changes for bugs before I merge.",
+        "Add a retry option to the HTTP client.",
+        "There's a typo in the error message in auth.py: 'pasword'. Fix it.",
+        "Explain how the caching layer works.",
+        "Turn on debug logging for the staging server."
+      ]
+    },
+    "math-check": {
+      "load": [
+        "What monthly payment pays off 18,500 at 6.4% a year in 48 months?",
+        "Is the difference between these two conversion rates significant? 212 of 4,100 and 251 of 4,080.",
+        "How many working days are there between 3 March and 19 June 2026?",
+        "What's the chance that at least two people in a team of 12 share a birthday month?",
+        "Check that the derivative in docs/loss.md is correct."
+      ],
+      "skip": [
+        "How many files are in the src folder?",
+        "Rename the variable total to subtotal in the tax module.",
+        "Explain what a standard deviation is.",
+        "Add a multiply button to the calculator app.",
+        "Format the numbers in this table with thousands separators."
+      ]
+    }
+  }
+}

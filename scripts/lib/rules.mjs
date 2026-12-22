@@ -18,6 +18,7 @@ export function checkRepository(root) {
     ...checkDependencies(root),
     ...checkWorkflows(root),
     ...checkBenchmarkPlan(root),
+    ...checkLoadingPrompts(root),
   ]
 }
 
@@ -134,8 +135,8 @@ export function checkSkill(root, folder, name) {
     }
   }
 
-  const isAutomatic = data['disable-model-invocation'] !== true
-  return { problems, discoveryTokens: isAutomatic ? limits.estimateTokens(`${name}: ${data.description ?? ''}`) : 0 }
+  const startedByUser = data['disable-model-invocation'] === true
+  return { problems, discoveryTokens: startedByUser ? 0 : limits.estimateTokens(`${name}: ${data.description ?? ''}`) }
 }
 
 export function checkLinks(root) {
@@ -249,6 +250,39 @@ export function checkBenchmarkPlan(root) {
     problems.push({ file, message: `is incomplete: ${error.message}` })
   }
   return problems
+}
+
+// Every skill that Claude can start needs requests that should load it and similar
+// ones that shouldn't.
+export function checkLoadingPrompts(root) {
+  const file = 'benchmark/loading-prompts.json'
+  const { data, problems } = readJson(root, file)
+  if (!data) return problems
+  const report = (message) => problems.push({ file, message })
+
+  const automatic = folders(root, 'plugins').flatMap((plugin) =>
+    folders(root, `plugins/${plugin}/skills`).filter((skill) => isAutomatic(root, `plugins/${plugin}/skills/${skill}/SKILL.md`)),
+  )
+  for (const skill of automatic) {
+    const { load = [], skip = [] } = data.skills?.[skill] ?? {}
+    if (load.length < 5 || skip.length < 5) report(`needs at least 5 "load" and 5 "skip" prompts for ${skill}`)
+    for (const prompt of [...load, ...skip]) {
+      if (prompt.toLowerCase().includes(skill)) report(`names the skill in a prompt: ${prompt}`)
+    }
+  }
+  for (const skill of Object.keys(data.skills ?? {})) {
+    if (!automatic.includes(skill)) report(`has prompts for ${skill}, which Claude can't start`)
+  }
+  return problems
+}
+
+// Skills with unreadable frontmatter are reported by checkSkill.
+function isAutomatic(root, file) {
+  try {
+    return parseFrontmatter(readFileSync(path.join(root, file), 'utf8')).data['disable-model-invocation'] !== true
+  } catch {
+    return true
+  }
 }
 
 function readJson(root, file) {
