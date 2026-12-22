@@ -1,6 +1,9 @@
 // Reads the events that `claude -p --output-format stream-json` prints.
 
 import { createHash } from 'node:crypto'
+import { PLUGIN_NAMES } from './conditions.mjs'
+
+const isAdded = (name) => PLUGIN_NAMES.some((plugin) => String(name) === plugin || String(name).startsWith(`${plugin}:`))
 
 export function parseEvents(text) {
   return text.split('\n').flatMap((line) => {
@@ -52,6 +55,7 @@ export function measure(events, { model, skill }) {
     usd: result?.total_cost_usd ?? null,
     apiMs: result?.duration_api_ms ?? null,
     retries: events.filter((event) => event.type === 'system' && event.subtype === 'api_retry').length,
+    compactions: events.filter((event) => event.type === 'system' && event.subtype === 'compact_boundary').length,
     turns: results.reduce((total, { num_turns = 0 }) => total + num_turns, 0),
     toolCalls: { total: calls.size, byTool: tools },
     denied: (result?.permission_denials ?? []).map(({ tool_name }) => tool_name),
@@ -73,10 +77,9 @@ function outcomeOf(result, answers) {
   return result.subtype === 'success' ? 'completed' : 'stopped'
 }
 
-// What both arms of a pair must have in common. The plugin is the only difference.
+// What all conditions of a task must have in common. The plugins are the only difference.
 export function conditions(events) {
   const start = events.find((event) => event.type === 'system' && event.subtype === 'init') ?? {}
-  const isOurs = (name) => String(name).startsWith('workflow-lab')
   return {
     model: start.model,
     claudeCode: start.claude_code_version,
@@ -84,23 +87,23 @@ export function conditions(events) {
     tools: [...(start.tools ?? [])].sort(),
     mcpServers: (start.mcp_servers ?? []).map(({ name }) => name),
     agents: [...(start.agents ?? [])].sort(),
-    skills: (start.skills ?? []).filter((name) => !isOurs(name)).sort(),
-    plugins: (start.plugins ?? []).map(({ name }) => name).filter((name) => !isOurs(name)).sort(),
+    skills: (start.skills ?? []).filter((name) => !isAdded(name)).sort(),
+    plugins: (start.plugins ?? []).map(({ name }) => name).filter((name) => !isAdded(name)).sort(),
   }
 }
 
-// The parts of a session's first request that must be the same in both arms. The
-// plugin itself causes two differences, and only these are allowed: lines that name
-// its skills, and one more folder in the sandbox's list, because Claude Code protects
-// the plugin's folder from changes.
-export function comparableRequest(request, { base, repository, arm }) {
+// The parts of a session's first request that must be the same in all conditions. Each
+// plugin causes two differences, and only these are allowed: lines that name its
+// skills, and one more folder in the sandbox's list, because Claude Code protects the
+// plugin's folder from changes.
+export function comparableRequest(request, { base, repository, plugins }) {
   const cleaned = JSON.stringify(request).replaceAll(base, '<session>').replaceAll(repository, '<repository>')
   const { system, tools, thinking, output_config: output, max_tokens: maxTokens, messages } = JSON.parse(cleaned)
   const common = JSON.stringify(messages)
     .split('\\n')
-    .filter((line) => !line.includes('workflow-lab'))
+    .filter((line) => !PLUGIN_NAMES.some((name) => line.includes(name)))
     .join('\n')
-    .replace(/and (\d+) more \(truncated/g, (_, count) => `and ${count - (arm === 'toolkit' ? 1 : 0)} more (truncated`)
+    .replace(/and (\d+) more \(truncated/g, (_, count) => `and ${count - plugins} more (truncated`)
   return { system: hash(system), tools: hash(tools), settings: hash([thinking, output, maxTokens]), messages: hash(common), characters: { fixed: JSON.stringify([system, tools]).length, messages: common.length } }
 }
 

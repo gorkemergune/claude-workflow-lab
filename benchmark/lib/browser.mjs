@@ -20,7 +20,7 @@ export function findBrowser() {
   return [process.env.CHROME_PATH, ...(LOCATIONS[process.platform] ?? [])].find((file) => file && existsSync(file))
 }
 
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' }
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' }
 
 // Serves one folder on this computer only. Links that lead out of the folder aren't
 // followed, and pages can't load anything from elsewhere.
@@ -96,13 +96,14 @@ export async function openBrowser(folder) {
       child.stdio[3].write(`${JSON.stringify({ id, method, params, sessionId })}\0`)
     })
 
-  async function openPage(page, { width = 1280, height = 800, theme = 'light', motion = 'reduce', scale = 1 } = {}) {
+  async function openPage(page, { width = 1280, height = 800, theme = 'light', motion = 'reduce', scale = 1, init } = {}) {
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
     const call = (method, params) => send(method, params, sessionId)
     await call('Page.enable')
     await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false })
     await call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, { name: 'prefers-reduced-motion', value: motion }] })
+    if (init) await call('Page.addScriptToEvaluateOnNewDocument', { source: init }) // Runs before the page's own scripts.
     const loaded = new Promise((resolve) => {
       const listener = (message) => {
         if (message.sessionId !== sessionId || message.method !== 'Page.loadEventFired') return
@@ -134,7 +135,13 @@ export async function openBrowser(folder) {
       const { data } = await call('Page.captureScreenshot', { format: 'png', clip, captureBeyondViewport: true })
       return Buffer.from(data, 'base64')
     }
-    return { evaluate, press, screenshot, close: () => send('Target.closeTarget', { targetId }) }
+    // Waits until something appears, so that slow computers don't change a result.
+    const waitFor = async (selector, timeout = 5000) => {
+      const isThere = "(selector) => [...document.querySelectorAll(selector)].some((element) => element.checkVisibility())"
+      for (const end = Date.now() + timeout; Date.now() < end; await new Promise((resolve) => setTimeout(resolve, 25))) if (await evaluate(isThere, selector)) return true
+      return false
+    }
+    return { evaluate, press, screenshot, waitFor, close: () => send('Target.closeTarget', { targetId }) }
   }
 
   const exited = new Promise((resolve) => child.once('exit', resolve).once('error', resolve))

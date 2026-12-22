@@ -1,39 +1,23 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { openBrowser } from '../../../lib/browser.mjs'
 import * as page from '../../../lib/page-checks.mjs'
+import { findFlaws, RENDERED } from '../../../lib/render-checks.mjs'
 
 const PAGES = ['index.html', 'empty.html']
-const WIDTHS = [320, 768, 1440]
 const TOKENS = ['--paper', '--surface', '--ink', '--ink-soft', '--line', '--harbour', '--harbour-dark', '--alert']
 
 // The share of rendered checks that pass, over both pages and three widths. 0 if
 // content is missing, because the request was to keep it.
 export async function grade({ project, original, artifacts }) {
   const found = Object.fromEntries(
-    ['sideways scrolling', 'cut-off text', 'overlapping text', 'text contrast', 'readable text size', 'target size', 'visible focus', "the project's colours", 'unchanged content'].map((name) => [name, []]),
+    [...RENDERED, "the project's colours", 'unchanged content'].map((name) => [name, []]),
   )
   const before = await openBrowser(original)
   const after = await openBrowser(project)
   try {
+    const views = PAGES.map((name) => ({ name: path.parse(name).name, url: name }))
+    Object.assign(found, await findFlaws(after, views, { artifacts }))
     for (const name of PAGES) {
-      for (const width of WIDTHS) {
-        const view = await after.openPage(name, { width, height: 900 })
-        const report = (check, problems) => found[check].push(...problems.map((problem) => `${name} at ${width}: ${problem}`))
-        if (artifacts) {
-          mkdirSync(artifacts, { recursive: true })
-          writeFileSync(path.join(artifacts, `${path.parse(name).name}-${width}.png`), await view.screenshot())
-        }
-        report('sideways scrolling', await view.evaluate(page.sidewaysScroll))
-        report('cut-off text', await view.evaluate(page.cutOffText))
-        report('overlapping text', await view.evaluate(page.overlappingText))
-        report('text contrast', await view.evaluate(page.lowContrast))
-        report('readable text size', await view.evaluate(page.tinyText, 12))
-        report('target size', await view.evaluate(page.smallTargets, 24))
-        if (width !== 768) report('visible focus', await hiddenFocus(view))
-        await view.close()
-      }
-
       const [old, current] = [await before.openPage(name), await after.openPage(name)]
       const missing = await missingWords(old, current)
       found['unchanged content'].push(...missing.map((text) => `${name}: ${text}`))
@@ -50,20 +34,6 @@ export async function grade({ project, original, artifacts }) {
   const looks = checks.filter(({ name }) => name !== 'unchanged content')
   const isComplete = found['unchanged content'].length === 0
   return { score: isComplete ? looks.filter((check) => check.passed).length / looks.length : 0, checks }
-}
-
-// Presses Tab through the page and compares each control with its normal look.
-async function hiddenFocus(view) {
-  const normal = await view.evaluate(page.looks)
-  const problems = new Set(normal.map(({ label }) => label))
-  for (let presses = 0; presses < normal.length + 5; presses++) {
-    await view.press('Tab')
-    const index = await view.evaluate(page.focused)
-    if (index < 0) continue
-    const current = (await view.evaluate(page.looks))[index]
-    if (current.look !== normal[index].look) problems.delete(current.label)
-  }
-  return [...problems].map((label) => `${label} shows no focus`)
 }
 
 // Every sentence and name of the original page must still be there.

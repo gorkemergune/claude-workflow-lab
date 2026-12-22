@@ -16,6 +16,17 @@ export function createRuns({ models, arms, pilot }, tasks) {
   return runs.map((run, index) => ({ id: `${String(index + 1).padStart(2, '0')}-${run.task}-${run.model}-${run.arm}`, ...run }))
 }
 
+// For the other two tracks: all conditions of a task run one after the other, in random
+// order, and the tasks are in random order too.
+export function createGroups({ tasks, model, arms, trials = 1, seed }) {
+  const random = seededRandom(seed)
+  const runs = []
+  for (let trial = 1; trial <= trials; trial++) {
+    for (const task of shuffle(tasks, random)) for (const arm of shuffle(arms, random)) runs.push({ task: task.id, model, arm, trial })
+  }
+  return runs.map((run, index) => ({ id: `${String(index + 1).padStart(2, '0')}-${run.task}-${run.arm}`, ...run }))
+}
+
 export function shuffle(list, random) {
   const result = [...list]
   for (let i = result.length - 1; i > 0; i--) {

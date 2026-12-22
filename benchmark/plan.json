@@ -41,5 +41,10 @@
     "runsPerModel": 869,
     "loadingRunsPerModel": 480,
     "approvedToRun": false
+  },
+  "longHorizon": {
+    "tasks": ["helpdesk", "metering"],
+    "arms": ["baseline", "toolkit"],
+    "approvedToRun": false
   }
 }

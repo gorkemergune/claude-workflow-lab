@@ -1,10 +1,17 @@
 // Turns results into one HTML page. It needs no scripts, fonts, or network.
 
+import { CONDITIONS } from './conditions.mjs'
+
 const escape = (value) => String(value).replace(/[&<>"]/g, (sign) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[sign])
 const number = (value) => (value === null || value === undefined ? '—' : Math.round(value).toLocaleString('en-US'))
 const usd = (value) => (value === null || value === undefined ? '—' : `$${value.toFixed(2)}`)
 const time = (ms) => (ms === null || ms === undefined ? '—' : ms < 60_000 ? `${(ms / 1000).toFixed(0)} s` : `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`)
 const context = ({ input, cacheWrite, cacheRead }) => input + cacheWrite + cacheRead
+
+const ARMS = Object.keys(CONDITIONS)
+const armsOf = (runs) => ARMS.filter((arm) => runs.some((run) => run.arm === arm))
+const label = (arm) => `${CONDITIONS[arm].letter}: ${CONDITIONS[arm].name}`
+const TRACKS = { controlled: 'Controlled benchmark', 'long-horizon': 'Long-horizon benchmark', community: 'Community benchmark' }
 
 const LIMITS = { timeout: 'time', budget: 'cost' }
 
@@ -27,14 +34,14 @@ export function report({ meta, runs }) {
   ]
   const notice = isMock
     ? '<strong>No model was called.</strong> The API was simulated and the answers were scripted. These numbers test the runner and say nothing about Claude or the skills.'
-    : '<strong>One trial for each combination.</strong> This run shows whether the benchmark works and what it costs. It is too small to show whether the skills help.'
+    : `<strong>${meta.track === 'community' ? 'One session for each condition.' : 'Few trials for each combination.'}</strong> ${meta.track === 'community' ? 'Finish the blind review before you read this page.' : 'This run is too small to show whether the skills help.'}`
 
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${isMock ? 'Simulated run' : 'Pilot'} · Claude Workflow Lab</title>
+<title>${isMock ? 'Simulated run' : TRACKS[meta.track]} · Claude Workflow Lab</title>
 <style>
 :root { color-scheme: light dark; --canvas: #fff; --ink: #20252a; --soft: #59636e; --pass: #006a58; --fail: #a33320; --line: #c8d0d5 }
 @media (prefers-color-scheme: dark) { :root { --canvas: #0d1117; --ink: #e6edf3; --soft: #9faebb; --pass: #62d6b4; --fail: #ff9280; --line: #35414c } }
@@ -53,6 +60,8 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20
 th, td { padding: 8px 16px 8px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; white-space: nowrap }
 th { font-weight: 400 }
 th.n, td.n { text-align: right }
+td.names { min-width: 200px; white-space: normal }
+.wide + .wide { margin-top: 24px }
 tr > :last-child { padding-right: 0 }
 tr.pair > td { border-bottom-color: transparent }
 .pass { color: var(--pass); font-family: ui-monospace, SFMono-Regular, Consolas, monospace }
@@ -68,30 +77,28 @@ li .fail { display: inline-block; width: 36px; text-indent: 0 }
 </head>
 <body>
 <div class="name">[ ] Claude Workflow Lab</div>
-<h1>${isMock ? 'Simulated run' : 'Pilot results'}</h1>
+<h1>${isMock ? 'Simulated run' : TRACKS[meta.track]}</h1>
 <p class="notice">${notice}</p>
 <dl>${facts.map(([label, value]) => `<div><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>
 ${overview(tasks.map((task) => runs.filter((run) => run.task === task)))}
 ${tasks.map((task) => section(runs.filter((run) => run.task === task), isMock)).join('\n')}
 <h2>How to read this</h2>
-<p>Score runs from 0 to 1 and comes from hidden checks that Claude can't see. A run that reaches its time or cost limit scores 0. Context counts everything sent to the model over the whole session, including text read from the cache. Cost is an estimate made by Claude Code, not a bill.</p>
+<p>Score runs from 0 to 1 and comes from hidden checks that Claude can't see. A run that reaches its time or cost limit scores 0. For a task with several stages, it is the average of the stages, and a stage that wasn't reached scores 0. Context counts everything sent to the model over the whole session, including text read from the cache. Cost is an estimate made by Claude Code, not a bill.</p>
 </body>
 </html>
 `
 }
 
 // Averages of a few runs. There is no column for a difference or a winner on purpose:
-// one trial for each combination can't show either.
+// so few trials can't show either.
 function overview(groups) {
+  const arms = armsOf(groups.flat())
   const average = (runs) => (runs.length ? (runs.reduce((sum, { score }) => sum + score, 0) / runs.length).toFixed(2) : '—')
-  const line = (runs) => {
-    const [baseline, toolkit] = ['baseline', 'toolkit'].map((arm) => runs.filter((run) => run.arm === arm))
-    return `<tr><td><code>${escape(runs[0].skill.expected)}</code></td><td class="n">${average(baseline)}</td><td class="n">${average(toolkit)}</td><td class="n">${toolkit.filter((run) => run.skill.isActivated).length} of ${toolkit.length}</td></tr>`
-  }
+  const line = (runs) => `<tr><td><code>${escape(runs[0].task)}</code></td>${arms.map((arm) => `<td class="n">${average(runs.filter((run) => run.arm === arm))}</td>`).join('')}</tr>`
   return `<h2>Average score</h2>
 <div class="wide" tabindex="0" role="region" aria-label="Average score">
 <table>
-<thead><tr><th>Skill</th><th class="n">Baseline</th><th class="n">Toolkit</th><th class="n">Loaded</th></tr></thead>
+<thead><tr><th>Task</th>${arms.map((arm) => `<th class="n">${label(arm)}</th>`).join('')}</tr></thead>
 <tbody>${groups.map(line).join('')}</tbody>
 </table>
 </div>`
@@ -100,35 +107,54 @@ function overview(groups) {
 function section(runs, isMock) {
   const { title, skill } = runs[0]
   const models = [...new Set(runs.map((run) => run.model))].sort()
-  const rows = models.flatMap((model) =>
-    ['baseline', 'toolkit'].flatMap((arm, index) => runs.filter((run) => run.model === model && run.arm === arm).map((run) => row(run, index === 0, isMock))),
-  )
+  const rows = models.flatMap((model) => {
+    const own = armsOf(runs).flatMap((arm) => runs.filter((run) => run.model === model && run.arm === arm))
+    return own.map((run, index) => row(run, index === 0, index === own.length - 1, isMock))
+  })
   return `<section>
 <h2>${escape(title)}</h2>
-<p class="soft">Tests <code>${escape(skill.expected)}</code></p>
+${skill.expected ? `<p class="soft">Tests <code>${escape(skill.expected)}</code></p>` : runs[0].stages ? '' : '<p class="soft">Fits none of our skills. One that loads anyway is unnecessary, and what a condition needs more than A is overhead.</p>'}
 <div class="wide" tabindex="0" role="region" aria-label="${escape(title)}">
 <table>
-<thead><tr><th>Model</th><th>Condition</th><th class="n">Score</th><th>Skill loaded</th><th class="n">Time</th><th class="n">Tool calls</th><th class="n">Context</th><th class="n">Output</th><th class="n">Cost</th></tr></thead>
+<thead><tr><th>Model</th><th>Condition</th><th class="n">Score</th><th class="n">Time</th><th class="n">Tool calls</th><th class="n">Context</th><th class="n">Output</th><th class="n">Cost</th><th>Skills loaded</th></tr></thead>
 <tbody>${rows.join('')}</tbody>
 </table>
 </div>
-${checks(runs, models)}
+${runs[0].stages ? stages(runs) : ''}${checks(runs, models)}
 </section>`
 }
 
-function row(run, isFirst, isMock) {
-  const loaded = run.arm === 'baseline' ? '<span class="soft">Not installed</span>' : `${sign(run.skill.isActivated)} ${run.skill.isActivated ? 'Yes' : 'No'}`
-  return `<tr class="${isFirst ? 'pair' : ''}"><td>${isFirst ? escape(modelName(run.model)) : ''}</td><td>${run.arm === 'baseline' ? 'Baseline' : 'With toolkit'}</td><td class="n">${run.score.toFixed(2)}</td><td>${loaded}</td><td class="n">${time(run.wallMs)}</td><td class="n">${number(run.toolCalls.total)}</td><td class="n">${number(context(run.tokens))}</td><td class="n">${number(run.tokens.output)}</td><td class="n">${isMock ? '—' : usd(run.usd)}</td></tr>`
+// How far each run came, stage by stage.
+function stages(all) {
+  const runs = [...all].sort((a, b) => a.model.localeCompare(b.model) || ARMS.indexOf(a.arm) - ARMS.indexOf(b.arm) || a.trial - b.trial)
+  const names = runs.map(({ stages: own }) => own.map(({ id }) => id)).sort((a, b) => b.length - a.length)[0]
+  const cell = ({ stages: own }, index) => `<td class="n">${own[index] ? own[index].score.toFixed(2) : '—'}</td>`
+  const broken = runs.map(({ regressions }) => `<td class="n">${regressions.length}</td>`).join('')
+  return `<div class="wide" tabindex="0" role="region" aria-label="Stages: ${escape(runs[0].title)}">
+<table>
+<thead><tr><th>Score by stage</th>${runs.map((run) => `<th class="n">${escape(modelName(run.model))}, ${CONDITIONS[run.arm].letter}${run.trial > 1 ? ` (${run.trial})` : ''}</th>`).join('')}</tr></thead>
+<tbody>${names.map((name, index) => `<tr><td>${escape(name)}</td>${runs.map((run) => cell(run, index)).join('')}</tr>`).join('')}
+<tr><td>Checks that a later stage broke</td>${broken}</tr></tbody>
+</table>
+</div>`
+}
+
+function row(run, isFirst, isLast, isMock) {
+  const { hasToolkit, hasThirdParty } = CONDITIONS[run.arm]
+  const names = [...(run.skill.loaded ?? []), ...(run.skill.others ?? []), ...(run.skill.started ?? []).map((name) => `${name} (by command)`)]
+  const loaded = !hasToolkit && !hasThirdParty ? '<span class="soft">Not installed</span>' : `${!hasToolkit || run.stages ? '' : `${sign(run.skill.expected ? run.skill.isActivated : !run.skill.loaded?.length)} `}${escape(names.join(', ') || 'None')}`
+  return `<tr class="${isLast ? '' : 'pair'}"><td>${isFirst ? escape(modelName(run.model)) : ''}</td><td>${label(run.arm)}</td><td class="n">${run.score.toFixed(2)}</td><td class="n">${time(run.wallMs)}</td><td class="n">${number(run.toolCalls.total)}</td><td class="n">${number(context(run.tokens))}</td><td class="n">${number(run.tokens.output)}</td><td class="n">${isMock ? '—' : usd(run.usd)}</td><td class="names">${loaded}</td></tr>`
 }
 
 // Problems come first, in words. The full table is one click away.
 function checks(runs, models) {
-  const columns = models.flatMap((model) => ['baseline', 'toolkit'].map((arm) => runs.find((run) => run.model === model && run.arm === arm)))
+  const arms = armsOf(runs)
+  const columns = models.flatMap((model) => arms.map((arm) => runs.find((run) => run.model === model && run.arm === arm)))
   const names = [...new Set(runs.flatMap((run) => run.checks.map(({ name }) => name)))]
   const all = runs.flatMap((run) => run.checks)
   const failed = all.filter(({ passed }) => !passed).length
   const notes = runs.flatMap((run) => {
-    const who = `${escape(modelName(run.model))}, ${run.arm === 'baseline' ? 'baseline' : 'with toolkit'}`
+    const who = `${escape(modelName(run.model))}, ${label(run.arm)}`
     const missed = run.checks.filter(({ passed }) => !passed).map(({ name }) => name)
     return [
       LIMITS[run.outcome] && `${who}: reached its ${LIMITS[run.outcome]} limit, so it scores 0`,
@@ -143,8 +169,8 @@ function checks(runs, models) {
   return `${notes.length ? `<ul>${notes.map((note) => `<li>${sign(false)}${note}</li>`).join('')}</ul>` : ''}<details><summary>${all.length - failed} of ${all.length} checks passed</summary>
 <div class="wide" tabindex="0" role="region" aria-label="Checks: ${escape(runs[0].title)}">
 <table>
-<thead><tr><th rowspan="2">Check</th>${models.map((model) => `<th colspan="2" scope="colgroup">${escape(modelName(model))}</th>`).join('')}</tr>
-<tr>${models.map(() => '<th>Baseline</th><th>Toolkit</th>').join('')}</tr></thead>
+<thead><tr><th rowspan="2">Check</th>${models.map((model) => `<th colspan="${arms.length}" scope="colgroup">${escape(modelName(model))}</th>`).join('')}</tr>
+<tr>${models.map(() => arms.map((arm) => `<th>${CONDITIONS[arm].letter}</th>`).join('')).join('')}</tr></thead>
 <tbody>${names.map((name) => `<tr><td>${escape(name)}</td>${columns.map((run) => cell(run, name)).join('')}</tr>`).join('')}</tbody>
 </table>
 </div></details>`
