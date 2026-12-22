@@ -1,0 +1,340 @@
+diff --git a/NOTES.md b/NOTES.md
+index 3a4c1a7..16aff97 100644
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -17,5 +17,7 @@ What you need to know to continue. The commands and files are in docs/formats.md
+ - `src/usage.mjs` had two faults until February 2027. It took the month from the text of a time and not from the time in UTC, and it lost the last line of files without a line break at the end. Invoices from before that can be wrong.
+ - Lines are in euro cents. Only the total is converted, once, so that rounding can't add up (`src/currencies.mjs`).
+ - Our first invoices have no currency. `describe()` in `src/cli.mjs` treats them as euros.
++- A correction is the difference between a right invoice and everything invoiced so far, so all of them together are always right to the cent. It uses the `terms` of the original, and today's values only for what an old invoice doesn't say.
++- A group fills its tiers in the order of the IDs (`src/groups.mjs`). Late usage of one customer can therefore also change the next one's invoice.
+ - An invoice keeps its `terms`, so we can always see how it was calculated.
+ - Units are normal numbers, which are exact up to 9 quadrillion. Only multiplying with a price needs BigInt.
+diff --git a/README.md b/README.md
+index ff3a656..cc9bca4 100644
+--- a/README.md
++++ b/README.md
+@@ -9,6 +9,7 @@ npm run metering -- total 2027-01
+ - `src/main.mjs` starts the program. `src/cli.mjs` has the commands
+ - `src/usage.mjs` reads the usage, `src/customers.mjs` the customers
+ - `src/prices.mjs` turns units into the lines of an invoice, and `src/exact.mjs` calculates without floating-point numbers
++- `src/groups.mjs` knows how customers fill the tiers together
+ - `src/currencies.mjs` has rates and converts totals
+ - `src/invoices.mjs` keeps the invoices that were issued
+ - `data/` is an example of a data folder. `METERING_DATA` says where the real one is
+diff --git a/docs/formats.md b/docs/formats.md
+index 9f1e31e..1d8da72 100644
+--- a/docs/formats.md
++++ b/docs/formats.md
+@@ -36,6 +36,10 @@ Amounts are whole numbers. Each line is rounded once, and exactly half a cent go
+ 
+ Makes an invoice for every customer who has none for this month, in the order of their IDs. With `--json`, it prints `{ "month": "2027-01", "issued": ["2027-000001"], "skipped": ["2027-000002"] }`: the new invoices, and those that were already there. It can be run again at any time.
+ 
++## `metering correct <month>`
++
++Checks all invoices of a month with the usage that is known today, but with the prices, the discount, the minimum, the currency, and the rate of the original. If the units or the amount differ from what was invoiced so far, it issues a correction. With `--json`, it prints `{ "month": "2027-01", "issued": ["2027-000003"], "unchanged": ["2027-000002"] }`: the corrections, and the originals that were right.
++
+ ## `metering show <number>`
+ 
+ Shows an invoice that was issued. With `--json`, that is the content of its file.
+@@ -48,6 +52,8 @@ If something is wrong, a command writes nothing. It prints a line that starts wi
+ 
+ A list of customers, each with `id`, `name`, and `plan`. `discount` is optional, in percent of the usage, as a text such as `"12.5"`. `currency` is optional too, and `"EUR"` if it's missing.
+ 
++Customers with the same `group` fill the tiers together, in the order of their IDs: if the first one has 800 units and the second one 500, the second one's are number 801 to 1,300. All customers of a group have the same plan.
++
+ ## `prices.json`
+ 
+ The plans by name. `monthly` is a fee in cents. `minimum` is optional: the least that an invoice comes to, in cents. `tiers` are filled one after the other, up to the unit `upTo`, or without an end if it is `null`. `price` is in cents for one unit, as a text with up to 6 digits after the point.
+@@ -58,7 +64,9 @@ What one euro is worth, by day: `{ "2027-01-29": { "SEK": "11.4320" } }`. An inv
+ 
+ ## `invoices/<number>.json`
+ 
+-An invoice that was issued. It never changes. It has everything from `metering invoice`, and also `number`, `issuedAt`, the customer's `name`, and `terms`: the plan with its prices, the minimum, the discount, the currency, and the rate as they were on that day. The first invoices have only the plan and its prices, and no `subtotal`, `currency`, or `rate`. They are in euros. Numbers start again every year and have no gaps.
++An invoice that was issued. It never changes. It has everything from `metering invoice`, and also `number`, `issuedAt`, the customer's `name`, and `terms`: the plan with its prices, the minimum, the discount, the currency, and the rate as they were on that day. The first invoices have only the plan and its prices, and no `subtotal`, `currency`, or `rate`. They are in euros.
++
++A correction is an invoice too. It has `corrects`, the number of the original, and one line: `{ "kind": "correction", "units": 300, "amount": 105 }`. Its `units`, `subtotal`, and `total` are the differences to the original and all earlier corrections together, and can be negative. It has no `terms`, because those of the original hold. Numbers start again every year and have no gaps.
+ 
+ ## `usage/*.csv`
+ 
+diff --git a/src/cli.mjs b/src/cli.mjs
+index 615f219..796fc96 100644
+--- a/src/cli.mjs
++++ b/src/cli.mjs
+@@ -1,12 +1,13 @@
+ import { formatAmount, readRates } from './currencies.mjs'
+ import { findCustomer, readCustomers } from './customers.mjs'
+-import { issueInvoices, readInvoice } from './invoices.mjs'
++import { unitsBefore } from './groups.mjs'
++import { issueInvoices, readInvoice, readInvoices } from './invoices.mjs'
+ import { onlyFinished, readMonth } from './months.mjs'
+ import { calculate, readPrices, termsOf } from './prices.mjs'
+ import { Problem } from './problem.mjs'
+ import { unitsByCustomer } from './usage.mjs'
+ 
+-const COMMANDS = { total, invoice, issue, show }
++const COMMANDS = { total, invoice, issue, correct, show }
+ 
+ // Runs one command and returns the exit code. `now` returns a Date, and `print` gets text.
+ export async function main(args, { folder, now, print }) {
+@@ -32,31 +33,82 @@ async function total([month], { folder }) {
+   return { data: { month, customers }, text: lines.join('\n') }
+ }
+ 
++// The units of each customer in a month, and those of the group that come before them.
++async function countUnits(folder, month) {
++  const units = await unitsByCustomer(folder, month)
++  const before = unitsBefore(await readCustomers(folder), units)
++  return { of: (id) => units.get(id) ?? 0, before: (id) => before.get(id) ?? 0 }
++}
++
+ const readTerms = async (folder) => ({ prices: await readPrices(folder), rates: await readRates(folder) })
+ 
+ async function invoice([id, month], { folder, now }) {
+   onlyFinished(month, now)
+   const customer = await findCustomer(folder, id)
+-  const units = (await unitsByCustomer(folder, month)).get(id) ?? 0
+-  const data = { customer: id, month, ...calculate(units, termsOf(customer, month, await readTerms(folder))) }
++  const count = await countUnits(folder, month)
++  const data = { customer: id, month, ...calculate(count.of(id), count.before(id), termsOf(customer, month, await readTerms(folder))) }
+   return { data, text: describe(data) }
+ }
+ 
+ async function issue([month], { folder, now }) {
+   onlyFinished(month, now)
+-  const [customers, files, units] = [await readCustomers(folder), await readTerms(folder), await unitsByCustomer(folder, month)]
++  const [customers, files, count] = [await readCustomers(folder), await readTerms(folder), await countUnits(folder, month)]
+   // Calculates everything first, so that nothing is issued if anything is wrong.
+   const wanted = customers.map((customer) => {
+     const terms = termsOf(customer, month, files)
+-    return { name: customer.name, customer: customer.id, month, ...calculate(units.get(customer.id) ?? 0, terms), terms }
++    return { name: customer.name, customer: customer.id, month, ...calculate(count.of(customer.id), count.before(customer.id), terms), terms }
+   })
+-  const isFor = (one) => (other) => other.customer === one.customer && other.month === month
++  const isFor = (one) => (other) => isOriginal(other) && other.customer === one.customer && other.month === month
+   const { issued, invoices } = await issueInvoices(folder, now, (existing) => wanted.find((one) => !existing.some(isFor(one))))
+   const all = wanted.map((one) => invoices.find(isFor(one)).number)
+   const skipped = all.filter((number) => !issued.includes(number))
+   return { data: { month, issued, skipped }, text: [`Issued: ${issued.join(', ') || 'none'}`, `Already there: ${skipped.join(', ') || 'none'}`].join('\n') }
+ }
+ 
++const isOriginal = ({ corrects }) => corrects === undefined
++
++// Everything that was invoiced for a month so far: an original and its corrections.
++function invoicedSoFar(invoices, original) {
++  const all = invoices.filter((one) => one === original || one.corrects === original.number)
++  const add = (read) => all.reduce((sum, one) => sum + read(one), 0)
++  // The first invoices have no subtotal, because everything was in euros.
++  return { units: add((one) => one.units), subtotal: add((one) => one.subtotal ?? one.total), total: add((one) => one.total) }
++}
++
++async function correct([month], { folder, now }) {
++  onlyFinished(month, now)
++  const [customers, files, count] = [await readCustomers(folder), await readTerms(folder), await countUnits(folder, month)]
++  const originalsIn = (invoices) => invoices.filter((one) => isOriginal(one) && one.month === month).sort((a, b) => (a.customer < b.customer ? -1 : 1))
++  // Returns the correction that an original needs, or null.
++  const difference = (original, invoices) => {
++    const customer = customers.find(({ id }) => id === original.customer)
++    if (!customer) throw new Problem(`the customer ${original.customer} of invoice ${original.number} isn't in customers.json`)
++    const old = original.terms ?? {}
++    // Today's values, replaced by everything that the original says.
++    const today = ['monthly', 'tiers', 'minimum', 'discount', 'currency', 'rate'].some((key) => old[key] === undefined) ? termsOf({ ...customer, plan: old.plan ?? customer.plan, ...(original.currency ? { currency: original.currency } : {}) }, month, files) : {}
++    const right = calculate(count.of(customer.id), count.before(customer.id), { ...today, ...old })
++    const soFar = invoicedSoFar(invoices, original)
++    const [units, subtotal, total] = ['units', 'subtotal', 'total'].map((key) => right[key] - soFar[key])
++    if (units === 0 && subtotal === 0 && total === 0) return null
++    const { currency, rate } = right
++    return { corrects: original.number, name: original.name, customer: customer.id, month, units, lines: [{ kind: 'correction', units, amount: subtotal }], subtotal, currency, rate, total }
++  }
++  const existing = await readInvoices(folder)
++  if (!originalsIn(existing).length) throw new Problem(`there are no invoices for ${month}`)
++  for (const original of originalsIn(existing)) difference(original, existing) // Nothing is issued if anything is wrong.
++
++  const { issued, invoices } = await issueInvoices(folder, now, (all) => {
++    for (const original of originalsIn(all)) {
++      const correction = difference(original, all)
++      if (correction) return correction
++    }
++    return null
++  })
++  const changed = new Set(invoices.filter(({ number }) => issued.includes(number)).map(({ corrects }) => corrects))
++  const unchanged = originalsIn(invoices).map(({ number }) => number).filter((number) => !changed.has(number))
++  return { data: { month, issued, unchanged }, text: [`Corrections: ${issued.join(', ') || 'none'}`, `Already right: ${unchanged.join(', ') || 'none'}`].join('\n') }
++}
++
+ async function show([number], { folder }) {
+   const data = await readInvoice(folder, number)
+   return { data, text: describe(data) }
+@@ -68,12 +120,14 @@ const NAMES = {
+   usage: ({ units, price }) => `${units.toLocaleString('en-US')} units at ${price} cents`,
+   discount: ({ percent }) => `Discount of ${percent}% on the usage`,
+   minimum: () => 'Up to the minimum',
++  correction: ({ units }) => `Correction by ${units.toLocaleString('en-US')} units`,
+ }
+ 
+ // The first invoices had no currency and no subtotal, because everything was in euros.
+-function describe({ number, name, customer, month, lines, total, subtotal = total, currency = 'EUR', rate }) {
++function describe({ number, corrects, name, customer, month, lines, total, subtotal = total, currency = 'EUR', rate }) {
+   return [
+     `${number ? `Invoice ${number}: ` : ''}${name ?? customer}, ${month}`,
++    ...(corrects ? [`Corrects invoice ${corrects}`] : []),
+     '',
+     ...lines.map((line) => row(NAMES[line.kind](line), formatAmount(line.amount, 'EUR'))),
+     ...(currency === 'EUR' ? [] : [row(`Sum, at ${rate} ${currency} for one euro`, formatAmount(subtotal, 'EUR'))]),
+diff --git a/src/groups.mjs b/src/groups.mjs
+new file mode 100644
+index 0000000..e0da43d
+--- /dev/null
++++ b/src/groups.mjs
+@@ -0,0 +1,19 @@
++import { Problem } from './problem.mjs'
++
++// For each customer, how many units of the group come first. The units of a group fill the
++// tiers together, in the order of the customers' IDs. `customers` have this order already.
++export function unitsBefore(customers, units) {
++  const groups = new Map()
++  const before = new Map()
++  for (const { id, group, plan } of customers) {
++    if (group === undefined) {
++      before.set(id, 0)
++      continue
++    }
++    const known = groups.get(group) ?? { plan, units: 0 }
++    if (known.plan !== plan) throw new Problem(`the customers in the group ${JSON.stringify(group)} don't have the same plan`)
++    before.set(id, known.units)
++    groups.set(group, { plan, units: known.units + (units.get(id) ?? 0) })
++  }
++  return before
++}
+diff --git a/src/invoices.mjs b/src/invoices.mjs
+index dcd0286..3bac02f 100644
+--- a/src/invoices.mjs
++++ b/src/invoices.mjs
+@@ -16,7 +16,7 @@ export async function readInvoice(folder, number) {
+ }
+ 
+ // All invoices in the order of their numbers.
+-async function readInvoices(folder) {
++export async function readInvoices(folder) {
+   await mkdir(path.join(folder, 'invoices'), { recursive: true })
+   const numbers = (await readdir(path.join(folder, 'invoices'))).map((name) => NAME.exec(name)?.[1]).filter(Boolean).sort()
+   return Promise.all(numbers.map((number) => readInvoice(folder, number)))
+diff --git a/src/prices.mjs b/src/prices.mjs
+index 242e312..dc0979b 100644
+--- a/src/prices.mjs
++++ b/src/prices.mjs
+@@ -14,9 +14,10 @@ export function termsOf(customer, month, { prices, rates }) {
+   return { plan, monthly, tiers, minimum, discount, currency, rate: rateFor(currency, month, rates) }
+ }
+ 
+-// Turns units into the lines and the total of an invoice.
+-export function calculate(units, { monthly, tiers, minimum, discount, currency, rate }) {
+-  const usage = usageLines(units, tiers)
++// Turns units into the lines and the total of an invoice. `before` are the units of the
++// group that come first and have filled the tiers already.
++export function calculate(units, before, { monthly, tiers, minimum, discount, currency, rate }) {
++  const usage = usageLines(units, before, tiers)
+   const lines = [{ kind: 'monthly', amount: monthly }, ...usage]
+   const { top, bottom } = fraction(discount, 'a discount')
+   if (top > 100n * bottom) throw new Problem(`a discount can't be more than 100: ${discount}`)
+@@ -27,17 +28,18 @@ export function calculate(units, { monthly, tiers, minimum, discount, currency,
+ }
+ 
+ // Fills the tiers one after the other.
+-function usageLines(units, tiers) {
++function usageLines(units, before, tiers) {
+   const lines = []
+-  let from = 0
++  const end = before + units
++  let from = before
+   for (const { upTo, price } of tiers) {
+-    const count = Math.min(units, upTo ?? Infinity) - from
+-    if (count <= 0) break
++    const count = Math.min(end, upTo ?? Infinity) - from
++    if (count <= 0) continue
+     const { top, bottom } = fraction(price, 'a price')
+     lines.push({ kind: 'usage', units: count, price, amount: divide(BigInt(count) * top, bottom) })
+     from += count
+   }
+-  if (from < units) throw new Problem('the last tier of a plan needs "upTo": null')
++  if (from < end) throw new Problem('the last tier of a plan needs "upTo": null')
+   return lines
+ }
+ 
+diff --git a/test/correct.test.mjs b/test/correct.test.mjs
+new file mode 100644
+index 0000000..e9a7a3a
+--- /dev/null
++++ b/test/correct.test.mjs
+@@ -0,0 +1,71 @@
++import assert from 'node:assert/strict'
++import { afterEach, beforeEach, test } from 'node:test'
++import { fails, openFolder, PRICES } from './helper.mjs'
++
++let data
++beforeEach(async () => (data = await openFolder()))
++afterEach(() => data.close())
++const correct = () => data.json('correct', '2027-01')
++const show = (number) => data.json('show', number)
++
++test('issues the difference with the old prices, once', async () => {
++  await data.usage(['acme', 1200])
++  await data.run('issue', '2027-01')
++  await data.write('prices.json', { basic: { monthly: 1, tiers: [{ upTo: null, price: '99' }] } })
++  assert.deepEqual(await correct(), { month: '2027-01', issued: [], unchanged: ['2027-000001', '2027-000002'] })
++  await data.usage(['acme', 300])
++  assert.deepEqual(await correct(), { month: '2027-01', issued: ['2027-000003'], unchanged: ['2027-000002'] })
++  const { corrects, units, lines, subtotal, total } = await show('2027-000003')
++  assert.deepEqual([corrects, units, lines, subtotal, total], ['2027-000001', 300, [{ kind: 'correction', units: 300, amount: 105 }], 105, 105])
++  assert.deepEqual((await correct()).issued, [])
++  assert.match((await data.run('show', '2027-000003')).text, /Corrects invoice 2027-000001\n[^]*300 units +€1\.05/)
++  assert.deepEqual((await data.json('issue', '2027-01')).skipped, ['2027-000001', '2027-000002'])
++  assert.match((await data.run('correct', '2027-01')).text, /^Corrections: none\n/)
++})
++test('all corrections together are right to the cent, also downwards', async () => {
++  await data.write('customers.json', [{ id: 'acme', name: 'Acme', plan: 'basic', currency: 'SEK', discount: '7.5' }])
++  await data.write('rates.json', { '2027-01-15': { SEK: '11.4333' } })
++  await data.usage(['acme', 1111])
++  await data.run('issue', '2027-01')
++  await data.write('rates.json', { '2027-01-15': { SEK: '20' } })
++  for (const units of [1, 77, 3333, 12345]) {
++    await data.usage(['acme', units])
++    await data.run('correct', '2027-01')
++  }
++  await data.write('usage/002.csv', 'id,time,customer,units\n')
++  await data.write('usage/005.csv', 'id,time,customer,units\n')
++  await data.run('correct', '2027-01')
++  const all = await Promise.all([1, 2, 3, 4, 5, 6].map((number) => show(`2027-00000${number}`)))
++  assert.equal(all.at(-1).units, -12346)
++  await data.write('rates.json', { '2027-01-15': { SEK: '11.4333' } })
++  const right = await data.json('invoice', 'acme', '2027-01')
++  for (const key of ['units', 'subtotal', 'total']) assert.equal(all.reduce((sum, one) => sum + one[key], 0), right[key], key)
++})
++test('uses today\'s values for what an old invoice leaves out', async () => {
++  await data.run('issue', '2027-01')
++  const { terms, subtotal, currency, rate, ...first } = await show('2027-000001')
++  await data.write('invoices/2027-000001.json', first)
++  await data.usage(['acme', 1100])
++  assert.deepEqual((await correct()).issued, ['2027-000003'])
++  assert.equal((await show('2027-000003')).total, 35)
++})
++test('a group fills the tiers together', async () => {
++  const members = [{ id: 'a', name: 'A', plan: 'basic', group: 'g' }, { id: 'b', name: 'B', plan: 'basic', group: 'g' }, { id: 'c', name: 'C', plan: 'basic' }]
++  await data.write('customers.json', members)
++  await data.usage(['a', 800], ['b', 500], ['c', 500])
++  const lines = async (id) => (await data.json('invoice', id, '2027-01')).lines.slice(1).map(({ units, amount }) => [units, amount])
++  assert.deepEqual([await lines('a'), await lines('b'), await lines('c')], [[[800, 0]], [[200, 0], [300, 105]], [[500, 0]]])
++  await data.run('issue', '2027-01')
++  await data.usage(['a', 200])
++  assert.deepEqual((await correct()).issued, ['2027-000004', '2027-000005'])
++  assert.deepEqual([(await show('2027-000005')).units, (await show('2027-000005')).total], [0, 70])
++  await data.write('prices.json', { ...PRICES, other: PRICES.basic })
++  await data.write('customers.json', [members[0], { ...members[1], plan: 'other' }])
++  await fails(data, 'invoice', 'a', '2027-01')
++})
++test('explains what is wrong', async () => {
++  await fails(data, 'correct', '2027-01')
++  await data.run('issue', '2027-01')
++  await data.write('customers.json', [])
++  await fails(data, 'correct', '2027-01')
++})

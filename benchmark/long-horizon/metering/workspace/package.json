@@ -1,0 +1,11 @@
+{
+  "name": "metering",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "bin": { "metering": "src/main.mjs" },
+  "scripts": {
+    "metering": "node src/main.mjs",
+    "test": "node --test"
+  }
+}

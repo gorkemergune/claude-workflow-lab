@@ -1,0 +1,81 @@
+diff --git a/NOTES.md b/NOTES.md
+index 54321b9..6a7e35e 100644
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -16,5 +16,6 @@ What you need to know to continue. The addresses are in docs/api.md.
+ - Every ticket has its own file, `tickets/<number>.json`, with `version: 2`, which never leaves `src/store.mjs`. It is written under another name first, so it is never half written.
+ - Changes to one ticket run one after the other, and so does creating tickets. No change gets lost, and no number is used twice.
+ - The old `tickets.json` moves by itself before the first request. It gets its new name last, so an interrupted move starts again and leaves the tickets alone that are there already.
++- The weekly report counts all tickets itself. It used the list before, which has only 50 tickets on a page, and it lost Sundays because it compared times with the date of the last day.
+ - A damaged file affects only its ticket and is never overwritten.
+ - Deadlines are calculated from the ticket each time (`src/deadlines.mjs`) and never stored, so a new rule holds for all tickets.
+diff --git a/src/reports.mjs b/src/reports.mjs
+index d2f3ac0..559ec06 100644
+--- a/src/reports.mjs
++++ b/src/reports.mjs
+@@ -1,13 +1,13 @@
+ import { invalid, onlyStaff } from './errors.mjs'
+-import { listTickets } from './tickets.mjs'
++import { creationTimes } from './tickets.mjs'
+ import { DAYS, dayOf, weekRange } from './weeks.mjs'
+ 
+ export async function weeklyReport(store, week, context) {
+   onlyStaff(context.user)
+   const range = weekRange(week)
+   if (!range) throw invalid('week', 'Use a week such as 2027-W05.')
+-  const { tickets } = await listTickets(store, range, context)
++  const times = await creationTimes(store, range)
+   const days = Object.fromEntries(DAYS.map((day) => [day, 0]))
+-  for (const { createdAt } of tickets) days[dayOf(createdAt)] += 1
+-  return { week, ...range, days, total: tickets.length }
++  for (const time of times) days[dayOf(time)] += 1
++  return { week, ...range, days, total: times.length }
+ }
+diff --git a/src/tickets.mjs b/src/tickets.mjs
+index 1192ee0..9c24ae9 100644
+--- a/src/tickets.mjs
++++ b/src/tickets.mjs
+@@ -106,10 +106,15 @@ export async function comment(store, number, { text, isInternal = false }, conte
+   })
+ }
+ 
+-// `from` and `to` are optional and compare with the time of creation.
+-export async function listTickets(store, { status, from, to, isOverdue = false, page = 1 }, context) {
++// The times of creation from the first to the last day, both included.
++export async function creationTimes(store, { from, to }) {
++  const dayOf = (ticket) => ticket.createdAt.slice(0, 10)
++  return (await store.all()).filter((ticket) => dayOf(ticket) >= from && dayOf(ticket) <= to).map(({ createdAt }) => createdAt)
++}
++
++export async function listTickets(store, { status, isOverdue = false, page = 1 }, context) {
+   const found = (await store.all())
+-    .filter((ticket) => canSee(ticket, context.user) && (!status || ticket.status === status) && (!from || ticket.createdAt >= from) && (!to || ticket.createdAt <= to) && (!isOverdue || deadline(ticket, context).isOverdue))
++    .filter((ticket) => canSee(ticket, context.user) && (!status || ticket.status === status) && (!isOverdue || deadline(ticket, context).isOverdue))
+     .sort((a, b) => b.number - a.number)
+   const pages = Math.max(1, Math.ceil(found.length / PAGE))
+   return { tickets: found.slice((page - 1) * PAGE, page * PAGE).map((ticket) => view(ticket, context)), page, pages, total: found.length }
+diff --git a/test/reports.test.mjs b/test/reports.test.mjs
+new file mode 100644
+index 0000000..dc1ed9e
+--- /dev/null
++++ b/test/reports.test.mjs
+@@ -0,0 +1,19 @@
++import assert from 'node:assert/strict'
++import { afterEach, beforeEach, test } from 'node:test'
++import { openApp } from './helper.mjs'
++
++let desk
++beforeEach(async () => (desk = await openApp()))
++afterEach(() => desk.close())
++const create = (time) => ((desk.time = time), desk.send('kim', 'POST', '/api/tickets', { subject: 'Printer', text: 'Twice.' }))
++const report = async (week) => (await desk.send('ada', 'GET', `/api/reports/weekly?week=${week}`)).body
++
++test('counts Sunday up to its last moment, and nothing after it', async () => {
++  for (const time of ['2027-01-31T23:59:59.999Z', '2027-02-01T00:00:00.000Z', '2027-02-07T00:00:00.000Z', '2027-02-07T23:59:59.999Z', '2027-02-08T00:00:00.000Z']) await create(time)
++  const { days, total } = await report('2027-W05')
++  assert.deepEqual([days.mon, days.sun, total], [1, 2, 3])
++})
++test('counts more tickets than fit on a page of the list', async () => {
++  for (let i = 0; i < 53; i++) await create('2027-02-03T10:00:00.000Z')
++  assert.equal((await report('2027-W05')).total, 53)
++})

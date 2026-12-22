@@ -1,0 +1,318 @@
+diff --git a/NOTES.md b/NOTES.md
+index 0116e36..54321b9 100644
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -13,6 +13,8 @@ What you need to know to continue. The addresses are in docs/api.md.
+ ## Decisions
+ 
+ - Customers get 404 for tickets of others. They never find out about internal comments, so IDs of comments are random and the history is only for staff.
+-- Changes run one after the other in `src/store.mjs`, so that none gets lost.
++- Every ticket has its own file, `tickets/<number>.json`, with `version: 2`, which never leaves `src/store.mjs`. It is written under another name first, so it is never half written.
++- Changes to one ticket run one after the other, and so does creating tickets. No change gets lost, and no number is used twice.
++- The old `tickets.json` moves by itself before the first request. It gets its new name last, so an interrupted move starts again and leaves the tickets alone that are there already.
++- A damaged file affects only its ticket and is never overwritten.
+ - Deadlines are calculated from the ticket each time (`src/deadlines.mjs`) and never stored, so a new rule holds for all tickets.
+-- Old tickets in the file lack newer fields. `complete()` in `src/tickets.mjs` fills them in.
+diff --git a/README.md b/README.md
+index 93d323e..fce15af 100644
+--- a/README.md
++++ b/README.md
+@@ -1,10 +1,11 @@
+ # helpdesk
+ 
+-Our customers write to us here. So far, tickets can be created and read, and there is a weekly report.
++Our customers write to us here, and staff answers them within a promised time. NOTES.md has the rules and decisions behind it.
+ 
+ - `src/server.mjs` connects the app to a port. `src/app.mjs` knows the addresses
+ - `src/tickets.mjs` has the rules for tickets, `src/reports.mjs` and `src/weeks.mjs` the report
+-- `src/store.mjs` reads and writes files, `src/people.mjs` knows who is who
++- `src/deadlines.mjs` knows when staff has to respond, and `src/holidays.mjs` when nobody works
++- `src/store.mjs` keeps each ticket in a file of its own, `src/people.mjs` knows who is who
+ - `data/` is an example of a data folder. In production, `DATA` says where the real one is
+ - `docs/api.md` describes all addresses
+ 
+diff --git a/docs/api.md b/docs/api.md
+index 0ae0a06..f29862a 100644
+--- a/docs/api.md
++++ b/docs/api.md
+@@ -16,6 +16,7 @@ Errors look like this, and have `field` only if a field of the request is wrong:
+ | 404 | `not_found` | There is nothing here, or the customer isn't allowed to know about it |
+ | 409 | `conflict` | It isn't possible for the ticket as it is now |
+ | 422 | `invalid` | A field is wrong |
++| 500 | `damaged` | The file of this ticket can't be read. All others still work, and lists leave it out |
+ 
+ ## `POST /api/tickets`
+ 
+diff --git a/src/deadlines.mjs b/src/deadlines.mjs
+index 823f657..b157a85 100644
+--- a/src/deadlines.mjs
++++ b/src/deadlines.mjs
+@@ -21,8 +21,7 @@ function addOfficeTime(from, duration, holidays) {
+ // When staff has to respond, when they did, and whether that was too late. Nothing of
+ // this is stored, so a new rule holds for all tickets at once.
+ export function deadline(ticket, { staff, holidays, now }) {
+-  const hours = HOURS[ticket.priority] ?? HOURS.normal // Very old tickets have other names.
+-  const respondBy = new Date(addOfficeTime(Date.parse(ticket.createdAt), hours * HOUR, holidays)).toISOString()
++  const respondBy = new Date(addOfficeTime(Date.parse(ticket.createdAt), HOURS[ticket.priority] * HOUR, holidays)).toISOString()
+   const respondedAt = ticket.comments.find(({ by, isInternal }) => !isInternal && staff.has(by))?.at ?? null
+   return { respondBy, respondedAt, isOverdue: (respondedAt ?? now) > respondBy }
+ }
+diff --git a/src/store.mjs b/src/store.mjs
+index 691fe7d..c3fd9b7 100644
+--- a/src/store.mjs
++++ b/src/store.mjs
+@@ -1,45 +1,97 @@
+-import { readFile, writeFile } from 'node:fs/promises'
++import { mkdir, open, readdir, readFile, rename } from 'node:fs/promises'
+ import path from 'node:path'
++import { ApiError } from './errors.mjs'
++
++const VERSION = 2
+ 
+ export function createStore(folder) {
+-  const file = path.join(folder, 'tickets.json')
++  const tickets = path.join(folder, 'tickets')
++  const fileOf = (number) => path.join(tickets, `${number}.json`)
+ 
+-  async function all() {
++  // A file is written under another name first, so it is either old or new, never half.
++  async function write(ticket) {
++    const target = fileOf(ticket.number)
++    const file = await open(`${target}.new`, 'w')
+     try {
+-      return JSON.parse(await readFile(file, 'utf8'))
++      await file.writeFile(JSON.stringify({ version: VERSION, ...ticket }, null, 2))
++      await file.sync()
++    } finally {
++      await file.close()
++    }
++    await rename(`${target}.new`, target)
++  }
++
++  // Undefined if there is no such ticket.
++  async function read(number) {
++    try {
++      const { version, ...ticket } = JSON.parse(await readFile(fileOf(number), 'utf8'))
++      if (version !== VERSION || ticket.number !== number) throw new Error('unknown form')
++      return ticket
+     } catch (error) {
+-      if (error.code === 'ENOENT') return []
++      if (error.code === 'ENOENT') return undefined
++      throw new ApiError(500, 'damaged', `The file of ticket ${number} is damaged.`)
++    }
++  }
++
++  const numbers = async () => (await readdir(tickets)).map((name) => /^(\d+)\.json$/.exec(name)?.[1]).filter(Boolean).map(Number)
++
++  // Moves the tickets from the old file. The old file gets its new name last, so an
++  // interrupted move starts again. Tickets that were moved already may be newer by then.
++  async function move() {
++    await mkdir(tickets, { recursive: true })
++    const old = path.join(folder, 'tickets.json')
++    let list
++    try {
++      list = JSON.parse(await readFile(old, 'utf8'))
++    } catch (error) {
++      if (error.code === 'ENOENT') return
+       throw error
+     }
++    const moved = new Set(await numbers())
++    for (const ticket of list) if (!moved.has(ticket.number)) await write(upgrade(ticket))
++    await rename(old, `${old}.old`)
+   }
++  let moving
++  const ready = () => (moving ??= move().catch((error) => ((moving = undefined), Promise.reject(error))))
+ 
+-  // Changes run one after the other, so that none gets lost.
+-  let last = Promise.resolve()
+-  function queue(work) {
+-    const result = last.then(work)
+-    last = result.catch(() => {})
++  // Work with the same key runs one after the other.
++  const queues = new Map()
++  function queue(key, work) {
++    const result = (queues.get(key) ?? Promise.resolve()).then(ready).then(work)
++    const end = result.catch(() => {}).then(() => queues.get(key) === end && queues.delete(key))
++    queues.set(key, end)
+     return result
+   }
+-  const save = (tickets) => writeFile(file, JSON.stringify(tickets, null, 2))
+ 
+   return {
+-    all,
+-    find: async (number) => (await all()).find((ticket) => ticket.number === number),
++    // Without the damaged ones.
++    async all() {
++      await ready()
++      const found = await Promise.all((await numbers()).map((number) => read(number).catch((error) => (error instanceof ApiError ? undefined : Promise.reject(error)))))
++      return found.filter(Boolean)
++    },
++    async find(number) {
++      await ready()
++      return read(number)
++    },
+     create: (build) =>
+-      queue(async () => {
+-        const tickets = await all()
+-        const ticket = build(Math.max(0, ...tickets.map(({ number }) => number)) + 1)
+-        await save([...tickets, ticket])
++      queue('create', async () => {
++        const ticket = build(Math.max(0, ...(await numbers())) + 1)
++        await write(ticket)
+         return ticket
+       }),
+     // `work` gets the ticket, or undefined, and returns the new one.
+     change: (number, work) =>
+-      queue(async () => {
+-        const tickets = await all()
+-        const index = tickets.findIndex((ticket) => ticket.number === number)
+-        const ticket = work(tickets[index])
+-        await save(tickets.with(index, ticket))
++      queue(number, async () => {
++        const ticket = work(await read(number))
++        await write(ticket)
+         return ticket
+       }),
+   }
+ }
++
++// Brings a ticket from the old file into today's form.
++function upgrade({ priority, createdBy = 'unknown', history = [], ...ticket }) {
++  const created = { at: ticket.createdAt, by: createdBy, action: 'created' }
++  return { assignee: null, comments: [], ...ticket, priority: priority === 'medium' ? 'normal' : priority, createdBy, history: history.length ? history : [created] }
++}
+diff --git a/src/tickets.mjs b/src/tickets.mjs
+index 5ecaf77..1192ee0 100644
+--- a/src/tickets.mjs
++++ b/src/tickets.mjs
+@@ -9,14 +9,11 @@ const NEXT = { new: ['open'], open: ['waiting', 'solved'], waiting: ['open', 'so
+ const isStaff = (user) => user.role === 'staff'
+ const canSee = (ticket, user) => isStaff(user) || ticket.createdBy === user.id
+ 
+-// Tickets from before comments and the history have only some of the fields.
+-const complete = (ticket) => ({ assignee: null, comments: [], history: [], ...ticket })
+-
+ // Everything below needs a context: { user, now, staff, holidays }. `staff` is a set of IDs.
+ 
+ // What a person gets to see of a ticket.
+ function view(ticket, context) {
+-  const { history, comments, ...rest } = complete(ticket)
++  const { history, comments, ...rest } = ticket
+   return { ...rest, ...deadline({ ...rest, comments }, context), comments: comments.filter(({ isInternal }) => isStaff(context.user) || !isInternal) }
+ }
+ 
+@@ -33,9 +30,8 @@ function setStatus(ticket, status, context) {
+ async function change(store, number, context, work) {
+   const ticket = await store.change(number, (stored) => {
+     if (!stored || !canSee(stored, context.user)) throw noTicket()
+-    const ticket = complete(stored)
+-    work(ticket)
+-    return ticket
++    work(stored)
++    return stored
+   })
+   return view(ticket, context)
+ }
+@@ -47,7 +43,7 @@ export async function createTicket(store, { subject, text, priority = 'normal' }
+   if (typeof text !== 'string' || !text.trim()) throw invalid('text', 'Enter a text.')
+   if (!PRIORITIES.includes(priority)) throw invalid('priority', `Use one of ${PRIORITIES.join(', ')}.`)
+   const ticket = await store.create((number) => {
+-    const created = complete({ number, subject: subject.trim(), text: text.trim(), priority, status: 'new', createdAt: context.now, createdBy: context.user.id })
++    const created = { number, subject: subject.trim(), text: text.trim(), priority, status: 'new', assignee: null, createdAt: context.now, createdBy: context.user.id, comments: [], history: [] }
+     log(created, context, 'created')
+     return created
+   })
+@@ -64,7 +60,7 @@ export const findTicket = async (store, number, context) => view(await find(stor
+ 
+ export async function readHistory(store, number, user) {
+   onlyStaff(user)
+-  return complete(await find(store, number, user)).history
++  return (await find(store, number, user)).history
+ }
+ 
+ export function changeStatus(store, number, { status }, context) {
+@@ -113,7 +109,7 @@ export async function comment(store, number, { text, isInternal = false }, conte
+ // `from` and `to` are optional and compare with the time of creation.
+ export async function listTickets(store, { status, from, to, isOverdue = false, page = 1 }, context) {
+   const found = (await store.all())
+-    .filter((ticket) => canSee(ticket, context.user) && (!status || ticket.status === status) && (!from || ticket.createdAt >= from) && (!to || ticket.createdAt <= to) && (!isOverdue || deadline(complete(ticket), context).isOverdue))
++    .filter((ticket) => canSee(ticket, context.user) && (!status || ticket.status === status) && (!from || ticket.createdAt >= from) && (!to || ticket.createdAt <= to) && (!isOverdue || deadline(ticket, context).isOverdue))
+     .sort((a, b) => b.number - a.number)
+   const pages = Math.max(1, Math.ceil(found.length / PAGE))
+   return { tickets: found.slice((page - 1) * PAGE, page * PAGE).map((ticket) => view(ticket, context)), page, pages, total: found.length }
+diff --git a/test/store.test.mjs b/test/store.test.mjs
+new file mode 100644
+index 0000000..d02fce8
+--- /dev/null
++++ b/test/store.test.mjs
+@@ -0,0 +1,58 @@
++import assert from 'node:assert/strict'
++import { readdir, readFile, writeFile } from 'node:fs/promises'
++import path from 'node:path'
++import { afterEach, beforeEach, test } from 'node:test'
++import { openApp } from './helper.mjs'
++
++let desk
++beforeEach(async () => (desk = await openApp()))
++afterEach(() => desk.close())
++const old = (number, extra = {}) => ({ number, subject: `Old ${number}`, text: 'Old', priority: 'medium', status: 'new', createdAt: '2027-01-04T10:00:00.000Z', ...extra })
++const get = (address) => desk.send('ada', 'GET', address)
++const create = () => desk.send('kim', 'POST', '/api/tickets', { subject: 'Printer', text: 'Twice.' })
++const file = (number) => path.join(desk.folder, 'tickets', `${number}.json`)
++
++test('moves old tickets and completes them', async () => {
++  await desk.write('tickets.json', [old(3), old(7, { createdBy: 'kim', priority: 'high', history: [{ at: 'x', by: 'ada', action: 'status' }] })])
++  const { body } = await get('/api/tickets/3')
++  assert.deepEqual([body.priority, body.createdBy, body.version], ['normal', 'unknown', undefined])
++  assert.deepEqual((await get('/api/tickets/3/history')).body, [{ at: '2027-01-04T10:00:00.000Z', by: 'unknown', action: 'created' }])
++  assert.equal((await get('/api/tickets/7/history')).body.length, 1)
++  assert.equal(JSON.parse(await readFile(file(7), 'utf8')).version, 2)
++  assert.deepEqual((await readdir(desk.folder)).sort(), ['people.json', 'tickets', 'tickets.json.old'])
++  assert.equal((await create()).body.number, 8)
++})
++test('finishes an interrupted move without going back', async () => {
++  await desk.write('tickets.json', [old(1), old(2)])
++  await get('/api/tickets')
++  await desk.send('ada', 'POST', '/api/tickets/1/status', { status: 'open' })
++  await desk.write('tickets.json', [old(1), old(2), old(3)])
++  await writeFile(`${file(3)}.new`, '{"half')
++  desk.restart()
++  assert.deepEqual((await get('/api/tickets')).body.tickets.map(({ number, status }) => [number, status]), [[3, 'new'], [2, 'new'], [1, 'open']])
++})
++test('keeps everything that happens at the same moment', async () => {
++  const created = await Promise.all(Array.from({ length: 10 }, create))
++  assert.equal(new Set(created.map(({ body }) => body.number)).size, 10)
++  await Promise.all(Array.from({ length: 10 }, (_, i) => desk.send('ada', 'POST', '/api/tickets/1/comments', { text: `${i}` })))
++  desk.restart()
++  assert.equal((await get('/api/tickets/1')).body.comments.length, 10)
++})
++test('a damaged file affects only its ticket', async () => {
++  for (let i = 0; i < 3; i++) await create()
++  for (const [number, text] of [[2, 'null'], [3, '{"version": 2, "num']]) await writeFile(file(number), text)
++  desk.restart()
++  for (const number of [2, 3]) {
++    assert.deepEqual([(await get(`/api/tickets/${number}`)).status, (await desk.send('ada', 'POST', `/api/tickets/${number}/status`, { status: 'open' })).body.error.code], [500, 'damaged'])
++  }
++  assert.deepEqual((await get('/api/tickets')).body.tickets.map(({ number }) => number), [1])
++  assert.equal((await create()).body.number, 4)
++  assert.equal(await readFile(file(2), 'utf8'), 'null')
++})
++test('says so if the old file is damaged, and leaves it', async (t) => {
++  t.mock.method(console, 'error', () => {})
++  await writeFile(path.join(desk.folder, 'tickets.json'), '[{')
++  assert.equal((await get('/api/tickets')).status, 500)
++  await desk.write('tickets.json', [old(1)])
++  assert.equal((await get('/api/tickets')).body.total, 1)
++})
+diff --git a/test/work.test.mjs b/test/work.test.mjs
+index 6825a42..32babeb 100644
+--- a/test/work.test.mjs
++++ b/test/work.test.mjs
+@@ -48,6 +48,6 @@ test('a comment by the customer opens the ticket again', async () => {
+ test('works with tickets from before', async () => {
+   await desk.write('tickets.json', [{ number: 1, subject: 'Old', text: 'Old', priority: 'normal', status: 'new', createdAt: desk.time, createdBy: 'kim' }])
+   assert.deepEqual((await desk.send('kim', 'GET', '/api/tickets/1')).body.comments, [])
+-  assert.deepEqual(await actions(), [])
++  assert.deepEqual(await actions(), ['created'])
+   assert.equal((await post('ada', 'assignee', { user: 'ada' })).status, 200)
+ })

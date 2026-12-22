@@ -1,0 +1,6 @@
+[
+  { "id": "ada", "name": "Ada Lind", "role": "staff" },
+  { "id": "theo", "name": "Theo Brandt", "role": "staff" },
+  { "id": "kim", "name": "Kim Osei", "role": "customer" },
+  { "id": "noor", "name": "Noor Haddad", "role": "customer" }
+]

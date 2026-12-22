@@ -1,0 +1,4 @@
+[
+  { "number": 1, "subject": "Export stops at row 1,000", "text": "The file ends in the middle of our list.", "priority": "medium", "status": "new", "createdAt": "2027-01-31T16:20:00.000Z" },
+  { "number": 2, "subject": "Can't change my address", "text": "The button does nothing.", "priority": "high", "status": "new", "createdAt": "2027-02-02T08:05:00.000Z", "createdBy": "kim" }
+]
