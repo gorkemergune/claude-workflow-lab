@@ -140,7 +140,7 @@ Claude Code's documentation says that the sandbox isn't a security boundary. It 
 
 A paid run starts only if all of this is true: `pilot.approvedToRun` is `true` in `benchmark/plan.json`, a spending limit is given, there are no uncommitted changes, and it isn't running in CI. Before each run, the runner checks that the limit can't be passed even if the run uses its whole budget. A stopped pilot continues with `--resume <folder>`.
 
-It needs macOS or Linux, Node.js 22 or later, and Chrome, Chromium, or Edge. Linux also needs `bubblewrap` and `socat`. Set either `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`. The runner starts with an empty configuration, so it can't use an existing sign-in.
+It needs macOS or Linux, Node.js 22 or later, and Chrome, Chromium, or Edge. Linux also needs `bubblewrap` and `socat`, and Ubuntu needs an [AppArmor profile](https://code.claude.com/docs/en/sandbox-troubleshooting) for them. Node.js can't be installed in the home folder, because sessions can't read it. Set either `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`. The runner starts with an empty configuration, so it can't use an existing sign-in.
 
 Results go to `benchmark/.runs/`, which Git ignores. Each folder contains `results.json`, a report page, the events of every session, and the final screenshots. Usernames, local paths, and the credential are removed.
 

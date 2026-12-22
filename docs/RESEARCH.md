@@ -189,6 +189,7 @@ The descriptions come from the marketplace listing, plus the first part of the `
 | The same page inside a 360-pixel frame | The page is laid out at 360 pixels, as on a phone |
 | Chrome 159 inside Claude Code's sandbox on macOS | Doesn't start, whatever the sandbox settings. The benchmark renders pages outside the sandbox instead |
 | `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` with `--permission-mode dontAsk` | Claude Code changes the mode to `default` and refuses ordinary commands. The benchmark uses the sandbox's credential rules instead |
+| Claude Code 2.1.352 sandbox on GitHub's Ubuntu machines | Works only with the documented AppArmor profile, and after removing Ubuntu's own `bwrap-userns-restrict` profile. A closed folder looks empty, while macOS refuses to list it |
 | A long `CLAUDE_CODE_TMPDIR` | Shell commands get a temporary folder that all sessions share. A path of up to 30 characters worked |
 | `blockReadsOutsideWorkingDirectories` with a plugin elsewhere on disk | The extra files of its skills can't be opened. They can if the plugin is inside the configuration folder |
 | `mktemp -d` in the sandbox on macOS | Fails, because it ignores `TMPDIR`. `mktemp -d "${TMPDIR:-/tmp}/name.XXXXXX"` works |
