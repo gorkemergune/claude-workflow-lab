@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { demos } from '../scripts/demo.mjs'
+import { DEMO_FILES, demoVersion } from '../scripts/demo.mjs'
+import { readComment } from '../scripts/lib/gif.mjs'
 import { parseFrontmatter } from '../scripts/lib/frontmatter.mjs'
 import { checkRepository } from '../scripts/lib/rules.mjs'
 import { settingsChanges } from '../scripts/lib/settings.mjs'
@@ -79,12 +80,22 @@ test('this repository follows its own rules', () => {
   assert.deepEqual(checkRepository(fileURLToPath(new URL('..', import.meta.url))), [])
 })
 
-test('the demo images match the script that draws them, and say that they are simulated', () => {
-  assert.equal(demos.length, 4)
-  for (const { file, image } of demos) {
-    assert.equal(readFileSync(file, 'utf8'), image, 'run "node scripts/demo.mjs"')
-    assert.match(image, />Simulated demo</)
-    assert.equal(image.includes('animation'), !file.includes('-still'))
+test('the four simulated demo GIFs match the page and respect the size limit', () => {
+  const version = demoVersion()
+  const page = readFileSync(new URL('../scripts/demo/index.html', import.meta.url), 'utf8')
+  assert.match(page, />Simulated</)
+  assert.match(version, /^Simulated demo,/)
+  assert.equal(DEMO_FILES.length, 4)
+  for (const file of DEMO_FILES) {
+    const image = readFileSync(new URL(`../docs/assets/${file}`, import.meta.url))
+    assert.equal(image.toString('ascii', 0, 6), 'GIF89a')
+    assert.equal(readComment(image), version, 'run "node scripts/demo.mjs"')
+    assert.ok(image.length < 2_000_000, file)
+    // Our encoder writes one graphic control extension per frame.
+    const frame = Buffer.from([0x21, 0xf9, 4, 5])
+    const first = image.indexOf(frame)
+    assert.ok(first >= 0, file)
+    assert.equal(image.includes(frame, first + frame.length), !file.includes('-still'), file)
   }
 })
 

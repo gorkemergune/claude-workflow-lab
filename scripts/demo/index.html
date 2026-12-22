@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Workflow Lab · Simulated comparison</title>
+<link rel="stylesheet" href="demo.css">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="10" cy="10" r="0.9" fill="#303137"/>
+    </pattern>
+    <symbol id="pass" viewBox="0 0 20 20">
+      <circle cx="10" cy="10" r="10" fill="currentColor"/>
+      <path d="m5 10 3.4 3.4L15 6.8" fill="none" stroke="#12251d" stroke-width="2"/>
+    </symbol>
+  </defs>
+</svg>
+<main>
+  <svg class="grid" width="100%" height="100%"><rect width="100%" height="100%" fill="url(#grid)"/></svg>
+  <header>
+    <svg width="22" height="24" viewBox="0 0 22 24"><path d="m3 3 10 9L3 21" stroke="currentColor" stroke-width="3.5" fill="none"/></svg>
+    Test free shipping at $50
+    <small>Simulated</small>
+  </header>
+  <div class="projects">
+    <section>
+      <h2>Claude Code</h2>
+      <code>total &gt;= 50</code>
+      <b><svg><use href="#pass"/></svg>Pass</b>
+    </section>
+    <section>
+      <h2><span class="wide">Claude Code +</span><span class="phone">With</span> Workflow Lab</h2>
+      <code>total &gt;= 50</code>
+      <b><svg><use href="#pass"/></svg>Pass</b>
+    </section>
+    <div class="branch"></div>
+  </div>
+  <aside>
+    <div class="skill">
+      <svg viewBox="0 0 60 48" fill="currentColor"><path fill-rule="evenodd" d="M2 18 30 3l28 15-28 15ZM22 12h6v3h-3v6h3v3h-6Zm16 0h-6v3h3v6h-3v3h6Z"/><path d="m2 29 7-3.75L30 36.5l21-11.25L58 29 30 44Z"/></svg>
+      <span>Loaded automatically</span>
+      <code>test-strength</code>
+    </div>
+    <div class="copy">
+      <span class="original">Temporary copy</span>
+      <span class="changed">Copy broken on purpose</span>
+      <code>total <i>&gt;</i><i class="equals">=</i><i class="number"> 50</i></code>
+      <b class="valid"><svg><use href="#pass"/></svg>Pass</b>
+      <b class="fail"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="m6 6 8 8m-8 0 8-8" stroke="#381820" stroke-width="2"/></svg>Fail</b>
+    </div>
+  </aside>
+</main>
+<script src="demo.js"></script>
+</html>

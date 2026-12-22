@@ -51,7 +51,7 @@ claude-workflow-lab/
 │   └── lib/
 ├── test/
 ├── .github/workflows/ci.yml
-└── docs/                           # these documents, and images in assets/
+└── docs/                           # these documents, GUIDE.md for users, and images in assets/
 ```
 
 ## Skills
@@ -134,7 +134,7 @@ These figures come from `claude plugin details` on Claude Code 2.1.355 while sig
 
 The toolkit has no install script and nothing in it can edit files. It never changes permissions, model, effort, or `CLAUDE.md`.
 
-Claude Code itself keeps a record of every plugin a user installs. For this plugin it adds one entry under `enabledPlugins` and one under `extraKnownMarketplaces` in the user's `settings.json`, and may reorder the file. Uninstalling removes both entries but can leave the two keys empty. No plugin can avoid this. Someone who wants no change to `settings.json` can use the project copy or `--plugin-dir`.
+Claude Code itself keeps a record of every plugin a user installs. For this plugin it adds one entry under `enabledPlugins` and one under `extraKnownMarketplaces` in the user's `settings.json`, and may reorder the file. `claude plugin uninstall workflow-lab@workflow-lab` removes the first entry and `claude plugin marketplace remove workflow-lab` the second. The two keys can stay behind, empty. No plugin can avoid this. Someone who wants no change to `settings.json` can use the project copy or `--plugin-dir`.
 
 `scripts/claude-check.mjs` tests this on every pull request. It installs and removes the plugin in a temporary configuration that already has a model, effort level, permissions, another plugin, and `CLAUDE.md` files, and fails if any of them change.
 

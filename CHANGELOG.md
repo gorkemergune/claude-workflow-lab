@@ -14,7 +14,7 @@ The skills haven't been tested with a model, and no benchmark has been run.
 - Benchmark runner with a plan, a rehearsal without a model, isolation checks, and spending limits
 - Pilot tasks `invoice-discount`, `parking-tests`, and `loans-page`, with hidden checks and reference solutions
 - Community benchmark: a guide, a result format with a template, a script that checks results, and a pull request template
-- Wordmark and an animated, simulated demo
+- Wordmark and an animated, simulated demo, recorded without packages
 - Marketplace and plugin manifests for `workflow-lab`
 - Repository checks for skill limits, banned settings, links, private data, packages, CI safety, and benchmark run counts
 - An install test that confirms existing user settings and `CLAUDE.md` files don't change
@@ -27,7 +27,7 @@ The skills haven't been tested with a model, and no benchmark has been run.
 
 - `test-strength` now breaks a copy of the project and never touches the user's files
 - CI runs once for each update of a pull request and cancels outdated runs
-- Shorter README
+- Redesigned the README with a simulated side-by-side demo and moved skill examples and setup details to the [guide](docs/GUIDE.md)
 - `visual-polish` joined the MVP. Repository research and the optional `workflow-lab-gate` plugin moved to after the first evaluation
 - The 300-token limit now covers skill discovery only. Activation has a separate limit, and extra work is measured by the benchmark
 - The evaluation covers Opus 5.6, Opus 5.5, Sonnet 5.6, and Sonnet 5.5. It also compares Sonnet 5.6 with the toolkit and plain Opus 5.6

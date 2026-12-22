@@ -16,13 +16,15 @@ Please open an issue before writing code. You don't need one for a community res
 You need Node.js 22 or later. The last two commands also need Claude Code 2.1.352 or later, and the last one needs macOS or Linux with Chrome, Chromium, or Edge.
 
 ```bash
-npm run check
-npm test
-npm run check:claude
-npm run check:benchmark
+npm run check            # repository rules
+npm test                 # unit tests and task graders
+npm run check:claude     # validate, install and remove the plugin in a temporary folder
+npm run check:benchmark  # rehearse the benchmark with a simulated API
 ```
 
 None of them calls a model, needs an account, or changes your own Claude Code settings. CI runs the same commands.
+
+To change the simulated README demo, edit [the page](scripts/demo/index.html) and its CSS or JavaScript. Run `node scripts/demo.mjs` with Chrome, Chromium or Edge installed to record both sizes and their reduced-motion stills.
 
 ## Proposing a skill
 

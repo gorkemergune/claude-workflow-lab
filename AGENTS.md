@@ -43,8 +43,8 @@ npm run check:benchmark  # all 24 benchmark sessions with a simulated API
 
 ## Images
 
-- `node scripts/demo.mjs` draws the demo. Edit the script, not the SVG files.
-- The demo is simulated and must say so. The empty box `[ ]` in the logo means that no benefit has been shown. Fill it only with a published result.
+- `node scripts/demo.mjs` records the demo from the page in `scripts/demo/`. Edit the page and record it again, never the GIF files. `npm test` notices images that are out of date.
+- The demo is simulated and must say so in every frame. It must not show plain Claude Code failing, or any numbers. The empty box `[ ]` in the logo means that no benefit has been shown. Fill it only with a published result.
 
 ## Names that are easy to get wrong
 

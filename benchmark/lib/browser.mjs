@@ -96,12 +96,12 @@ export async function openBrowser(folder) {
       child.stdio[3].write(`${JSON.stringify({ id, method, params, sessionId })}\0`)
     })
 
-  async function openPage(page, { width = 1280, height = 800, theme = 'light', motion = 'reduce' } = {}) {
+  async function openPage(page, { width = 1280, height = 800, theme = 'light', motion = 'reduce', scale = 1 } = {}) {
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
     const call = (method, params) => send(method, params, sessionId)
     await call('Page.enable')
-    await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+    await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false })
     await call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, { name: 'prefers-reduced-motion', value: motion }] })
     const loaded = new Promise((resolve) => {
       const listener = (message) => {
