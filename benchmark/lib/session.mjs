@@ -58,7 +58,7 @@ function git(folder, ...args) {
 
 // The same for both arms and every model.
 export function settings() {
-  const closed = [...new Set([repository, homedir(), tmpdir(), '/tmp'].map((folder) => realpathSync(folder)))]
+  const closed = [...new Set([repository, homedir(), tmpdir(), '/tmp'].filter((folder) => existsSync(folder)).map((folder) => realpathSync(folder)))]
   const hidden = closed.filter((folder) => !closed.some((other) => folder.startsWith(other + path.sep)))
   return {
     permissions: { blockReadsOutsideWorkingDirectories: true, blockWritesOutsideWorkingDirectories: true },

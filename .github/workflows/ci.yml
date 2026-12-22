@@ -73,11 +73,34 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      # The profile comes from https://code.claude.com/docs/en/sandbox-troubleshooting.
+      # Ubuntu's own profile for bubblewrap would block the sandbox inside it.
       - name: Install what Claude Code's sandbox needs on Linux
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update --quiet
           sudo apt-get install --quiet --yes bubblewrap socat
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          ls /etc/apparmor.d | grep -i -e bwrap -e userns || true
+          if [ -e /etc/apparmor.d/bwrap-userns-restrict ]; then
+            sudo apparmor_parser --remove /etc/apparmor.d/bwrap-userns-restrict
+            sudo rm /etc/apparmor.d/bwrap-userns-restrict
+          fi
+          sudo tee /etc/apparmor.d/bwrap > /dev/null <<'EOF'
+          abi <abi/4.0>,
+          include <tunables/global>
+
+          profile bwrap /usr/bin/bwrap flags=(unconfined) {
+            userns,
+            include if exists <local/bwrap>
+          }
+          EOF
+          sudo systemctl reload apparmor
+      # Sessions can't read the home folder, and GitHub installs Node.js there on macOS.
+      - name: Move Node.js out of the home folder on macOS
+        if: runner.os == 'macOS'
+        run: |
+          sudo cp -R "$(dirname "$(dirname "$(command -v node)")")" /opt/node
+          sudo chown -R "$USER" /opt/node
+          echo /opt/node/bin >> "$GITHUB_PATH"
       - run: npm install --global "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
       - run: npm run check:benchmark
