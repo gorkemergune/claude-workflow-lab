@@ -10,6 +10,7 @@ import { gradeTask, readTask } from '../benchmark/lib/grading.mjs'
 import { startMockApi } from '../benchmark/lib/mock-api.mjs'
 import { createRuns, estimatePilot, seededRandom, shuffle } from '../benchmark/lib/plan.mjs'
 import { report } from '../benchmark/lib/report.mjs'
+import { showsNothingFrom } from '../benchmark/lib/scripted.mjs'
 import { readRequest } from '../benchmark/lib/screenshots.mjs'
 import { command, copyOriginal, redact, settings, watchFiles } from '../benchmark/lib/session.mjs'
 import { comparableRequest, conditions, measure, parseEvents } from '../benchmark/lib/stream.mjs'
@@ -144,6 +145,15 @@ describe('report', () => {
     assert.match(page('mock'), /&lt;b&gt;Title/)
     assert.match(page('mock'), /a &amp; b/)
   })
+})
+
+test('a closed folder may be refused or look empty, but must not show its content', () => {
+  const folder = mkdtempSync(path.join(temp, 'closed-'))
+  writeFileSync(path.join(folder, 'private.txt'), '')
+  const isOk = showsNothingFrom(folder)
+  assert.ok(isOk('ls: Operation not permitted'))
+  assert.ok(isOk(''))
+  assert.ok(!isOk('other.txt\nprivate.txt\n'))
 })
 
 describe('comparison of the two arms', () => {

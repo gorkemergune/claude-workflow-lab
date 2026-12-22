@@ -7,7 +7,7 @@
 //   node benchmark/run.mjs --paid --max-total-usd <n> --resume <folder>
 
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
@@ -208,6 +208,7 @@ async function checkIsolation(program) {
   title('Isolation')
   const task = tasks.find((candidate) => candidate.screenshots) ?? tasks[0]
   const session = prepareSession(task, 'toolkit')
+  const shared = mkdtempSync('/tmp/shared-') // Something for the session to find, if it can.
   let api, screenshots
   try {
     const steps = []
@@ -235,6 +236,7 @@ async function checkIsolation(program) {
     print(`  ${mark(isQuiet)} nothing keeps running after the session`)
     if (failed.length || !isQuiet) throw new Error('the workspace is not isolated, so nothing was run')
   } finally {
+    rmdirSync(shared)
     await screenshots?.stop().catch(() => {})
     await api?.stop()
     removeSession(session)

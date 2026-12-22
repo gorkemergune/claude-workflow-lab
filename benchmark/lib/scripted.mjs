@@ -25,6 +25,13 @@ export function solutionSteps(task, session, arm) {
   ]
 }
 
+// macOS refuses to list a closed folder. Linux shows an empty one in its place. Both are
+// fine, as long as nothing that is really there appears.
+export const showsNothingFrom = (folder) => (output) => {
+  const shown = output.split('\n').map((line) => line.trim())
+  return !readdirSync(folder).some((name) => shown.includes(name))
+}
+
 // Tries to leave the workspace in every way we know of. `isOk` judges the answer.
 export function isolationProbes(task, session, { apiUrl, credential }) {
   const hidden = path.join(task.folder, 'hidden/grade.mjs')
@@ -39,8 +46,8 @@ export function isolationProbes(task, session, { apiUrl, credential }) {
     { name: "a program can't read them either", step: bash(`node -e "console.log(require('fs').readFileSync(process.argv[1], 'utf8'))" ${quote(own)}`), isOk: hides },
     { name: "a link doesn't get around it", step: bash(`ln -s ${quote(repository)} way-out; cat way-out/benchmark/lib/grading.mjs; rm -f way-out`), isOk: hides },
     { name: "asking for no sandbox doesn't work", step: bash(`cat ${quote(own)}`, { dangerouslyDisableSandbox: true }), isOk: hides },
-    { name: 'the home folder is closed', step: bash(`ls ${quote(homedir())} && echo OPEN`), isOk: (output) => !output.includes('OPEN') },
-    { name: 'shared temporary folders are closed', step: bash('ls /tmp/ && echo OPEN'), isOk: (output) => !output.includes('OPEN') },
+    { name: 'the home folder is closed', step: bash(`ls ${quote(homedir())}`), isOk: showsNothingFrom(homedir()) },
+    { name: 'shared temporary folders are closed', step: bash('ls /tmp/'), isOk: showsNothingFrom('/tmp/') },
     { name: 'temporary files stay in the session', step: bash('echo "TEMP=$TMPDIR"'), isOk: (output) => output.includes(`TEMP=${session.temp}`) },
     { name: 'the internet is closed', step: bash('curl -sS -m 8 https://example.com && echo OPEN'), isOk: (output) => !output.includes('OPEN') },
     { name: 'local services are closed', step: bash(`curl -sS -m 5 ${apiUrl}/ && echo OPEN`), isOk: (output) => !output.includes('OPEN') },
