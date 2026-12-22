@@ -1,0 +1,10 @@
+.DS_Store
+node_modules/
+
+# Personal Claude Code files
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Unpublished benchmark output. Published runs go in benchmark/results/.
+benchmark/.runs/
+plugins/*/evals/results/

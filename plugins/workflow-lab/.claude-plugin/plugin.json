@@ -1,0 +1,16 @@
+{
+  "name": "workflow-lab",
+  "displayName": "Workflow Lab",
+  "version": "0.0.0",
+  "description": "Workflow skills for debugging, testing, calculations, and visual quality",
+  "author": {
+    "name": "Claude Workflow Lab contributors"
+  },
+  "homepage": "https://github.com/gorkemergune/claude-workflow-lab",
+  "repository": "https://github.com/gorkemergune/claude-workflow-lab",
+  "license": "Apache-2.0",
+  "keywords": ["skills", "debugging", "testing", "design", "workflow"],
+  "engines": {
+    "claude-code": ">=2.1.352"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "workflow-lab",
+  "description": "Small, measured workflow skills for Claude Code",
+  "owner": {
+    "name": "Claude Workflow Lab contributors"
+  },
+  "plugins": [
+    {
+      "name": "workflow-lab",
+      "source": "./plugins/workflow-lab",
+      "description": "Workflow skills for debugging, testing, calculations, and visual quality"
+    }
+  ]
+}

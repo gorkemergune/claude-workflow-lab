@@ -1,0 +1,299 @@
+// Repository rules. Each rule takes the repository root and returns a list of
+// { file, message } problems. None of them runs Claude Code or uses the network.
+
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import path from 'node:path'
+import { parseFrontmatter } from './frontmatter.mjs'
+import * as limits from './limits.mjs'
+
+const SKIPPED_FOLDERS = new Set(['.git', 'node_modules', '.runs'])
+const TEXT_FILE = /\.(md|json|mjs|js|ts|yml|yaml|txt|html|css)$/
+
+export function checkRepository(root) {
+  return [
+    ...checkMarketplace(root),
+    ...checkPlugins(root),
+    ...checkLinks(root),
+    ...checkPrivateData(root),
+    ...checkDependencies(root),
+    ...checkWorkflows(root),
+    ...checkBenchmarkPlan(root),
+  ]
+}
+
+export function checkMarketplace(root) {
+  const file = '.claude-plugin/marketplace.json'
+  const { data, problems } = readJson(root, file)
+  if (!data) return problems
+
+  const listed = Array.isArray(data.plugins) ? data.plugins : []
+  for (const entry of listed) {
+    const manifest = readJson(root, `plugins/${entry.name}/.claude-plugin/plugin.json`).data
+    if (entry.source !== `./plugins/${entry.name}` || !manifest) {
+      problems.push({ file, message: `"${entry.name}" must point to ./plugins/${entry.name}, which must exist` })
+    }
+    if ('version' in entry) {
+      problems.push({ file, message: `remove "version" from "${entry.name}"; plugin.json holds the version` })
+    }
+  }
+  for (const name of folders(root, 'plugins')) {
+    if (!listed.some((entry) => entry.name === name)) {
+      problems.push({ file, message: `plugins/${name} isn't listed` })
+    }
+  }
+  return problems
+}
+
+export function checkPlugins(root) {
+  return folders(root, 'plugins').flatMap((name) => [...checkManifest(root, name), ...checkContents(root, name)])
+}
+
+function checkManifest(root, name) {
+  const file = `plugins/${name}/.claude-plugin/plugin.json`
+  const { data, problems } = readJson(root, file)
+  if (!data) return problems
+  const report = (message) => problems.push({ file, message })
+
+  if (data.name !== name) report(`"name" must match the folder name, ${name}`)
+  if (limits.RESERVED_PLUGIN_PREFIXES.some((prefix) => name.startsWith(prefix))) {
+    report(`Claude Code rejects plugin names that start like "${name}"`)
+  }
+  if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(data.version ?? '')) report('"version" must look like 1.2.3')
+  if (data.license !== 'Apache-2.0') report('"license" must be Apache-2.0')
+  if (!data.engines?.['claude-code']) report('"engines" must state the supported Claude Code versions')
+  for (const key of Object.keys(data)) {
+    if (!limits.MANIFEST_KEYS.includes(key)) report(`"${key}" isn't allowed; the plugin may contain only skills`)
+  }
+  return problems
+}
+
+// The plugin may contain only Markdown, so it can't run code or change settings.
+function checkContents(root, name) {
+  const base = `plugins/${name}`
+  const problems = []
+  for (const entry of readdirSync(path.join(root, base))) {
+    if (entry !== '.DS_Store' && !limits.PLUGIN_ENTRIES.includes(entry)) {
+      problems.push({ file: `${base}/${entry}`, message: "isn't allowed in a plugin that may contain only skills" })
+    }
+  }
+  if (!existsSync(path.join(root, base, 'README.md'))) problems.push({ file: base, message: 'needs a README.md' })
+
+  let discoveryTokens = 0
+  for (const skill of folders(root, `${base}/skills`)) {
+    const result = checkSkill(root, `${base}/skills/${skill}`, skill)
+    problems.push(...result.problems)
+    discoveryTokens += result.discoveryTokens
+  }
+  if (discoveryTokens > limits.DISCOVERY_TOKENS) {
+    problems.push({
+      file: `${base}/skills`,
+      message: `names and descriptions use about ${discoveryTokens} tokens in every session; the limit is ${limits.DISCOVERY_TOKENS}`,
+    })
+  }
+  return problems
+}
+
+export function checkSkill(root, folder, name) {
+  const file = `${folder}/SKILL.md`
+  const problems = []
+  const report = (message) => problems.push({ file, message })
+
+  for (const { file: found, isRegular } of walk(root, folder)) {
+    if (!isRegular || !found.endsWith('.md')) problems.push({ file: found, message: 'skills may contain only Markdown files' })
+  }
+  if (!existsSync(path.join(root, file))) return { problems: [...problems, { file, message: 'is missing' }], discoveryTokens: 0 }
+
+  let data, body
+  try {
+    ;({ data, body } = parseFrontmatter(readFileSync(path.join(root, file), 'utf8')))
+  } catch (error) {
+    report(error.message)
+    return { problems, discoveryTokens: 0 }
+  }
+
+  if (data.name !== name) report(`"name" must match the folder name, ${name}`)
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) || name.length > 64) report('use lowercase words joined by hyphens as the name')
+  if (limits.BUILT_IN_NAMES.has(name)) report(`"${name}" is the name of a built-in command`)
+  if (typeof data.description !== 'string') report('needs a "description"')
+  else if (data.description.length > 1024) report('"description" is over 1,024 characters')
+  if (!body.trim()) report('has no instructions')
+
+  for (const key of Object.keys(data)) {
+    if (!limits.SKILL_KEYS.includes(key)) report(`"${key}" isn't allowed in frontmatter`)
+  }
+  const tokens = limits.estimateTokens(body)
+  if (tokens > limits.ACTIVATION_TOKENS) report(`body is about ${tokens} tokens; the limit is ${limits.ACTIVATION_TOKENS}`)
+  const lines = body.trimEnd().split('\n').length
+  if (lines > limits.BODY_LINES) report(`body has ${lines} lines; the limit is ${limits.BODY_LINES}`)
+  if (/(^|\s)!`|^```!/m.test(body)) report('must not run commands while it loads')
+
+  for (const { file: found } of walk(root, folder)) {
+    if (!found.endsWith('.md')) continue
+    if (/claude-(opus|sonnet|haiku|fable)|\b(opus|sonnet|haiku|fable)\s*\d/i.test(readFileSync(path.join(root, found), 'utf8'))) {
+      problems.push({ file: found, message: 'names a model; skills must work with any model' })
+    }
+  }
+
+  const isAutomatic = data['disable-model-invocation'] !== true
+  return { problems, discoveryTokens: isAutomatic ? limits.estimateTokens(`${name}: ${data.description ?? ''}`) : 0 }
+}
+
+export function checkLinks(root) {
+  const problems = []
+  for (const { file } of walk(root)) {
+    if (!file.endsWith('.md')) continue
+    const prose = withoutCode(readFileSync(path.join(root, file), 'utf8'))
+    for (const [, link] of prose.matchAll(/\]\(([^)\s]+)\)/g)) {
+      if (/^[a-z]+:/i.test(link)) continue
+      const [target, anchor] = link.split('#')
+      const full = target ? path.join(root, path.dirname(file), decodeURIComponent(target)) : path.join(root, file)
+      if (!existsSync(full)) problems.push({ file, message: `broken link: ${link}` })
+      else if (anchor && !(statSync(full).isFile() && anchors(readFileSync(full, 'utf8')).has(anchor))) {
+        problems.push({ file, message: `broken link: ${link} has no such heading` })
+      }
+    }
+  }
+  return problems
+}
+
+export function checkPrivateData(root) {
+  const patterns = [
+    [/\/(?:Users|home)\/[A-Za-z0-9._-]+/, 'a personal folder path'],
+    [/[A-Za-z]:\\+Users\\+[A-Za-z0-9._-]+/, 'a personal folder path'],
+    [/sk-ant-[A-Za-z0-9_-]{8,}/, 'an API key or token'],
+    [/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}/, 'an email address'],
+  ]
+  const problems = []
+  for (const { file } of walk(root)) {
+    if (!TEXT_FILE.test(file)) continue
+    readFileSync(path.join(root, file), 'utf8')
+      .split('\n')
+      .forEach((line, index) => {
+        for (const [pattern, label] of patterns) {
+          if (pattern.test(line)) problems.push({ file: `${file}:${index + 1}`, message: `contains ${label}` })
+        }
+      })
+  }
+  return problems
+}
+
+export function checkDependencies(root) {
+  const file = 'package.json'
+  const { data, problems } = readJson(root, file)
+  for (const key of Object.keys(data ?? {})) {
+    if (/dependencies$/i.test(key)) problems.push({ file, message: `"${key}" isn't allowed; use only what Node.js includes` })
+  }
+  for (const { file: script } of walk(root)) {
+    if (!/\.m?js$/.test(script) || script.startsWith('benchmark/tasks/')) continue
+    const source = readFileSync(path.join(root, script), 'utf8')
+    for (const [, name] of source.matchAll(/^\s*(?:import\b[^'"]*?from|export\b[^'"=]*?from|import)\s*['"]([^'"]+)['"]/gm)) {
+      if (!name.startsWith('node:') && !name.startsWith('.')) {
+        problems.push({ file: script, message: `imports "${name}"; use only what Node.js includes` })
+      }
+    }
+  }
+  return problems
+}
+
+// CI must not be able to spend money or reach credentials.
+export function checkWorkflows(root) {
+  const banned = [
+    [/\bclaude\s+(?:.*\s)?(?:-p|--print)\b/, 'calls a model'],
+    [/\bplugin\s+eval\b/, 'calls a model'],
+    [/benchmark\/run\.mjs/, 'calls a model'],
+    [/ANTHROPIC_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|\bsecrets\./, 'uses credentials'],
+    [/pull_request_target/, 'runs with write access on code from a fork'],
+  ]
+  const problems = []
+  for (const { file } of walk(root, '.github/workflows')) {
+    readFileSync(path.join(root, file), 'utf8')
+      .split('\n')
+      .forEach((line, index) => {
+        const report = (message) => problems.push({ file: `${file}:${index + 1}`, message })
+        for (const [pattern, message] of banned) if (pattern.test(line)) report(message)
+        const action = /\buses:\s*(\S+)/.exec(line)?.[1]
+        if (action && !action.startsWith('./') && !/@[0-9a-f]{40}$/.test(action)) report(`pin ${action} to a full commit hash`)
+      })
+  }
+  return problems
+}
+
+export function checkBenchmarkPlan(root) {
+  const file = 'benchmark/plan.json'
+  const { data: plan, problems } = readJson(root, file)
+  if (!plan) return problems
+  const expect = (isTrue, message) => isTrue || problems.push({ file, message })
+
+  try {
+    const { models, arms, pilot, full, crossModel } = plan
+    const ids = models.map((model) => model.id)
+    expect(new Set(ids).size === ids.length, 'lists a model twice')
+    for (const family of plan.excludedFamilies) {
+      expect(!ids.some((id) => id.includes(family)), `includes a model from the excluded ${family} family`)
+    }
+    for (const side of [crossModel.candidate, crossModel.reference]) {
+      expect(ids.includes(side.model) && arms.includes(side.arm), 'compares a model or arm that is never run')
+    }
+    expect(pilot.skills.every((skill) => full.skills.includes(skill)), 'has a pilot skill that the full plan lacks')
+
+    const pilotRuns = ids.length * arms.length * pilot.skills.length * pilot.tasksPerSkill * pilot.trials
+    expect(pilot.runs === pilotRuns, `pilot.runs should be ${pilotRuns}`)
+
+    // Compatibility tasks run only with the toolkit, because they test the skills.
+    const paired = full.skills.length * full.tasksPerSkill * full.trials + full.unrelated.tasks * full.unrelated.trials
+    const runs = paired * arms.length + full.compatibility.projects * full.compatibility.trials
+    expect(full.runsPerModel === runs, `full.runsPerModel should be ${runs}`)
+    const loading = full.skills.length * full.loading.promptsPerSkill * full.loading.trials
+    expect(full.loadingRunsPerModel === loading, `full.loadingRunsPerModel should be ${loading}`)
+  } catch (error) {
+    problems.push({ file, message: `is incomplete: ${error.message}` })
+  }
+  return problems
+}
+
+function readJson(root, file) {
+  try {
+    return { data: JSON.parse(readFileSync(path.join(root, file), 'utf8')), problems: [] }
+  } catch (error) {
+    const message = error.code === 'ENOENT' ? 'is missing' : `isn't valid JSON: ${error.message}`
+    return { data: null, problems: [{ file, message }] }
+  }
+}
+
+function folders(root, relative) {
+  const full = path.join(root, relative)
+  if (!existsSync(full)) return []
+  return readdirSync(full, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+}
+
+function walk(root, relative = '') {
+  const full = path.join(root, relative)
+  if (!existsSync(full)) return []
+  return readdirSync(full, { withFileTypes: true }).flatMap((entry) => {
+    const file = relative ? `${relative}/${entry.name}` : entry.name
+    if (entry.isDirectory()) return SKIPPED_FOLDERS.has(entry.name) ? [] : walk(root, file)
+    return entry.name === '.DS_Store' ? [] : [{ file, isRegular: entry.isFile() }]
+  })
+}
+
+const withoutFences = (text) => text.replaceAll('\r\n', '\n').replace(/^(`{3,})[^\n]*\n[\s\S]*?^\1`*$/gm, '')
+const withoutCode = (text) => withoutFences(text).replace(/`[^`\n]*`/g, '')
+
+// Follows how GitHub turns headings into link targets.
+function anchors(markdown) {
+  const seen = new Map()
+  const result = new Set()
+  for (const [, heading] of withoutFences(markdown).matchAll(/^#{1,6} +(.+?) *$/gm)) {
+    const slug = heading
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\p{M}_\- ]/gu, '')
+      .replaceAll(' ', '-')
+    const count = seen.get(slug) ?? 0
+    seen.set(slug, count + 1)
+    result.add(count ? `${slug}-${count}` : slug)
+  }
+  return result
+}
