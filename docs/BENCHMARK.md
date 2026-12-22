@@ -264,6 +264,8 @@ Each published run goes in `benchmark/results/<date>-<name>/` and contains:
 - raw results for every run, with usernames, local paths, and credentials removed
 - the generated report, including failed and repeated runs
 
+[Community results](COMMUNITY_BENCHMARK.md) are kept apart in `community-benchmarks/`. They come from uncontrolled runs on private projects, so they are never combined with these results or used as evidence.
+
 ## Limitations
 
 - Results apply only to the tested models, effort level, version, and tasks.

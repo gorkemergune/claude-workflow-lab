@@ -40,6 +40,10 @@ The pilot is the only paid evaluation planned for now, so it is also the first t
 
 **Decision point:** the maintainer uses the measured cost to choose the size of the full evaluation, or to stop.
 
+## Community benchmark (open)
+
+Developers can [try the toolkit on their own projects](COMMUNITY_BENCHMARK.md) and send in what they saw. It runs next to the milestones, and no milestone depends on it.
+
 ## M4: Full evaluation (not approved)
 
 - Tune the skills with practice tasks and the loading prompts, then freeze them

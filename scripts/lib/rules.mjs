@@ -3,8 +3,10 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
+import { checkCommunity } from './community.mjs'
 import { parseFrontmatter } from './frontmatter.mjs'
 import * as limits from './limits.mjs'
+import { PRIVATE } from './private.mjs'
 
 const SKIPPED_FOLDERS = new Set(['.git', 'node_modules', '.runs'])
 const TEXT_FILE = /\.(md|json|mjs|js|ts|yml|yaml|txt|html|css)$/
@@ -19,6 +21,7 @@ export function checkRepository(root) {
     ...checkWorkflows(root),
     ...checkBenchmarkPlan(root),
     ...checkLoadingPrompts(root),
+    ...checkCommunity(root),
   ]
 }
 
@@ -158,19 +161,13 @@ export function checkLinks(root) {
 }
 
 export function checkPrivateData(root) {
-  const patterns = [
-    [/\/(?:Users|home)\/[A-Za-z0-9._-]+/, 'a personal folder path'],
-    [/[A-Za-z]:\\+Users\\+[A-Za-z0-9._-]+/, 'a personal folder path'],
-    [/sk-ant-[A-Za-z0-9_-]{8,}/, 'an API key or token'],
-    [/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}/, 'an email address'],
-  ]
   const problems = []
   for (const { file } of walk(root)) {
-    if (!TEXT_FILE.test(file)) continue
+    if (!TEXT_FILE.test(file) || file.startsWith('community-benchmarks/results/')) continue // checkCommunity is stricter
     readFileSync(path.join(root, file), 'utf8')
       .split('\n')
       .forEach((line, index) => {
-        for (const [pattern, label] of patterns) {
+        for (const [pattern, label] of PRIVATE) {
           if (pattern.test(line)) problems.push({ file: `${file}:${index + 1}`, message: `contains ${label}` })
         }
       })

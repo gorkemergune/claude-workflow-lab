@@ -21,7 +21,7 @@ npm run check:benchmark  # all 24 benchmark sessions with a simulated API
 
 - **Spending:** `claude -p`, `claude plugin eval`, and `benchmark/run.mjs --paid` use a paid account. Ask before every use. Only the size of the 24-run pilot is approved, not its start. The full evaluation isn't approved.
 - **Publishing:** don't commit, push, tag, or release without the maintainer's approval.
-- **Evidence:** never write a performance claim without a link to a result in `benchmark/results/`. Label figures from Anthropic as Anthropic's.
+- **Evidence:** never write a performance claim without a link to a result in `benchmark/results/`. Files in `community-benchmarks/` don't count as evidence. Don't average, rank, or quote them, and never fill in example numbers. Label figures from Anthropic as Anthropic's.
 - **Models:** make no claim about a model that hasn't been tested. Fable models are out of scope. Change the model list only in `benchmark/plan.json`, and keep model names out of skills.
 - **Dependencies:** no packages. Scripts use only what Node.js includes.
 - **Personal data:** remove usernames, local paths, and credentials from committed files.

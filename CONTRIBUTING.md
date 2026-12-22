@@ -6,9 +6,10 @@ Thank you for your interest. The project is in [early development](docs/ROADMAP.
 
 - Mistakes in [RESEARCH.md](docs/RESEARCH.md), with a link to the official page
 - Problems with the [benchmark design](docs/BENCHMARK.md), especially anything that would favour our own skills
+- A [community benchmark result](docs/COMMUNITY_BENCHMARK.md) from two or three of your own projects
 - Real examples that could become benchmark tasks: bugs, weak tests, wrong calculations, or poor-looking pages that Claude Code produced
 
-Please open an issue before writing code. Remove private code and personal data from anything you share.
+Please open an issue before writing code. You don't need one for a community result. Remove private code and personal data from anything you share.
 
 ## Checking a change
 

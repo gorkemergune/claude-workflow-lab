@@ -11,6 +11,7 @@
   "scripts": {
     "check": "node scripts/check.mjs",
     "test": "node --test \"test/*.test.mjs\"",
+    "check:community": "node scripts/check-community.mjs",
     "check:claude": "node scripts/claude-check.mjs",
     "check:benchmark": "node benchmark/run.mjs --mock"
   }

@@ -13,6 +13,7 @@ The skills haven't been tested with a model, and no benchmark has been run.
 - Practice loading prompts, and a check that every automatic skill has them
 - Benchmark runner with a plan, a rehearsal without a model, isolation checks, and spending limits
 - Pilot tasks `invoice-discount`, `parking-tests`, and `loans-page`, with hidden checks and reference solutions
+- Community benchmark: a guide, a result format with a template, a script that checks results, and a pull request template
 - Wordmark and an animated, simulated demo
 - Marketplace and plugin manifests for `workflow-lab`
 - Repository checks for skill limits, banned settings, links, private data, packages, CI safety, and benchmark run counts

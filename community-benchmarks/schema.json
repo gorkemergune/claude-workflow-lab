@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Community benchmark result",
+  "description": "One contributor, one model, and two or three real projects. Everything that must be the same for both runs is written only once.",
+  "type": "object",
+  "required": ["date", "os", "claudeCode", "toolkitCommit", "model", "effort", "isProjectContributor", "projects", "feedback"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string", "description": "Lets your editor check the file while you type." },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Day of the last run, such as 2027-01-31. The file name starts with it." },
+    "os": { "enum": ["linux", "macos", "windows"] },
+    "claudeCode": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$", "description": "First part of `claude --version`." },
+    "toolkitCommit": { "type": "string", "pattern": "^[0-9a-f]{40}$", "description": "`git rev-parse HEAD` in your copy of claude-workflow-lab." },
+    "model": { "type": "string", "pattern": "^claude-[a-z0-9-]+$", "description": "Full model ID from benchmark/plan.json, never a short name such as opus." },
+    "effort": { "enum": ["low", "medium", "high", "xhigh", "max"] },
+    "isProjectContributor": { "type": "boolean", "description": "true if you have worked on Claude Workflow Lab yourself." },
+    "projects": { "type": "array", "minItems": 2, "maxItems": 3, "items": { "$ref": "#/$defs/project" } },
+    "feedback": {
+      "type": "object",
+      "required": ["helped", "gotInTheWay"],
+      "additionalProperties": false,
+      "properties": {
+        "helped": { "$ref": "#/$defs/text", "description": "What the toolkit did well, or \"Nothing\"." },
+        "gotInTheWay": { "$ref": "#/$defs/text", "description": "What it did badly, or \"Nothing\"." }
+      }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "maxLength": 400, "pattern": "^[^\\r\\n]*$" },
+    "count": { "type": ["integer", "null"], "minimum": 0 },
+    "project": {
+      "type": "object",
+      "required": ["description", "tasks"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/text", "description": "Kind, language, and rough size. No names." },
+        "tasks": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "$ref": "#/$defs/task" } }
+      }
+    },
+    "task": {
+      "type": "object",
+      "required": ["summary", "successCheck", "expectedSkill", "firstRun", "baseline", "toolkit"],
+      "additionalProperties": false,
+      "properties": {
+        "summary": { "$ref": "#/$defs/text", "description": "The task in your own words. Don't paste the prompt if it says anything private." },
+        "successCheck": { "$ref": "#/$defs/text", "description": "How you decide whether the result is correct. Written before the first run." },
+        "expectedSkill": { "type": "string", "pattern": "^[a-z-]+$", "description": "The skill that fits the task, or none." },
+        "firstRun": { "enum": ["baseline", "toolkit"], "description": "Decided by a coin toss." },
+        "baseline": { "$ref": "#/$defs/run" },
+        "toolkit": { "$ref": "#/$defs/toolkitRun" }
+      }
+    },
+    "run": {
+      "type": "object",
+      "required": ["correct", "testsPassed", "testsFailed", "wallSeconds", "apiSeconds", "tokens"],
+      "additionalProperties": false,
+      "properties": {
+        "correct": { "enum": ["yes", "partly", "no"], "description": "Judged by successCheck. Use no if Claude didn't finish." },
+        "testsPassed": { "$ref": "#/$defs/count", "description": "The project's tests after the run. null if it has none." },
+        "testsFailed": { "$ref": "#/$defs/count" },
+        "wallSeconds": { "type": "integer", "minimum": 1, "description": "\"Total duration (wall)\" in /usage." },
+        "apiSeconds": { "$ref": "#/$defs/count", "description": "\"Total duration (API)\" in /usage." },
+        "tokens": { "$ref": "#/$defs/tokens" }
+      }
+    },
+    "toolkitRun": {
+      "type": "object",
+      "required": ["correct", "testsPassed", "testsFailed", "wallSeconds", "apiSeconds", "tokens", "skillsLoaded"],
+      "additionalProperties": false,
+      "properties": {
+        "correct": { "enum": ["yes", "partly", "no"] },
+        "testsPassed": { "$ref": "#/$defs/count" },
+        "testsFailed": { "$ref": "#/$defs/count" },
+        "wallSeconds": { "type": "integer", "minimum": 1 },
+        "apiSeconds": { "$ref": "#/$defs/count" },
+        "tokens": { "$ref": "#/$defs/tokens" },
+        "skillsLoaded": { "type": "array", "maxItems": 6, "items": { "type": "string", "pattern": "^[a-z-]+$" }, "description": "Toolkit skills that loaded, without the workflow-lab: prefix. [] if none did." }
+      }
+    },
+    "tokens": {
+      "type": ["object", "null"],
+      "description": "\"Usage by model\" in /usage, added up over all models. null if you can't see it.",
+      "required": ["input", "output", "cacheRead", "cacheWrite"],
+      "additionalProperties": false,
+      "properties": {
+        "input": { "type": "integer", "minimum": 0 },
+        "output": { "type": "integer", "minimum": 0 },
+        "cacheRead": { "type": "integer", "minimum": 0 },
+        "cacheWrite": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

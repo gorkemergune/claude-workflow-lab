@@ -8,6 +8,7 @@
 | :- | :- | :- |
 | `workflow-lab` plugin | Six skills. Markdown only, no executable code | Everyone who installs the toolkit |
 | `benchmark/` | Tasks, a runner, and a report script | Maintainers and contributors |
+| `community-benchmarks/` | Reports from developers who tried the toolkit on their own projects | Anyone |
 | `scripts/` and `test/` | Checks that enforce the rules on this page | Contributors and CI |
 
 ```text
@@ -40,10 +41,13 @@ claude-workflow-lab/
 │   ├── lib/                        # isolation, measurements, browser, grading, report
 │   ├── tasks/<task-id>/            # prompt, starting files, and hidden checks
 │   └── results/                    * published runs, with raw data
+├── community-benchmarks/           # format, template, and results from contributors
 ├── scripts/
 │   ├── check.mjs                   # repository rules, needs only Node.js
+│   ├── check-community.mjs         # checks results from contributors
 │   ├── claude-check.mjs            # validation and install test with Claude Code
-│   ├── demo.mjs                    # draws the animated demo in the README
+│   ├── demo.mjs                    # records the animated demo in the README
+│   ├── demo/                       # the page that the demo is recorded from
 │   └── lib/
 ├── test/
 ├── .github/workflows/ci.yml
