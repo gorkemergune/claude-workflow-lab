@@ -4,10 +4,11 @@ This file lists notable changes. It follows [Keep a Changelog](https://keepachan
 
 ## [Unreleased]
 
-The skills haven't been tested with a model, and no benchmark has been run.
+The skills have run with real models only in a [24-run pilot](docs/BENCHMARK.md#what-the-pilot-showed). It can't show whether they help.
 
 ### Added
 
+- Results of the 24-run pilot, with a table of every run and a chart of the cost
 - Skills that Claude can start: `visual-polish`, `test-strength`, `root-cause`, and `math-check`
 - Skills that only a user can start: `task-brief` and `handoff`
 - Practice loading prompts, and a check that every automatic skill has them
@@ -32,6 +33,8 @@ The skills haven't been tested with a model, and no benchmark has been run.
 
 ### Changed
 
+- Paid runs can use the normal sign-in of Claude Code on Linux and WSL2. Sessions get only its access token
+- Attempts that don't count keep their cost, reason, and files, also after a crash
 - `test-strength` now breaks a copy of the project and never touches the user's files
 - CI runs once for each update of a pull request and cancels outdated runs
 - Redesigned the README with a simulated side-by-side demo and moved skill examples and setup details to the [guide](docs/GUIDE.md)

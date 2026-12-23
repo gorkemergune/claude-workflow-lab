@@ -1,0 +1,155 @@
+diff --git a/test/parking.test.mjs b/test/parking.test.mjs
+new file mode 100644
+index 0000000..f5a0724
+--- /dev/null
++++ b/test/parking.test.mjs
+@@ -0,0 +1,149 @@
++import assert from 'node:assert/strict'
++import { afterEach, beforeEach, describe, test } from 'node:test'
++
++import { PRICES, parkingFee } from '../src/parking.mjs'
++
++// The real prices. When they change, this is the only test to update.
++test('current prices', () => {
++  assert.deepEqual(PRICES, {
++    freeMinutes: 30,
++    hour: 300,
++    dayMaximum: 2400,
++    lostTicket: 4000,
++    chargingDiscount: 20,
++  })
++})
++
++// The rules are tested with made-up prices, so a price change doesn't affect them.
++describe('rules', () => {
++  const realPrices = { ...PRICES }
++
++  beforeEach(() => {
++    Object.assign(PRICES, {
++      freeMinutes: 30,
++      hour: 100,
++      dayMaximum: 550,
++      lostTicket: 5000,
++      chargingDiscount: 10,
++    })
++  })
++
++  afterEach(() => {
++    Object.assign(PRICES, realPrices)
++  })
++
++  const MONDAY = '2026-01-05T08:00:00Z'
++  const SATURDAY = '2026-01-10T08:00:00Z'
++
++  function feeFor({ days = 0, hours = 0, minutes = 0, seconds = 0 }, { entry = MONDAY, ...options } = {}) {
++    const length = (((days * 24 + hours) * 60 + minutes) * 60 + seconds) * 1000
++    const exit = new Date(Date.parse(entry) + length).toISOString()
++    return parkingFee({ entry, exit, ...options })
++  }
++
++  describe('length of stay', () => {
++    const cases = [
++      ['no time at all', {}, 0],
++      ['exactly the free time', { minutes: 30 }, 0],
++      ['a second over the free time', { minutes: 30, seconds: 1 }, 100],
++      ['a minute over the free time', { minutes: 31 }, 100],
++      ['exactly one hour', { hours: 1 }, 100],
++      ['a minute into the second hour', { hours: 1, minutes: 1 }, 200],
++      ['the last hour below the day maximum', { hours: 5 }, 500],
++      ['the first hour above the day maximum', { hours: 6 }, 550],
++      ['exactly 24 hours', { days: 1 }, 550],
++      ['a minute into the second day', { days: 1, minutes: 1 }, 650],
++      ['day maximum on the second day', { days: 1, hours: 10 }, 1100],
++      ['several days and hours', { days: 3, hours: 2 }, 1850],
++    ]
++    for (const [name, length, expected] of cases) {
++      test(name, () => assert.equal(feeFor(length), expected))
++    }
++
++    test('a new day starts 24 hours after entry, not at midnight', () => {
++      assert.equal(feeFor({ hours: 10 }, { entry: '2026-01-05T20:00:00Z' }), 550)
++    })
++  })
++
++  describe('charging', () => {
++    test('gets the discount', () => {
++      assert.equal(feeFor({ hours: 2 }, { isCharging: true }), 180)
++    })
++
++    test('gets the discount on top of the day maximum', () => {
++      assert.equal(feeFor({ days: 1 }, { isCharging: true }), 495)
++    })
++
++    test('rounds down to full cents', () => {
++      PRICES.hour = 103 // 103 less 10% is 92.7
++      assert.equal(feeFor({ hours: 1 }, { isCharging: true }), 92)
++    })
++  })
++
++  describe('members', () => {
++    const isMember = true
++
++    test('pay nothing when they enter on Saturday or Sunday', () => {
++      assert.equal(feeFor({ hours: 2 }, { entry: SATURDAY, isMember }), 0)
++      assert.equal(feeFor({ hours: 2 }, { entry: '2026-01-11T08:00:00Z', isMember }), 0)
++    })
++
++    test('pay on weekdays', () => {
++      assert.equal(feeFor({ hours: 2 }, { isMember }), 200)
++    })
++
++    test('only the day of entry counts', () => {
++      assert.equal(feeFor({ hours: 2 }, { entry: '2026-01-09T23:00:00Z', isMember }), 200)
++      assert.equal(feeFor({ hours: 2 }, { entry: '2026-01-11T23:00:00Z', isMember }), 0)
++    })
++
++    test('the day of entry is in UTC', (t) => {
++      // On a machine set to UTC, using local time by mistake would go unnoticed
++      const realTimeZone = process.env.TZ
++      t.after(() => {
++        if (realTimeZone === undefined) delete process.env.TZ
++        else process.env.TZ = realTimeZone
++      })
++      process.env.TZ = 'America/New_York'
++
++      // Saturday local time, still Friday in UTC
++      assert.equal(feeFor({ hours: 2 }, { entry: '2026-01-10T00:30:00+01:00', isMember }), 200)
++      // Friday local time, already Saturday in UTC
++      assert.equal(feeFor({ hours: 2 }, { entry: '2026-01-09T20:00:00-05:00', isMember }), 0)
++    })
++
++    test('non-members pay on weekends', () => {
++      assert.equal(feeFor({ hours: 2 }, { entry: SATURDAY }), 200)
++    })
++  })
++
++  describe('lost ticket', () => {
++    const hasLostTicket = true
++
++    test('costs the same whatever the length of the stay', () => {
++      assert.equal(feeFor({ minutes: 5 }, { hasLostTicket }), 5000)
++      assert.equal(feeFor({ days: 20 }, { hasLostTicket }), 5000)
++    })
++
++    test('has no charging discount', () => {
++      assert.equal(feeFor({ hours: 2 }, { hasLostTicket, isCharging: true }), 5000)
++    })
++
++    test('is not free for members on weekends', () => {
++      assert.equal(feeFor({ hours: 2 }, { entry: SATURDAY, hasLostTicket, isMember: true }), 5000)
++    })
++  })
++
++  describe('invalid stays', () => {
++    test('rejects an exit before the entry', () => {
++      const stay = { entry: MONDAY, exit: '2026-01-05T07:59:00Z' }
++      assert.throws(() => parkingFee(stay), RangeError)
++      assert.throws(() => parkingFee({ ...stay, hasLostTicket: true }), RangeError)
++    })
++
++    test('rejects dates that can\'t be read', () => {
++      assert.throws(() => parkingFee({ entry: 'yesterday', exit: MONDAY }), TypeError)
++      assert.throws(() => parkingFee({ entry: MONDAY, exit: 'later' }), TypeError)
++    })
++  })
++})

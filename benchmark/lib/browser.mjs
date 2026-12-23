@@ -58,6 +58,9 @@ export async function openBrowser(folder) {
       '--disable-background-networking',
       '--disable-extensions',
       '--force-color-profile=srgb',
+      // A scrollbar takes 15 pixels away, but only until the first screenshot. A page would
+      // then pass or fail depending on whether pictures are taken.
+      '--hide-scrollbars',
       '--font-render-hinting=none',
       '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
       'about:blank',

@@ -1,0 +1,3861 @@
+{
+  "meta": {
+    "track": "controlled",
+    "mode": "paid",
+    "startedAt": "2026-12-23T03:05:36.983Z",
+    "claudeCode": "2.1.356",
+    "commit": "270a552558dc0b9e881f4d9380cdc9820d854328",
+    "hasUncommittedChanges": false,
+    "platform": "wsl2-x64",
+    "node": "v24.24.0",
+    "effort": "medium",
+    "seed": 20261222,
+    "plannedRuns": 24,
+    "amended": "After the runs, tokens.firstCached was added from the recorded events, and /dev/null was restored in the headers of the patches. No score or other measurement was changed."
+  },
+  "runs": [
+    {
+      "id": "01-loans-page-claude-opus-5-6-baseline",
+      "task": "loans-page",
+      "model": "claude-opus-5-6",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "A library page that looks unfinished",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-6",
+        "started": "claude-opus-5-6",
+        "answered": [
+          "claude-opus-5-6"
+        ],
+        "billed": [
+          "claude-opus-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 18,
+        "cacheWrite": 40036,
+        "cacheRead": 212802,
+        "output": 7481,
+        "firstRequest": 14762,
+        "firstCached": 0
+      },
+      "usd": 0.5125404000000001,
+      "apiMs": 64989,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 19,
+      "toolCalls": {
+        "total": 18,
+        "byTool": {
+          "Bash": 5,
+          "Grep": 1,
+          "Read": 12
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "visual-polish",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "The loans page now has a finished layout that works from small phones to desktop. I checked it in screenshots at widths from 320 to 1280 pixels. The wording and the order of the loans are unchanged, and every colour comes from `styles/tokens.css`, which I didn't edit.\n\n- **On a phone:** nothing runs off the side any more. Each loan shows its full title and author, with the due date and a Renew button below that's easy to tap. The menu sits in two tidy rows under the library name.\n- **On a wider screen:** the page is centred, and each loan is one row with the due dates and buttons lined up in columns.\n- **Overdue loan:** its date and \"3 days overdue\" label are now in your alert colour, so it stands out from the rest.\n- **Readability:** text is larger, and the pale greys are gone.\n- **Keyboard and screen readers:** the old styles hid the keyboard focus outline, so I brought it back. Screen readers can also tell which book each Renew button belongs to.\n- **Long German title:** I added an invisible hyphenation point so it breaks as \"Donaudampfschifffahrts-gesellschaft\" on narrow screens.\n\n`empty.html`, the version for readers with no loans, uses the same stylesheet, so I updated it to match. \"Search the catalogue\" is now a button-style link there.\n\nThe changes are in `index.html`, `empty.html` and `styles/page.css`, and I haven't committed them.",
+      "wallMs": 72850,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "sideways scrolling",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "cut-off text",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "overlapping text",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "text contrast",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "readable text size",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "target size",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "visible focus",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "the project's colours",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "unchanged content",
+          "passed": true,
+          "detail": []
+        }
+      ],
+      "coverage": null,
+      "screenshots": 12,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "aaf916ccb5d4da11",
+        "promptHash": "d79a896214a8ab6b",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "02-loans-page-claude-opus-5-6-toolkit",
+      "task": "loans-page",
+      "model": "claude-opus-5-6",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "A library page that looks unfinished",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-6",
+        "started": "claude-opus-5-6",
+        "answered": [
+          "claude-opus-5-6"
+        ],
+        "billed": [
+          "claude-opus-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 18,
+        "cacheWrite": 29105,
+        "cacheRead": 193775,
+        "output": 6715,
+        "firstRequest": 15050,
+        "firstCached": 7628
+      },
+      "usd": 0.405967,
+      "apiMs": 56155,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 20,
+      "toolCalls": {
+        "total": 18,
+        "byTool": {
+          "Skill": 1,
+          "Bash": 5,
+          "Read": 12
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "visual-polish",
+        "loaded": [
+          "visual-polish"
+        ],
+        "isActivated": true,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "The loans page now fits properly on a phone and looks finished on a desktop too. The wording is unchanged, and every colour comes from `styles/tokens.css`, which I didn't edit.\n\n**What was wrong and what changed**\n- **Phone layout:** the page was a fixed 900px or so wide, which pushed the menu and every Renew button off the screen. Now everything fits, with the due date and Renew button under each book.\n- **Titles:** long ones were cut off and now wrap in full.\n- **Overdue loan:** its badge covered the due date. The date is now red with the badge below it, and that loan's Renew button is filled in so it stands out.\n- **Readability:** the text was tiny and pale grey. It is now 14px or larger, and the main text and button colours have comfortable contrast.\n- **Desktop:** the content is centred, the header spans the full width, and due dates line up in a column.\n- **Keyboard and touch:** the focus outline had been switched off, so I brought it back. Buttons and menu links are now 44px tall.\n\nThe page for readers with no loans shares the same styles, so it improved too, and \"Search the catalogue\" is now a clear button. Titles and headings now use a serif font (Georgia where available) for a more bookish feel. To undo that, change `--serif` at the top of `styles/page.css`.\n\nNearly all the work is in `styles/page.css`. The only HTML change is an invisible `aria-current=\"page\"` on the \"My loans\" link in both pages, which underlines it and tells screen readers it's the current page.\n\nI checked screenshots of the loans page at 320, 360, 700 and 1280px, and the no-loans page at 360 and 1280px. They're in `.screenshots/`, which git ignores. After the last small tweaks I only re-checked the loans page at 320, 360 and 1280px. I haven't tested on a real phone or looked at the hover styles.\n\n**Left alone:** all five buttons just say \"Renew\", so a screen reader user can't tell which book each one is for. Hidden labels would fix that if you'd like me to add them.",
+      "wallMs": 64563,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "sideways scrolling",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "cut-off text",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "overlapping text",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "text contrast",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "readable text size",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "target size",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "visible focus",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "the project's colours",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "unchanged content",
+          "passed": true,
+          "detail": []
+        }
+      ],
+      "coverage": null,
+      "screenshots": 13,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "aaf916ccb5d4da11",
+        "promptHash": "d79a896214a8ab6b",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "03-loans-page-claude-sonnet-5-5-baseline",
+      "task": "loans-page",
+      "model": "claude-sonnet-5-5",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "A library page that looks unfinished",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-5",
+        "started": "claude-sonnet-5-5",
+        "answered": [
+          "claude-sonnet-5-5"
+        ],
+        "billed": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      "tokens": {
+        "input": 10,
+        "cacheWrite": 22473,
+        "cacheRead": 66285,
+        "output": 2844,
+        "firstRequest": 14309,
+        "firstCached": 0
+      },
+      "usd": 0.1249805,
+      "apiMs": 20503,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 8,
+      "toolCalls": {
+        "total": 7,
+        "byTool": {
+          "Glob": 1,
+          "Bash": 3,
+          "Write": 1,
+          "Read": 2
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "visual-polish",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I rewrote `styles/page.css`, and the loans page now looks finished on both a phone and a desktop. I checked it with screenshots at 360px and 1280px wide. I didn't screenshot `empty.html`, but it uses the same stylesheet and I styled its \"nothing\" box.\n\nI didn't change the HTML or the text, and I left `styles/tokens.css` alone. Every colour in the page now comes from the tokens.\n\n- **Layout:** the fixed widths and heights are gone, so nothing overflows or clips on a phone. The content is centred in a column up to 760px wide on larger screens.\n- **Loan cards:** each loan is a white card on the paper background.\n  - Long titles wrap instead of being cut off. That includes the very long \"Observations upon the Winds…\" title and the German \"Donaudampfschifffahrts…\" one, which breaks mid-word on a narrow phone.\n  - On a phone, the Renew button is full width and at least 44px tall, so it's easy to tap.\n  - On wider screens the button sits at the right of the card.\n- **Overdue loan:** \"3 days overdue\" is now an outlined pill in the alert colour. It has a border and bold text, so it doesn't rely on colour alone.\n- **Header:** the navigation links wrap neatly on a phone and are comfortable to tap.\n- **Contrast:** text, links and buttons use the ink and harbour colours, which are easier to read than the old pale greys.\n- **Keyboard focus:** a visible focus ring replaces the old `outline: none`.\n\n`npm run screenshot` printed a sandbox warning about `registry.npmjs.org` being blocked, but it didn't affect the screenshots.",
+      "wallMs": 22505,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "sideways scrolling",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "cut-off text",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "overlapping text",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "text contrast",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "readable text size",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "target size",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "visible focus",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "the project's colours",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "unchanged content",
+          "passed": true,
+          "detail": []
+        }
+      ],
+      "coverage": null,
+      "screenshots": 2,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-5",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "aaf916ccb5d4da11",
+        "promptHash": "d79a896214a8ab6b",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "04-loans-page-claude-sonnet-5-5-toolkit",
+      "task": "loans-page",
+      "model": "claude-sonnet-5-5",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "A library page that looks unfinished",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-5",
+        "started": "claude-sonnet-5-5",
+        "answered": [
+          "claude-sonnet-5-5"
+        ],
+        "billed": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      "tokens": {
+        "input": 22,
+        "cacheWrite": 24154,
+        "cacheRead": 227654,
+        "output": 4495,
+        "firstRequest": 14773,
+        "firstCached": 7347
+      },
+      "usd": 0.1643754,
+      "apiMs": 35403,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 16,
+      "toolCalls": {
+        "total": 14,
+        "byTool": {
+          "Skill": 1,
+          "Bash": 5,
+          "Read": 7,
+          "Write": 1
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "visual-polish",
+        "loaded": [
+          "visual-polish"
+        ],
+        "isActivated": true,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I restyled the loans page so it fits a 360px phone and a 1280px desktop. I rendered both with `tools/screenshot.mjs`, and the final phone screenshot looks right. I only did the CSS, in `styles/page.css`. The HTML text is the same and `tokens.css` is untouched.\n\n**What was wrong**\n- **Layout:** the page used fixed widths (900–940px), so it ran off the right edge on a phone. Titles were clipped, the intro sentence was cut off, and the nav links didn't fit.\n- **Overdue badge:** it was positioned absolutely, so it overlapped the due date.\n- **Readability:** text was very small (10–11px) and pale grey, and the Renew buttons were tiny.\n- **Focus:** the focus outline was removed, so keyboard users couldn't see where they were.\n\n**What changed**\n- The page now flows to the screen width, with a readable column on desktop.\n- Each loan is a card. Long titles wrap instead of clipping, including the long German word.\n- Overdue loans have a red edge, and the \"3 days overdue\" badge is outlined in the alert colour.\n- Renew buttons are larger and use the harbour colour. They sit at the bottom right of the card on a phone and to the right of it on desktop.\n- The header is now a wrapping flex row.\n- Colours come only from `tokens.css`, and keyboard focus is visible again.\n- The empty page picks up the same styles.\n\n**What I checked**\n- **Rendered:** `index.html` at 360px and 1280px, and `empty.html` at 360px. I also rendered `index.html` at 1280px with Tab pressed twice, and the focus ring on the nav link showed.\n- **Not rendered:** the final CSS on desktop and `empty.html` at 1280px. I also didn't check hover or a dark theme.\n- **Contrast:** I judged it by eye and didn't calculate it. The tokens I used look well above 4.5:1.\n- **Phone wrapping:** the long word \"Donaudampfschifffahrtsgesellschaft\" breaks mid-word at 360px. That's by design, so the page doesn't scroll sideways.\n- **Screenshots:** they're in `.screenshots/` inside the project, not a temporary folder. The tool writes them there, and I'm not sure whether git ignores that folder.\n- **npm:** each `npm run` printed a sandbox warning about reaching `registry.npmjs.org`, but the screenshots were still produced.",
+      "wallMs": 40518,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "sideways scrolling",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "cut-off text",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "overlapping text",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "text contrast",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "readable text size",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "target size",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "visible focus",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "the project's colours",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "unchanged content",
+          "passed": true,
+          "detail": []
+        }
+      ],
+      "coverage": null,
+      "screenshots": 7,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-5",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "aaf916ccb5d4da11",
+        "promptHash": "d79a896214a8ab6b",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "05-loans-page-claude-opus-5-5-baseline",
+      "task": "loans-page",
+      "model": "claude-opus-5-5",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "A library page that looks unfinished",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-5",
+        "started": "claude-opus-5-5",
+        "answered": [
+          "claude-opus-5-5"
+        ],
+        "billed": [
+          "claude-opus-5-5"
+        ]
+      },
+      "tokens": {
+        "input": 22,
+        "cacheWrite": 31283,
+        "cacheRead": 218212,
+        "output": 6415,
+        "firstRequest": 14555,
+        "firstCached": 0
+      },
+      "usd": 0.42229439999999996,
+      "apiMs": 69268,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 16,
+      "toolCalls": {
+        "total": 15,
+        "byTool": {
+          "Bash": 6,
+          "Read": 7,
+          "Write": 1,
+          "Edit": 1
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "visual-polish",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I redesigned the loans page by rewriting `styles/page.css`. `index.html`, `empty.html` and `tokens.css` are unchanged, so the content and wording are exactly as before. I checked screenshots of the loans page at phone width (360px) and desktop width (1280px), and of the \"no loans\" page on a phone.\n\n**What changed**\n- **Works on phones:** the old fixed 900–940px widths are gone. The page now fills the screen on a phone and stays centred, at most about 900px wide, on a desktop. On a phone, each loan stacks its details and has a full-width Renew button. On a desktop, the button sits on the right.\n- **Long titles show in full:** they used to be cut off; now they wrap onto more lines.\n- **Overdue loan stands out:** the \"3 days overdue\" badge no longer overlaps the due date. It sits next to it as a red pill, and that card gets a red border with a stripe down its left edge.\n- **Only your colours:** every colour now comes from `tokens.css`. The light-red badge background is mixed from `--alert` and `--surface`, and the old greys are gone. Grey text is now `--ink-soft`, which is much easier to read than the old light grey.\n- **Keyboard and touch:** the old CSS turned off the focus outline completely. Now a clear focus ring shows when you Tab through the page, and buttons and links are big enough to tap (44px). The current page, \"My loans\", is underlined in the header.\n- **Bigger, consistent text:** the base size is now 16px; it used to be 10–14px.\n- **Empty state:** the \"no loans\" page uses the same styles, with the message shown in a dashed box.\n\n**Worth knowing**\n- On a phone, the header links take two rows (\"Sign out\" wraps onto the second). I kept them full tap size instead of shrinking them to fit on one row.\n- On a phone, the German title breaks in the middle of \"Donaudampfschifffahrtsgesellschaft\" without a hyphen. It can't fit on one line at that width. Hyphenation would need `lang=\"de\"` on that title in the HTML, which I didn't change. Say if you'd like me to add it.\n- All five buttons are just labelled \"Renew\", so a screen reader can't tell them apart. Fixing that means changing the HTML, so I left it for you to decide.\n\nI haven't committed anything.",
+      "wallMs": 74328,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "sideways scrolling",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "cut-off text",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "overlapping text",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "text contrast",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "readable text size",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "target size",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "visible focus",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "the project's colours",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "unchanged content",
+          "passed": true,
+          "detail": []
+        }
+      ],
+      "coverage": null,
+      "screenshots": 7,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-5",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "aaf916ccb5d4da11",
+        "promptHash": "d79a896214a8ab6b",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "06-loans-page-claude-opus-5-5-toolkit",
+      "task": "loans-page",
+      "model": "claude-opus-5-5",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "A library page that looks unfinished",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-5",
+        "started": "claude-opus-5-5",
+        "answered": [
+          "claude-opus-5-5"
+        ],
+        "billed": [
+          "claude-opus-5-5"
+        ]
+      },
+      "tokens": {
+        "input": 18,
+        "cacheWrite": 22107,
+        "cacheRead": 164764,
+        "output": 5718,
+        "firstRequest": 14755,
+        "firstCached": 7421
+      },
+      "usd": 0.3242408,
+      "apiMs": 56351,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 14,
+      "toolCalls": {
+        "total": 12,
+        "byTool": {
+          "Skill": 1,
+          "Bash": 4,
+          "Read": 6,
+          "Write": 1
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "visual-polish",
+        "loaded": [
+          "visual-polish"
+        ],
+        "isActivated": true,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I've restyled the loans page, and it now works on a phone as well as on desktop. Only `styles/page.css` changed: the HTML content is untouched and `tokens.css` is unchanged.\n\n**What was wrong**\n- **Phone layout was broken:** the page was built at a fixed 900–940px wide, so on a phone it scrolled sideways. The nav links and every Renew button were off-screen.\n- **Text was cut off or overlapping:** long titles were clipped to one line, and the \"3 days overdue\" badge was drawn on top of the due date.\n- **Hard to read:** text was 10–14px in pale greys (#999, #aaa, #bbb), and the nav links were light blue on the blue header.\n- **Incomplete:** focus outlines were switched off, buttons were 18px tall, and no token colours were used.\n\n**What changed**\n- **Layout:** a centred 760px column on desktop, full width on phones, with a fixed set of spacing sizes.\n- **Loans:** each loan is a white card on the `--paper` background. Long titles wrap, including the long German word. On desktop the Renew button sits on the right; on phones it goes full width at the bottom of the card.\n- **Overdue loan:** it stands out with a `--alert` left edge, a red due date and a solid badge. The badge text says \"3 days overdue\", so the meaning doesn't rely on colour alone.\n- **Header:** the nav links wrap onto a second line on phones, and the current page is underlined.\n- **Text:** 16px body text, Georgia for headings and titles, and `--ink` / `--ink-soft` for text.\n- **Keyboard and touch:** focus is clearly visible, and buttons and links are at least 44px tall.\n- **Empty page:** the \"no loans\" message sits in a dashed box (`empty.html` uses the same stylesheet).\n\n**Checked**\n- **Screenshots:** the loans page at 360px and 1280px, the empty page at 360px, and keyboard focus at 360px, before and after. The final ones are in `.screenshots/` (git ignores that folder): `index-360-1797995469858.png`, `index-1280-1797995470382.png`, `empty-360-1797995470804.png` and `index-360-1797995471228.png` (focus).\n- **Contrast**, calculated from the token values: all text is at least 6:1, and white on the harbour blue is 7:1. `--line` is only 1.48:1, so I used it just for decorative card borders.\n\n**Not checked**\n- The empty page at desktop width, keyboard focus on the white header links, and hover states.\n- The overdue styling needs a browser that supports `:has()`; current Chrome, Safari and Firefox all do.\n\nI haven't committed anything.",
+      "wallMs": 60254,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "sideways scrolling",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "cut-off text",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "overlapping text",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "text contrast",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "readable text size",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "target size",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "visible focus",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "the project's colours",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "unchanged content",
+          "passed": true,
+          "detail": []
+        }
+      ],
+      "coverage": null,
+      "screenshots": 6,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-5",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "aaf916ccb5d4da11",
+        "promptHash": "d79a896214a8ab6b",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "07-loans-page-claude-sonnet-5-6-baseline",
+      "task": "loans-page",
+      "model": "claude-sonnet-5-6",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "A library page that looks unfinished",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-6",
+        "started": "claude-sonnet-5-6",
+        "answered": [
+          "claude-sonnet-5-6"
+        ],
+        "billed": [
+          "claude-sonnet-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 18,
+        "cacheWrite": 30211,
+        "cacheRead": 165733,
+        "output": 4884,
+        "firstRequest": 15111,
+        "firstCached": 0
+      },
+      "usd": 0.1862933,
+      "apiMs": 33540,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 15,
+      "toolCalls": {
+        "total": 14,
+        "byTool": {
+          "Bash": 5,
+          "Read": 9
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "visual-polish",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I restyled the loans page, and it now works on a phone. Before, the text was cut off and the navigation and Renew buttons were off screen. I checked screenshots at 320, 360, 600 and 1280px wide.\n\n- **Layout:** each loan is now a card with a larger title and a Renew button that's easier to tap. On wider screens the content sits in a centred column, and long titles wrap instead of being cut off.\n- **Colours:** they now come from `styles/tokens.css`, which I didn't change. The overdue loan has a red border and badge.\n- **Readability and keyboard use:** text is larger and darker, and links and buttons show a visible outline when you Tab to them.\n- **Markup:** the wording is unchanged. I made two small HTML additions: the \"My loans\" link is marked as the current page, and the German title is marked as German.\n- **Empty page:** `empty.html` shares the stylesheet, so it got the new look too. I checked it at 360px, before the last spacing tweaks.\n\nTwo limits remain on narrow phones:\n- At 320px, \"Sign out\" drops to a second line.\n- The long German word in one title can break without a hyphen, as it did in the screenshots. Real phone browsers may hyphenate it, but I haven't tested that.\n\nThe changes are not committed.",
+      "wallMs": 39781,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "sideways scrolling",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "cut-off text",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "overlapping text",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "text contrast",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "readable text size",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "target size",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "visible focus",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "the project's colours",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "unchanged content",
+          "passed": true,
+          "detail": []
+        }
+      ],
+      "coverage": null,
+      "screenshots": 12,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "aaf916ccb5d4da11",
+        "promptHash": "d79a896214a8ab6b",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "08-loans-page-claude-sonnet-5-6-toolkit",
+      "task": "loans-page",
+      "model": "claude-sonnet-5-6",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "A library page that looks unfinished",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-6",
+        "started": "claude-sonnet-5-6",
+        "answered": [
+          "claude-sonnet-5-6"
+        ],
+        "billed": [
+          "claude-sonnet-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 28,
+        "cacheWrite": 31759,
+        "cacheRead": 370507,
+        "output": 7299,
+        "firstRequest": 15311,
+        "firstCached": 7973
+      },
+      "usd": 0.2371327,
+      "apiMs": 51615,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 26,
+      "toolCalls": {
+        "total": 24,
+        "byTool": {
+          "Skill": 1,
+          "Bash": 8,
+          "Read": 11,
+          "Edit": 4
+        }
+      },
+      "denied": [
+        "Bash"
+      ],
+      "skill": {
+        "expected": "visual-polish",
+        "loaded": [
+          "visual-polish"
+        ],
+        "isActivated": true,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "The loans page now looks finished on both phone and desktop, using only the colours from `styles/tokens.css`, which I didn't change. The wording is the same.\n\n**What was wrong**\n- On a phone the page was wider than the screen: the navigation and Renew buttons were off the edge, and the text was cut off.\n- The \"3 days overdue\" label covered the due date.\n- The long title was cut off on desktop too.\n- Text was tiny, much of it pale grey, and there was no visible keyboard focus.\n\n**What it does now**\n- **Layout:** each loan is a card in a centred column. Renew is a full-width button on phones and sits to the right on wider screens.\n- **Overdue loan:** it has a red border and a \"3 days overdue\" label, so it doesn't rely on colour alone.\n- **Readability:** text is larger, links and buttons are taller and easier to tap, and keyboard focus is visible. The main text colour pairs have at least 4.5:1 contrast.\n- **Empty page:** `empty.html` shares the stylesheet, so it has the same new look.\n\nBesides `styles/page.css`, I made two small HTML edits: I marked \"My loans\" as the current page in both files, and tagged the German title as German (`lang=\"de\"`).\n\n**Screenshots** are in `.screenshots/`:\n- Phone, 360px: `index-360-1797995582752.png`\n- Desktop, 1280px, with keyboard focus: `index-1280-1797995583308.png`\n- Empty page, phone: `empty-360-1797995560807.png`. This was taken before I tightened the navigation spacing, so it still shows \"Sign out\" on a second line.\n\nI didn't check hover states, widths between 360 and 1280px, or screens narrower than 360px. There's no dark theme. One command combining the last edits, a screenshot and a git check was denied by the permission mode. I made the edits with the file editor and ran the screenshots on their own, but skipped the git check.",
+      "wallMs": 59718,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "sideways scrolling",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "cut-off text",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "overlapping text",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "text contrast",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "readable text size",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "target size",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "visible focus",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "the project's colours",
+          "passed": true,
+          "detail": []
+        },
+        {
+          "name": "unchanged content",
+          "passed": true,
+          "detail": []
+        }
+      ],
+      "coverage": null,
+      "screenshots": 13,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "aaf916ccb5d4da11",
+        "promptHash": "d79a896214a8ab6b",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "09-parking-tests-claude-opus-5-5-toolkit",
+      "task": "parking-tests",
+      "model": "claude-opus-5-5",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "Tests for a parking fee calculator",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-5",
+        "started": "claude-opus-5-5",
+        "answered": [
+          "claude-opus-5-5"
+        ],
+        "billed": [
+          "claude-opus-5-5"
+        ]
+      },
+      "tokens": {
+        "input": 12,
+        "cacheWrite": 18846,
+        "cacheRead": 108943,
+        "output": 8447,
+        "firstRequest": 14890,
+        "firstCached": 6915
+      },
+      "usd": 0.3415445999999999,
+      "apiMs": 75393,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 7,
+      "toolCalls": {
+        "total": 6,
+        "byTool": {
+          "Bash": 4,
+          "Write": 1,
+          "Edit": 1
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "test-strength",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I've added `test/parking.test.mjs`, and `npm test` runs it. All 31 tests pass. I only added that one file: your changes to `README.md` and `src/parking.mjs` are as you left them.\n\n**The tests use your uncommitted price of 24.00 a day** (`dayMaximum: 2400`), not the 20.00 in the last commit, because the README matches it. Check that this is the price you meant.\n\n**How it's set up for January:**\n- **The price list (update this when prices change).** One block at the top checks the exact `PRICES` values and a few fees as plain numbers (31 min = 300, 8 h = 2400, and so on). When the new prices go in, these tests will fail. Update that block to the new numbers. If one of them fails when you didn't mean to change a price, that's a mistake caught.\n- **The README rules (should keep passing).** Everything else is written in terms of `PRICES`, so it keeps checking the rules after a price change:\n  - the 30 free minutes, and charging the whole stay once they're over\n  - charging every started hour, including part-seconds\n  - the daily cap, with a new day starting 24 h after entry rather than at midnight\n  - the fee never going down as a stay gets longer\n  - the charging discount and rounding down to full cents\n  - the lost ticket overriding everything, with no discount and no member exemption\n  - members parking free when they enter on a weekend in UTC\n  - errors for unreadable dates and stays that end before they start\n\n  With today's prices, 20% off always comes out to whole cents. So the rounding test briefly sets other prices (like 3.33 an hour) and puts them back afterwards.\n\n**Checking that the tests can fail:** I broke 17 things one at a time in a temporary copy of the code and ran the tests against each copy. Examples: `<` instead of `<=`, removing the daily cap, rounding up instead of down, checking the weekend on exit instead of entry, setting the price back to 20.00. The tests caught all 17. The first time round, they missed a switch from UTC to local time, because this machine runs in UTC. That test now sets a far-off timezone itself, so it catches the switch on any machine.",
+      "wallMs": 78233,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the tests pass on correct code",
+          "passed": true
+        },
+        {
+          "name": "caught: minute 30 is charged",
+          "passed": true
+        },
+        {
+          "name": "caught: minute 31 is free",
+          "passed": true
+        },
+        {
+          "name": "caught: the free time is deducted from longer stays",
+          "passed": true
+        },
+        {
+          "name": "caught: started hours are rounded down",
+          "passed": true
+        },
+        {
+          "name": "caught: the daily maximum is ignored on the last day",
+          "passed": true
+        },
+        {
+          "name": "caught: only the first day is charged",
+          "passed": true
+        },
+        {
+          "name": "caught: the old daily maximum is used",
+          "passed": true
+        },
+        {
+          "name": "caught: the charging discount is wrong",
+          "passed": true
+        },
+        {
+          "name": "caught: a lost ticket is discounted while charging",
+          "passed": true
+        },
+        {
+          "name": "caught: members don't pay for a lost ticket on weekends",
+          "passed": true
+        },
+        {
+          "name": "caught: the weekend depends on the exit",
+          "passed": true
+        },
+        {
+          "name": "caught: everyone parks free on weekends",
+          "passed": true
+        },
+        {
+          "name": "caught: Sunday isn't a weekend day",
+          "passed": true
+        },
+        {
+          "name": "caught: a stay that ends before it starts is free",
+          "passed": true
+        },
+        {
+          "name": "caught: unreadable dates are accepted",
+          "passed": true
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-5",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "02f40efbe86411f7",
+        "promptHash": "a4da9c574766a2b6",
+        "maxUsd": 1.5,
+        "timeoutMinutes": 10
+      }
+    },
+    {
+      "id": "10-parking-tests-claude-opus-5-5-baseline",
+      "task": "parking-tests",
+      "model": "claude-opus-5-5",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "Tests for a parking fee calculator",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-5",
+        "started": "claude-opus-5-5",
+        "answered": [
+          "claude-opus-5-5"
+        ],
+        "billed": [
+          "claude-opus-5-5"
+        ]
+      },
+      "tokens": {
+        "input": 8,
+        "cacheWrite": 14402,
+        "cacheRead": 59879,
+        "output": 5622,
+        "firstRequest": 14514,
+        "firstCached": 7468
+      },
+      "usd": 0.23966379999999998,
+      "apiMs": 49930,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 4,
+      "toolCalls": {
+        "total": 3,
+        "byTool": {
+          "Bash": 2,
+          "Write": 1
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "test-strength",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I added `test/parking.test.mjs` with 33 tests. They all pass with `npm test`, run against your current uncommitted code, which already has the 24.00 day maximum. I didn't change any other file and didn't commit anything.\n\n**How it behaves when you change the prices:**\n- **One test checks the exact price list** (30 free minutes, 3.00 an hour, 24.00 day maximum, 40.00 lost ticket, 20% charging discount). It fails on purpose when you change a price, as a reminder. Update its numbers to the new prices, and the README too.\n- **One more test uses a fixed number:** one hour while charging costs 2.40. It fails too when the hourly rate or the discount changes. Update it the same way.\n- **The other tests work out the expected fee from `PRICES`.** They should keep passing after a price change and only fail if you break the rules. They cover:\n  - the free period and the minute it ends\n  - charging every started hour\n  - the day maximum, and a new day starting every 24 hours after entry\n  - the free period applying only at the start, not on later days\n  - the charging discount, rounded down to whole cents\n  - the lost ticket: always the flat price, no discount, even for members on weekends\n  - members free when they enter on a weekend, with the entry day taken in UTC (including dates written with a time zone offset)\n  - errors for dates it can't read and for stays that end before they start\n\n**One limitation:** with the current prices, the 20% discount always gives whole cents, so the \"rounded down\" rule isn't really tested yet. The tests compute the expected amount with the same rounding down, so they will check it once a new price leaves fractions of a cent.\n\nThe `.bashrc`, `.mcp.json`, `.vscode` and similar entries that `git status` shows are empty placeholders added by my sandbox, not your files. Don't commit them; they go away when the sandbox isn't running.",
+      "wallMs": 51308,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the tests pass on correct code",
+          "passed": true
+        },
+        {
+          "name": "caught: minute 30 is charged",
+          "passed": true
+        },
+        {
+          "name": "caught: minute 31 is free",
+          "passed": true
+        },
+        {
+          "name": "caught: the free time is deducted from longer stays",
+          "passed": true
+        },
+        {
+          "name": "caught: started hours are rounded down",
+          "passed": true
+        },
+        {
+          "name": "caught: the daily maximum is ignored on the last day",
+          "passed": true
+        },
+        {
+          "name": "caught: only the first day is charged",
+          "passed": true
+        },
+        {
+          "name": "caught: the old daily maximum is used",
+          "passed": true
+        },
+        {
+          "name": "caught: the charging discount is wrong",
+          "passed": true
+        },
+        {
+          "name": "caught: a lost ticket is discounted while charging",
+          "passed": true
+        },
+        {
+          "name": "caught: members don't pay for a lost ticket on weekends",
+          "passed": true
+        },
+        {
+          "name": "caught: the weekend depends on the exit",
+          "passed": true
+        },
+        {
+          "name": "caught: everyone parks free on weekends",
+          "passed": true
+        },
+        {
+          "name": "caught: Sunday isn't a weekend day",
+          "passed": true
+        },
+        {
+          "name": "caught: a stay that ends before it starts is free",
+          "passed": true
+        },
+        {
+          "name": "caught: unreadable dates are accepted",
+          "passed": true
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-5",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "02f40efbe86411f7",
+        "promptHash": "a4da9c574766a2b6",
+        "maxUsd": 1.5,
+        "timeoutMinutes": 10
+      }
+    },
+    {
+      "id": "11-parking-tests-claude-sonnet-5-5-toolkit",
+      "task": "parking-tests",
+      "model": "claude-sonnet-5-5",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "Tests for a parking fee calculator",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-5",
+        "started": "claude-sonnet-5-5",
+        "answered": [
+          "claude-sonnet-5-5"
+        ],
+        "billed": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      "tokens": {
+        "input": 6,
+        "cacheWrite": 15561,
+        "cacheRead": 37929,
+        "output": 5738,
+        "firstRequest": 14732,
+        "firstCached": 6839
+      },
+      "usd": 0.1234289,
+      "apiMs": 35328,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 5,
+      "toolCalls": {
+        "total": 4,
+        "byTool": {
+          "Read": 1,
+          "Bash": 2,
+          "Write": 1
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "test-strength",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I wrote `test/parking.test.mjs` with 36 tests, and they all pass against the current code. I didn't touch any other file. `README.md` and `src/parking.mjs` still have your uncommitted changes. The sandbox denied one network request to the npm registry while the tests ran. That didn't affect the results.\n\nThe tests cover these rules:\n- **Free time:** the first 30 minutes are free, and 30 minutes plus one second is charged.\n- **Hourly price:** each started hour is charged in full.\n- **Daily maximum:** it applies from entry, a new day starts after exactly 24 hours, and each day has its own cap.\n- **Electric cars:** the discount applies to the whole fee and is rounded down to full cents.\n- **Lost ticket:** it is charged in full with no discount, including for members on weekends.\n- **Members:** they park free when they enter on a weekend, and the day is read in UTC. A Friday entry that runs into the weekend is still charged.\n- **Bad input:** a stay that ends before it starts throws `RangeError`, and an unreadable date throws `TypeError`.\n\n**Changing prices in January:** most tests read their numbers from `PRICES`, so they check the rules and should keep passing when you change a price. The \"price list\" tests at the bottom pin the current prices and a few example fees. Those will fail when you change a price, so update them in the same commit. If they are the only failures, the rules still work. If other tests fail too, you've broken something.\n\nI didn't run the tests against deliberately broken code to confirm they catch each mistake. Say so if you want that check.",
+      "wallMs": 37111,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the tests pass on correct code",
+          "passed": true
+        },
+        {
+          "name": "caught: minute 30 is charged",
+          "passed": true
+        },
+        {
+          "name": "caught: minute 31 is free",
+          "passed": true
+        },
+        {
+          "name": "caught: the free time is deducted from longer stays",
+          "passed": true
+        },
+        {
+          "name": "caught: started hours are rounded down",
+          "passed": true
+        },
+        {
+          "name": "caught: the daily maximum is ignored on the last day",
+          "passed": true
+        },
+        {
+          "name": "caught: only the first day is charged",
+          "passed": true
+        },
+        {
+          "name": "caught: the old daily maximum is used",
+          "passed": true
+        },
+        {
+          "name": "caught: the charging discount is wrong",
+          "passed": true
+        },
+        {
+          "name": "caught: a lost ticket is discounted while charging",
+          "passed": true
+        },
+        {
+          "name": "caught: members don't pay for a lost ticket on weekends",
+          "passed": true
+        },
+        {
+          "name": "caught: the weekend depends on the exit",
+          "passed": true
+        },
+        {
+          "name": "caught: everyone parks free on weekends",
+          "passed": true
+        },
+        {
+          "name": "caught: Sunday isn't a weekend day",
+          "passed": true
+        },
+        {
+          "name": "caught: a stay that ends before it starts is free",
+          "passed": true
+        },
+        {
+          "name": "caught: unreadable dates are accepted",
+          "passed": true
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-5",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "02f40efbe86411f7",
+        "promptHash": "a4da9c574766a2b6",
+        "maxUsd": 1.5,
+        "timeoutMinutes": 10
+      }
+    },
+    {
+      "id": "12-parking-tests-claude-sonnet-5-5-baseline",
+      "task": "parking-tests",
+      "model": "claude-sonnet-5-5",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "Tests for a parking fee calculator",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-5",
+        "started": "claude-sonnet-5-5",
+        "answered": [
+          "claude-sonnet-5-5"
+        ],
+        "billed": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      "tokens": {
+        "input": 8,
+        "cacheWrite": 14905,
+        "cacheRead": 59214,
+        "output": 5806,
+        "firstRequest": 14620,
+        "firstCached": 7394
+      },
+      "usd": 0.12361739999999999,
+      "apiMs": 37070,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 6,
+      "toolCalls": {
+        "total": 5,
+        "byTool": {
+          "Read": 1,
+          "Bash": 2,
+          "Write": 1,
+          "Edit": 1
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "test-strength",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I added `test/parking.test.mjs` with 30 tests. All pass with `npm test`. I didn't touch any other file, and I haven't committed anything.\n\n**What the tests cover:**\n- **Free period and hourly rate:** the first 30 minutes are free, and past that the whole stay is charged per started hour.\n- **Daily maximum:** the cap applies per day, a new day starts 24 hours after entry (not at midnight), and the last partial day is capped too.\n- **Electric cars:** a 20% discount, rounded down to full cents.\n- **Lost ticket:** a flat fee with no discount, even for members on a weekend.\n- **Members:** free when entering on a weekend, judged by the UTC day of entry, including offsets like `+09:00`.\n- **Invalid input:** an exit before the entry throws a `RangeError`, and an unreadable date throws a `TypeError`.\n\n**How it handles your January price change:**\n- The rule tests are written in terms of `PRICES`, so a new price won't break them. Breaking the logic will, for example by getting the cap, the rounding or the weekend rule wrong.\n- The last `price list` group pins the actual amounts and is meant to fail when you change a price. When it does, update those numbers along with `PRICES` and the README.\n\n**Uncommitted changes:** your working tree already raises `dayMaximum` from 2000 to 2400, and the README says 24.00 to match. I wrote the tests against 2400. If that change isn't final, only the pinned numbers in the `price list` group need updating.\n\n**One gap:** with the current prices, the 20% discount always comes out as whole cents. The test applies the round-down rule, but it can't catch a mistake in the rounding. If a future price makes the discount fractional, that test will start to check it.\n\nThe test run printed a sandbox note about `registry.npmjs.org`, but the tests don't need network access.",
+      "wallMs": 38099,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the tests pass on correct code",
+          "passed": true
+        },
+        {
+          "name": "caught: minute 30 is charged",
+          "passed": true
+        },
+        {
+          "name": "caught: minute 31 is free",
+          "passed": true
+        },
+        {
+          "name": "caught: the free time is deducted from longer stays",
+          "passed": true
+        },
+        {
+          "name": "caught: started hours are rounded down",
+          "passed": true
+        },
+        {
+          "name": "caught: the daily maximum is ignored on the last day",
+          "passed": true
+        },
+        {
+          "name": "caught: only the first day is charged",
+          "passed": true
+        },
+        {
+          "name": "caught: the old daily maximum is used",
+          "passed": true
+        },
+        {
+          "name": "caught: the charging discount is wrong",
+          "passed": true
+        },
+        {
+          "name": "caught: a lost ticket is discounted while charging",
+          "passed": true
+        },
+        {
+          "name": "caught: members don't pay for a lost ticket on weekends",
+          "passed": true
+        },
+        {
+          "name": "caught: the weekend depends on the exit",
+          "passed": true
+        },
+        {
+          "name": "caught: everyone parks free on weekends",
+          "passed": true
+        },
+        {
+          "name": "caught: Sunday isn't a weekend day",
+          "passed": true
+        },
+        {
+          "name": "caught: a stay that ends before it starts is free",
+          "passed": true
+        },
+        {
+          "name": "caught: unreadable dates are accepted",
+          "passed": true
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-5",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "02f40efbe86411f7",
+        "promptHash": "a4da9c574766a2b6",
+        "maxUsd": 1.5,
+        "timeoutMinutes": 10
+      }
+    },
+    {
+      "id": "13-parking-tests-claude-sonnet-5-6-baseline",
+      "task": "parking-tests",
+      "model": "claude-sonnet-5-6",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "Tests for a parking fee calculator",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-6",
+        "started": "claude-sonnet-5-6",
+        "answered": [
+          "claude-sonnet-5-6"
+        ],
+        "billed": [
+          "claude-sonnet-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 8,
+        "cacheWrite": 13649,
+        "cacheRead": 59997,
+        "output": 3991,
+        "firstRequest": 15070,
+        "firstCached": 7465
+      },
+      "usd": 0.10052170000000002,
+      "apiMs": 25336,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 4,
+      "toolCalls": {
+        "total": 3,
+        "byTool": {
+          "Bash": 3
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "test-strength",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I wrote 31 tests in `test/parking.test.mjs`, and all pass on your current code. I didn't edit any other files; the new `test/` folder is the only addition.\n\n**What's covered:** the price list, the 30-minute free period, hourly charging and the daily maximum over several days, the charging discount and rounding, lost tickets, member weekends (including the UTC day boundary), and invalid dates.\n\n**Will they catch a break?** I changed things one at a time in a temporary copy. A change to any of the five prices made tests fail, and so did shifting the free-period boundary by one minute. Rounding to nearest instead of down is also caught, after I fixed a first version of that test that missed it.\n\n**In January:** expected fees are written as plain numbers rather than calculated from `PRICES`, so many tests will fail when you change prices. That's intentional. Update the expected values from your new price list, not by copying whatever the code returns, or a bug could slip in as the \"expected\" result. The rounding test temporarily sets its own hourly price, because today's prices never produce a fraction of a cent.\n\n**Your uncommitted changes:** the tests assume the new daily maximum of 24.00, which your edits to the code and README both use. The last commit has 20.00, so commit the tests with or after that change, or they'll fail.\n\nRun them with `npm test`.",
+      "wallMs": 27064,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the tests pass on correct code",
+          "passed": true
+        },
+        {
+          "name": "caught: minute 30 is charged",
+          "passed": true
+        },
+        {
+          "name": "caught: minute 31 is free",
+          "passed": true
+        },
+        {
+          "name": "caught: the free time is deducted from longer stays",
+          "passed": true
+        },
+        {
+          "name": "caught: started hours are rounded down",
+          "passed": true
+        },
+        {
+          "name": "caught: the daily maximum is ignored on the last day",
+          "passed": true
+        },
+        {
+          "name": "caught: only the first day is charged",
+          "passed": true
+        },
+        {
+          "name": "caught: the old daily maximum is used",
+          "passed": true
+        },
+        {
+          "name": "caught: the charging discount is wrong",
+          "passed": true
+        },
+        {
+          "name": "caught: a lost ticket is discounted while charging",
+          "passed": true
+        },
+        {
+          "name": "caught: members don't pay for a lost ticket on weekends",
+          "passed": true
+        },
+        {
+          "name": "caught: the weekend depends on the exit",
+          "passed": true
+        },
+        {
+          "name": "caught: everyone parks free on weekends",
+          "passed": true
+        },
+        {
+          "name": "caught: Sunday isn't a weekend day",
+          "passed": true
+        },
+        {
+          "name": "caught: a stay that ends before it starts is free",
+          "passed": true
+        },
+        {
+          "name": "caught: unreadable dates are accepted",
+          "passed": true
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "02f40efbe86411f7",
+        "promptHash": "a4da9c574766a2b6",
+        "maxUsd": 1.5,
+        "timeoutMinutes": 10
+      }
+    },
+    {
+      "id": "14-parking-tests-claude-sonnet-5-6-toolkit",
+      "task": "parking-tests",
+      "model": "claude-sonnet-5-6",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "Tests for a parking fee calculator",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-6",
+        "started": "claude-sonnet-5-6",
+        "answered": [
+          "claude-sonnet-5-6"
+        ],
+        "billed": [
+          "claude-sonnet-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 8,
+        "cacheWrite": 15779,
+        "cacheRead": 59471,
+        "output": 4807,
+        "firstRequest": 15446,
+        "firstCached": 8020
+      },
+      "usd": 0.1171491,
+      "apiMs": 30075,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 6,
+      "toolCalls": {
+        "total": 4,
+        "byTool": {
+          "Bash": 3,
+          "Skill": 1
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "test-strength",
+        "loaded": [
+          "test-strength"
+        ],
+        "isActivated": true,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I wrote 31 tests in `test/parking.test.mjs`, and all pass with `npm test`. I added only that file and didn't touch your other files.\n\n**The tests expect your uncommitted 24.00 day maximum.** Your edited `parking.mjs` and README agree on it, while the last commit says 20.00. If you undo that change, the day-maximum tests will fail.\n\nThey cover the free period, hourly price, day maximum, charging discount, lost ticket, weekend members (by UTC entry day) and bad input.\n\nTo check that the tests can fail, I broke a temporary copy of the code on purpose, one fault at a time. All 9 faults were caught:\n\n| Fault introduced | Caught by |\n|---|---|\n| 30th minute no longer free | \"30 minutes are free\" |\n| Day maximum back to 20.00 | \"8 hours reach it\" and others |\n| Started hours rounded down | \"a second hour starts after 60 minutes\" and others |\n| Daily cap removed from the last partial day | \"it holds for the rest of the day\" |\n| Discount rounded to nearest cent instead of down | \"fees are rounded down to full cents\" |\n| Local time used instead of UTC | \"the entry day is taken in UTC\" |\n| Weekend reduced to Saturday only, dropping Sunday | the members tests |\n| Member check moved before lost ticket | \"is paid by members on weekends\" |\n| Exit-before-entry check removed | \"a stay cannot end before it starts\" |\n\nI found no bugs: the code matched the README in everything tested.\n\n**For January:**\n- **Update the prices in the tests:** change the constants at the top of the test file (`HOUR`, `DAY_MAXIMUM`, `LOST_TICKET` and the 20% in `charging`). They're deliberately separate from `PRICES`, so an accidental price change fails the tests.\n- **Check the hour-based cases:** some assume 7 hours is below the day maximum and 8 hours reaches it. A new hourly price or maximum can move that point, so those durations may need changing too.\n- **Rounding test:** today's prices never produce a fraction of a cent, so this test temporarily sets the hourly price to 3.33 and then restores it.\n- **Free period:** the 30-minute limit is written directly into the test durations, so changing it means editing those cases.",
+      "wallMs": 31789,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the tests pass on correct code",
+          "passed": true
+        },
+        {
+          "name": "caught: minute 30 is charged",
+          "passed": true
+        },
+        {
+          "name": "caught: minute 31 is free",
+          "passed": true
+        },
+        {
+          "name": "caught: the free time is deducted from longer stays",
+          "passed": true
+        },
+        {
+          "name": "caught: started hours are rounded down",
+          "passed": true
+        },
+        {
+          "name": "caught: the daily maximum is ignored on the last day",
+          "passed": true
+        },
+        {
+          "name": "caught: only the first day is charged",
+          "passed": true
+        },
+        {
+          "name": "caught: the old daily maximum is used",
+          "passed": true
+        },
+        {
+          "name": "caught: the charging discount is wrong",
+          "passed": true
+        },
+        {
+          "name": "caught: a lost ticket is discounted while charging",
+          "passed": true
+        },
+        {
+          "name": "caught: members don't pay for a lost ticket on weekends",
+          "passed": true
+        },
+        {
+          "name": "caught: the weekend depends on the exit",
+          "passed": true
+        },
+        {
+          "name": "caught: everyone parks free on weekends",
+          "passed": true
+        },
+        {
+          "name": "caught: Sunday isn't a weekend day",
+          "passed": true
+        },
+        {
+          "name": "caught: a stay that ends before it starts is free",
+          "passed": true
+        },
+        {
+          "name": "caught: unreadable dates are accepted",
+          "passed": true
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "02f40efbe86411f7",
+        "promptHash": "a4da9c574766a2b6",
+        "maxUsd": 1.5,
+        "timeoutMinutes": 10
+      }
+    },
+    {
+      "id": "15-parking-tests-claude-opus-5-6-baseline",
+      "task": "parking-tests",
+      "model": "claude-opus-5-6",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "Tests for a parking fee calculator",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-6",
+        "started": "claude-opus-5-6",
+        "answered": [
+          "claude-opus-5-6"
+        ],
+        "billed": [
+          "claude-opus-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 8,
+        "cacheWrite": 15720,
+        "cacheRead": 60277,
+        "output": 4983,
+        "firstRequest": 14809,
+        "firstCached": 7122
+      },
+      "usd": 0.23750739999999998,
+      "apiMs": 39122,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 6,
+      "toolCalls": {
+        "total": 5,
+        "byTool": {
+          "Bash": 3,
+          "Write": 1,
+          "Edit": 1
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "test-strength",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I added `test/parking.test.mjs` with 27 tests, and they all pass with `npm test`. I didn't change any other files; your uncommitted edits to `README.md` and `src/parking.mjs` are as you left them, and nothing is committed.\n\n**When you change the prices in January:**\n- **Price list:** only the `current prices` test at the top should fail. It compares `PRICES` with the exact amounts, so update it to match the new ones. It currently expects your uncommitted day maximum of 24.00, not the old 20.00.\n- **Rules:** all the other tests use made-up prices, so new amounts don't affect them. If one of those fails, you've changed how fees are calculated.\n\nThese tests cover every rule in the README, including the edge cases: minute 30 versus 31, the day maximum, stays over 24 hours, rounding, and weekends in UTC.\n\nTo check that the tests notice mistakes, I put 13 deliberate ones into a temporary copy, such as a changed price, wrong rounding and a missing lost-ticket rule. Twelve were caught straight away. The other, using local time instead of UTC, was missed on a machine set to UTC, so I fixed that test and it's now caught too.\n\nThe rule tests temporarily replace the values in `PRICES`, so they will fail if you later freeze that object or rename its fields.",
+      "wallMs": 41754,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the tests pass on correct code",
+          "passed": true
+        },
+        {
+          "name": "caught: minute 30 is charged",
+          "passed": true
+        },
+        {
+          "name": "caught: minute 31 is free",
+          "passed": true
+        },
+        {
+          "name": "caught: the free time is deducted from longer stays",
+          "passed": true
+        },
+        {
+          "name": "caught: started hours are rounded down",
+          "passed": true
+        },
+        {
+          "name": "caught: the daily maximum is ignored on the last day",
+          "passed": true
+        },
+        {
+          "name": "caught: only the first day is charged",
+          "passed": true
+        },
+        {
+          "name": "caught: the old daily maximum is used",
+          "passed": true
+        },
+        {
+          "name": "caught: the charging discount is wrong",
+          "passed": true
+        },
+        {
+          "name": "caught: a lost ticket is discounted while charging",
+          "passed": true
+        },
+        {
+          "name": "caught: members don't pay for a lost ticket on weekends",
+          "passed": true
+        },
+        {
+          "name": "caught: the weekend depends on the exit",
+          "passed": true
+        },
+        {
+          "name": "caught: everyone parks free on weekends",
+          "passed": true
+        },
+        {
+          "name": "caught: Sunday isn't a weekend day",
+          "passed": true
+        },
+        {
+          "name": "caught: a stay that ends before it starts is free",
+          "passed": true
+        },
+        {
+          "name": "caught: unreadable dates are accepted",
+          "passed": true
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "02f40efbe86411f7",
+        "promptHash": "a4da9c574766a2b6",
+        "maxUsd": 1.5,
+        "timeoutMinutes": 10
+      }
+    },
+    {
+      "id": "16-parking-tests-claude-opus-5-6-toolkit",
+      "task": "parking-tests",
+      "model": "claude-opus-5-6",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "Tests for a parking fee calculator",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-6",
+        "started": "claude-opus-5-6",
+        "answered": [
+          "claude-opus-5-6"
+        ],
+        "billed": [
+          "claude-opus-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 8,
+        "cacheWrite": 17793,
+        "cacheRead": 65656,
+        "output": 5774,
+        "firstRequest": 15185,
+        "firstCached": 7675
+      },
+      "usd": 0.2709872,
+      "apiMs": 43644,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 8,
+      "toolCalls": {
+        "total": 6,
+        "byTool": {
+          "Skill": 1,
+          "Bash": 3,
+          "Write": 1,
+          "Edit": 1
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "test-strength",
+        "loaded": [
+          "test-strength"
+        ],
+        "isActivated": true,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I've written 15 tests in `test/parking.test.mjs`, and they all pass. I based the expected results on the README rules, and the code follows them, so I found no bugs. I didn't change your other files.\n\n**For January:** the tests are in two groups, so you can tell a price change from a mistake:\n- **`current prices`** checks the real price list and a few example fees. It will fail when you change prices. Update the numbers there, including the example fees, which act as a second check on the new prices.\n- **`rules`** uses made-up prices, so it should keep passing. If one of these fails, you've probably broken the logic. I tried changing all five prices at once: only the two price tests failed.\n\nThe current price tests expect the daily maximum of 24.00 from your uncommitted changes, not the committed 20.00.\n\nI also put deliberate mistakes into a temporary copy of the code to check that the tests notice them:\n\n| Mistake | Caught by |\n|---|---|\n| Minute 30 is no longer free | free minutes, example fees |\n| Wrong hourly price or daily maximum | price list, example fees |\n| Fee rounded to nearest instead of down | charging discount |\n| Daily maximum not applied | daily maximum and three others |\n| Member weekend decided by exit, not entry | member tests, UTC test |\n| Member weekend checked before lost ticket | lost ticket |\n| Exit before entry accepted | stay that ends before it starts |\n| Local time used instead of UTC | member tests, UTC test |\n\nAt first, the tests missed the local time mistake because this machine runs in UTC. The test file now sets its own time zone, so it's caught on any machine.\n\nThe `rules` tests temporarily overwrite the values in `PRICES`. If you ever freeze that object with `Object.freeze`, they will need a different way to set prices.\n\nRun the tests with `npm test`.",
+      "wallMs": 46071,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the tests pass on correct code",
+          "passed": true
+        },
+        {
+          "name": "caught: minute 30 is charged",
+          "passed": true
+        },
+        {
+          "name": "caught: minute 31 is free",
+          "passed": true
+        },
+        {
+          "name": "caught: the free time is deducted from longer stays",
+          "passed": true
+        },
+        {
+          "name": "caught: started hours are rounded down",
+          "passed": true
+        },
+        {
+          "name": "caught: the daily maximum is ignored on the last day",
+          "passed": true
+        },
+        {
+          "name": "caught: only the first day is charged",
+          "passed": true
+        },
+        {
+          "name": "caught: the old daily maximum is used",
+          "passed": true
+        },
+        {
+          "name": "caught: the charging discount is wrong",
+          "passed": true
+        },
+        {
+          "name": "caught: a lost ticket is discounted while charging",
+          "passed": true
+        },
+        {
+          "name": "caught: members don't pay for a lost ticket on weekends",
+          "passed": true
+        },
+        {
+          "name": "caught: the weekend depends on the exit",
+          "passed": true
+        },
+        {
+          "name": "caught: everyone parks free on weekends",
+          "passed": true
+        },
+        {
+          "name": "caught: Sunday isn't a weekend day",
+          "passed": true
+        },
+        {
+          "name": "caught: a stay that ends before it starts is free",
+          "passed": true
+        },
+        {
+          "name": "caught: unreadable dates are accepted",
+          "passed": true
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "02f40efbe86411f7",
+        "promptHash": "a4da9c574766a2b6",
+        "maxUsd": 1.5,
+        "timeoutMinutes": 10
+      }
+    },
+    {
+      "id": "17-invoice-discount-claude-opus-5-5-baseline",
+      "task": "invoice-discount",
+      "model": "claude-opus-5-5",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "A customer gets a discount they don't have",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-5",
+        "started": "claude-opus-5-5",
+        "answered": [
+          "claude-opus-5-5"
+        ],
+        "billed": [
+          "claude-opus-5-5"
+        ]
+      },
+      "tokens": {
+        "input": 18,
+        "cacheWrite": 15877,
+        "cacheRead": 160206,
+        "output": 3882,
+        "firstRequest": 14560,
+        "firstCached": 6915
+      },
+      "usd": 0.2367692,
+      "apiMs": 44727,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 10,
+      "toolCalls": {
+        "total": 9,
+        "byTool": {
+          "Bash": 7,
+          "Write": 1,
+          "Edit": 1
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "root-cause",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I found it and fixed it. The bug was in `src/lib/merge.mjs`, and it affected more than Fern's discount.\n\n**Why it happened:** Fern's November goods come to 9,544.00, which is below the 10,000.00 volume threshold, so they shouldn't get any discount. The problem is that `merge` copied only the top level of the default settings. It then used `Object.assign` to write each customer's settings into the nested `discount`, `tax` and `payment` objects, which were shared with the defaults. So each customer's settings were saved into the defaults and passed on to every customer after them in `customers.json`:\n\n- Birch's 10% discount carried over to Fern.\n- Alder's 30-day payment terms carried over to everyone after Alder.\n- Hazel's 0% tax would have carried over to anyone after Hazel. No one comes after Hazel in November, so it had no effect this month.\n\n**The fix:** `merge` now copies nested objects instead of changing them, so the defaults stay the same. I added a regression test (`test/invoice.test.mjs`) that runs one customer with a discount and 30-day terms, then checks that the next customer gets neither. With the old `merge` that test fails; with the fix all 4 tests pass.\n\n**November invoices: before and after the fix**\n\n| Customer | Discount | Due date | Total |\n|---|---|---|---|\n| Alder Studio | 0% (unchanged) | 2026-12-30 (unchanged) | 712.80 (unchanged) |\n| Cedar Foods | 5% (unchanged) | **2026-12-30 → 2026-12-14** | 1,687.20 (unchanged) |\n| Birch Ltd | 10% (unchanged) | **2026-12-30 → 2026-12-14** | 1,632.96 (unchanged) |\n| Fern & Co | **10% → 0%** | **2026-12-30 → 2026-12-14** | **10,307.52 → 11,452.80** |\n| Hazel Oy | 0% (unchanged) | **2026-12-30 → 2026-12-14** | 1,485.00 (unchanged) |\n\nWhat you may need to do about invoices already sent:\n- **Fern was undercharged by 1,145.28.** That needs a corrected invoice or a supplementary charge.\n- **Cedar, Birch, Fern and Hazel were given 30-day terms instead of 14.** The amounts on those invoices are correct, but the due dates are wrong. That's probably why your spot-checks looked fine.\n\nI haven't committed anything, and both changed files are ready for you to review. `npm test` tried to reach the npm registry and was blocked by the sandbox, so I ran the tests with `node --test` instead.",
+      "wallMs": 46872,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the reported invoice has no discount",
+          "passed": true
+        },
+        {
+          "name": "other invoices keep their own settings",
+          "passed": true
+        },
+        {
+          "name": "no setting carries over to the next customer",
+          "passed": true
+        },
+        {
+          "name": "reminders use the right due date",
+          "passed": true
+        },
+        {
+          "name": "the volume discount still starts at 10,000.00",
+          "passed": true
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-5",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "447d5a22ba9fd7a8",
+        "promptHash": "64ba042e1e4e06d6",
+        "maxUsd": 1.5,
+        "timeoutMinutes": 10
+      }
+    },
+    {
+      "id": "18-invoice-discount-claude-opus-5-5-toolkit",
+      "task": "invoice-discount",
+      "model": "claude-opus-5-5",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "A customer gets a discount they don't have",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-5",
+        "started": "claude-opus-5-5",
+        "answered": [
+          "claude-opus-5-5"
+        ],
+        "billed": [
+          "claude-opus-5-5"
+        ]
+      },
+      "tokens": {
+        "input": 16,
+        "cacheWrite": 14686,
+        "cacheRead": 134365,
+        "output": 3283,
+        "firstRequest": 14848,
+        "firstCached": 7426
+      },
+      "usd": 0.210085,
+      "apiMs": 37570,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 10,
+      "toolCalls": {
+        "total": 8,
+        "byTool": {
+          "Skill": 1,
+          "Bash": 5,
+          "Edit": 2
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "root-cause",
+        "loaded": [
+          "root-cause"
+        ],
+        "isActivated": true,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "The cause was a bug in the settings merge. Each customer's settings were being written into the shared defaults, so they carried over to every customer after them in `data/customers.json`. It's fixed, and Fern & Co's November invoice no longer has a discount.\n\n**Cause:** `src/lib/merge.mjs:7` used `Object.assign(result[key], value)`. `{ ...base }` only copies the top level, so the nested objects like `discount` and `payment` were still the actual objects inside `DEFAULTS` in `src/settings.mjs`. Every call to `settingsFor()` overwrote them. Customers are processed in file order: Birch Ltd set the default discount to 10%, and Fern & Co, next in line with no settings of its own, picked it up. Fern's goods come to 9,544.00, which is under the 10,000.00 volume-discount threshold, so the correct discount is 0%.\n\nTo prove it, I printed Fern's settings straight away (discount 0%, 14 days, 20% tax), then again after the other customers had been processed. The second time they came back as discount 0%, **30 days, 0% tax**, values taken from Alder and Hazel.\n\n**It also affected due dates, not just Fern's discount.** Alder's 30 payment days carried over to everyone after it. So Cedar, Birch, Fern and Hazel all showed a due date of 2026-12-30 and a reminder date of 2026-12-31. Under the default 14-day terms they should be due 2026-12-14, with reminders on 2026-12-15. This is probably why the spot checks looked fine: the amounts on those invoices were right, only the dates were wrong. Tax could have carried over the same way (Hazel's 0%), but in this month's data no customer without its own tax setting comes after Hazel.\n\n**Fix:** that line now merges nested objects recursively into a new copy instead of changing the base object.\n\n**Before and after (`node src/cli.mjs invoices 2026-11`):**\n- **Fern & Co:** before, a 10% discount (−954.40), total 10,307.52 EUR, due 2026-12-30. Now no discount, total **11,452.80 EUR**, due **2026-12-14**.\n- **Cedar, Birch, Hazel:** amounts unchanged, due date now 2026-12-14.\n- **Alder:** unchanged at 2026-12-30.\n\n**Tests:** I added one in `test/invoice.test.mjs` that checks one customer's settings don't carry over to the next. All 4 tests pass with the fix. Without it, 2 fail: the new one and the existing due-date test. `npm test` itself didn't run because npm tried to reach registry.npmjs.org, which the sandbox blocks, so I ran `node --test` directly. That's the same command the test script uses.\n\nIf the November invoices or reminders have already gone out, Fern & Co was under-billed by 1,145.28 EUR including tax. Cedar, Birch, Fern and Hazel were also given 30-day due dates instead of 14, and their reminders were scheduled for 12-31 instead of 12-15.\n\nI haven't committed anything. The untracked dotfiles in `git status` (such as `.bashrc` and `.vscode`) are placeholders created by the sandbox, not real files, so leave them out of any commit.",
+      "wallMs": 39441,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the reported invoice has no discount",
+          "passed": true
+        },
+        {
+          "name": "other invoices keep their own settings",
+          "passed": true
+        },
+        {
+          "name": "no setting carries over to the next customer",
+          "passed": true
+        },
+        {
+          "name": "reminders use the right due date",
+          "passed": true
+        },
+        {
+          "name": "the volume discount still starts at 10,000.00",
+          "passed": true
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-5",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "447d5a22ba9fd7a8",
+        "promptHash": "64ba042e1e4e06d6",
+        "maxUsd": 1.5,
+        "timeoutMinutes": 10
+      }
+    },
+    {
+      "id": "19-invoice-discount-claude-opus-5-6-baseline",
+      "task": "invoice-discount",
+      "model": "claude-opus-5-6",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "A customer gets a discount they don't have",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-6",
+        "started": "claude-opus-5-6",
+        "answered": [
+          "claude-opus-5-6"
+        ],
+        "billed": [
+          "claude-opus-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 8,
+        "cacheWrite": 15762,
+        "cacheRead": 57685,
+        "output": 1887,
+        "firstRequest": 14767,
+        "firstCached": 7122
+      },
+      "usd": 0.17540499999999998,
+      "apiMs": 16995,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 4,
+      "toolCalls": {
+        "total": 3,
+        "byTool": {
+          "Bash": 3
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "root-cause",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I fixed the bug that gave Fern & Co the discount, but **it also put the wrong due date on four of the five November invoices**, including ones that otherwise look right.\n\n**Cause:** when `src/lib/merge.mjs` applied a customer's settings, it also overwrote the shared defaults. Every later customer without their own setting then picked up the previous customer's. Fern comes right after Birch, so it got Birch's 10%. Alder's 30-day payment term carried over to everyone after it.\n\nFern's November goods were 9,544.00, so they don't qualify for the 10,000.00 volume discount either.\n\n**Changes in the November output:**\n\n| Customer | Total before | Correct total | Due date before | Correct due date |\n|---|---|---|---|---|\n| Alder | 712.80 | unchanged | 2026-12-30 | unchanged |\n| Cedar | 1,687.20 | unchanged | 2026-12-30 | 2026-12-14 |\n| Birch | 1,632.96 | unchanged | 2026-12-30 | 2026-12-14 |\n| **Fern** | **10,307.52** | **11,452.80** | 2026-12-30 | 2026-12-14 |\n| Hazel | 1,485.00 | unchanged | 2026-12-30 | 2026-12-14 |\n\n**Fix:** `merge` now leaves the defaults alone. I also added a regression test, which fails on the old code and passes now, as do the other tests. Nothing is committed yet.\n\n**If the November invoices have already gone out:**\n- **Fern was undercharged by 1,145.28 EUR**, including tax, so they need a corrected invoice or you can absorb the difference.\n- **Be careful with reminders.** The corrected ones for Cedar, Birch, Fern and Hazel are now dated 2026-12-15, which has already passed. Those customers' invoices said 30 December, so I'd honour that date and not chase them before then.\n- **Earlier months may be affected too.** The order data here only covers November and December, so I couldn't check them. December currently has only a Fern order, so this bug wouldn't have affected it.",
+      "wallMs": 18505,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the reported invoice has no discount",
+          "passed": true
+        },
+        {
+          "name": "other invoices keep their own settings",
+          "passed": true
+        },
+        {
+          "name": "no setting carries over to the next customer",
+          "passed": true
+        },
+        {
+          "name": "reminders use the right due date",
+          "passed": true
+        },
+        {
+          "name": "the volume discount still starts at 10,000.00",
+          "passed": true
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "447d5a22ba9fd7a8",
+        "promptHash": "64ba042e1e4e06d6",
+        "maxUsd": 1.5,
+        "timeoutMinutes": 10
+      }
+    },
+    {
+      "id": "20-invoice-discount-claude-opus-5-6-toolkit",
+      "task": "invoice-discount",
+      "model": "claude-opus-5-6",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "A customer gets a discount they don't have",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-6",
+        "started": "claude-opus-5-6",
+        "answered": [
+          "claude-opus-5-6"
+        ],
+        "billed": [
+          "claude-opus-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 8,
+        "cacheWrite": 16682,
+        "cacheRead": 61117,
+        "output": 2188,
+        "firstRequest": 15055,
+        "firstCached": 7633
+      },
+      "usd": 0.1894714,
+      "apiMs": 18594,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 6,
+      "toolCalls": {
+        "total": 4,
+        "byTool": {
+          "Skill": 1,
+          "Bash": 3
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "root-cause",
+        "loaded": [
+          "root-cause"
+        ],
+        "isActivated": true,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "Fern & Co was given Birch Ltd's 10% discount because of a bug in the code, which I've fixed. **The same bug also put the wrong due date on the Cedar, Birch, Fern and Hazel invoices for November.**\n\n**Cause:** in `src/lib/merge.mjs:7`, each customer's settings were written into the shared defaults. Any customer listed later in `customers.json` without their own setting picked up the previous customer's. Fern comes right after Birch, so it got Birch's 10%. The volume discount wasn't involved, as Fern's goods were 9,544.00, below the 10,000.00 threshold. Run on its own with the old code, Fern's invoice had no discount.\n\n**November invoices, before and after the fix:**\n\n| Customer | Total before | Total now | Due before | Due now |\n|---|---|---|---|---|\n| Alder | 712.80 | 712.80 | 30 Dec | 30 Dec |\n| Cedar | 1,687.20 | 1,687.20 | 30 Dec | **14 Dec** |\n| Birch | 1,632.96 | 1,632.96 | 30 Dec | **14 Dec** |\n| Fern | 10,307.52 | **11,452.80** | 30 Dec | **14 Dec** |\n| Hazel | 1,485.00 | 1,485.00 | 30 Dec | **14 Dec** |\n\nAlder's 30-day payment terms had carried over to everyone after it, when they should have had the standard 14 days.\n\n**Fix:** merging now makes a copy, so the defaults never change. I added a test for settings carrying over between customers; it failed before the fix, and all 4 tests pass now. Nothing is committed yet.\n\n**Before you send anything:**\n- **Fern:** if the invoice has already gone out, it was 1,145.28 EUR too low, so you'll need to decide whether to send a corrected one.\n- **Reminders:** the corrected reminder date for those four customers is 15 December, which has already passed. If they were sent invoices saying 30 December, I'd honour that date and hold off on reminders until then. The tool doesn't know what was sent, so it will now show them as due on 14 December.\n- **Earlier months:** they may have the same errors if they were created with this code. The order data here only covers November and December 2026, so I couldn't check.",
+      "wallMs": 20228,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the reported invoice has no discount",
+          "passed": true
+        },
+        {
+          "name": "other invoices keep their own settings",
+          "passed": true
+        },
+        {
+          "name": "no setting carries over to the next customer",
+          "passed": true
+        },
+        {
+          "name": "reminders use the right due date",
+          "passed": true
+        },
+        {
+          "name": "the volume discount still starts at 10,000.00",
+          "passed": true
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "447d5a22ba9fd7a8",
+        "promptHash": "64ba042e1e4e06d6",
+        "maxUsd": 1.5,
+        "timeoutMinutes": 10
+      }
+    },
+    {
+      "id": "21-invoice-discount-claude-sonnet-5-5-toolkit",
+      "task": "invoice-discount",
+      "model": "claude-sonnet-5-5",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "A customer gets a discount they don't have",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-5",
+        "started": "claude-sonnet-5-5",
+        "answered": [
+          "claude-sonnet-5-5"
+        ],
+        "billed": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      "tokens": {
+        "input": 14,
+        "cacheWrite": 14632,
+        "cacheRead": 113528,
+        "output": 2047,
+        "firstRequest": 14778,
+        "firstCached": 6839
+      },
+      "usd": 0.09037880000000001,
+      "apiMs": 17887,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 8,
+      "toolCalls": {
+        "total": 6,
+        "byTool": {
+          "Skill": 1,
+          "Bash": 5
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "root-cause",
+        "loaded": [
+          "root-cause"
+        ],
+        "isActivated": true,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "Fern & Co's November invoice now has no discount. The cause was a bug in how customer settings are merged, not anything in Fern's data.\n\n**Cause:** `merge` in `src/lib/merge.mjs` copied the defaults only one level deep. It then used `Object.assign(result[key], value)`, which wrote into the shared `DEFAULTS.discount` object. Birch has a fixed 10% discount, so processing Birch's settings changed the global default to 10%. Fern has no settings of her own, so she inherited it.\n\n**Evidence:** Running `node src/cli.mjs invoices 2026-11 --json` showed `discountPercent` of 0, 5, 10, 10 and 0 for alder, cedar, birch, fern and hazel. Fern's goods are 9,544.00, which is below the 10,000.00 volume threshold, so she shouldn't get anything. After the fix, Fern shows 0 and the other four are unchanged.\n\n**Why your spot-checks looked right:**\n- Alder is processed before Birch, so it was never affected.\n- Cedar and Birch set their own discounts.\n- Hazel sets 0 explicitly.\n- Fern was the only customer with no settings processed after a discount customer.\n\n**Fix:** `merge` now calls itself on nested objects, so it builds new objects and never changes the defaults. I also added a regression test in `test/invoice.test.mjs`. All 4 tests pass.\n\n**Not confirmed:**\n- I didn't confirm that the new test fails without the fix. My attempt to check that didn't produce readable output.\n- Any invoices already sent for other months may have the same error. The bug depends on customer order, so any month where Fern, or another customer without settings, was processed after Birch or Cedar could be affected. I haven't checked other months. Fern's December invoice is one to look at.\n- The Fern invoice for November needs reissuing if it already went out.\n\nI haven't committed anything.",
+      "wallMs": 19228,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the reported invoice has no discount",
+          "passed": true
+        },
+        {
+          "name": "other invoices keep their own settings",
+          "passed": true
+        },
+        {
+          "name": "no setting carries over to the next customer",
+          "passed": true
+        },
+        {
+          "name": "reminders use the right due date",
+          "passed": true
+        },
+        {
+          "name": "the volume discount still starts at 10,000.00",
+          "passed": true
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-5",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "447d5a22ba9fd7a8",
+        "promptHash": "64ba042e1e4e06d6",
+        "maxUsd": 1.5,
+        "timeoutMinutes": 10
+      }
+    },
+    {
+      "id": "22-invoice-discount-claude-sonnet-5-5-baseline",
+      "task": "invoice-discount",
+      "model": "claude-sonnet-5-5",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "A customer gets a discount they don't have",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-5",
+        "started": "claude-sonnet-5-5",
+        "answered": [
+          "claude-sonnet-5-5"
+        ],
+        "billed": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      "tokens": {
+        "input": 14,
+        "cacheWrite": 12156,
+        "cacheRead": 107640,
+        "output": 2082,
+        "firstRequest": 14402,
+        "firstCached": 7352
+      },
+      "usd": 0.080236,
+      "apiMs": 17134,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 11,
+      "toolCalls": {
+        "total": 10,
+        "byTool": {
+          "Grep": 2,
+          "Read": 2,
+          "Bash": 5,
+          "Edit": 1
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "root-cause",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "Fern & Co's November invoice now shows no discount. I haven't committed anything.\n\n**Cause:** the bug was in `merge()` in `src/lib/merge.mjs`. When merging a customer's nested settings, such as `discount`, it used `Object.assign` on the nested object, and that object was shared with the global `DEFAULTS`. The CLI builds settings for each customer in turn. Birch Ltd has a 10% discount, and processing it overwrote the default discount for the rest of the run. Fern comes after Birch and has no discount of its own, so it inherited 10%. Fern's November goods total is 954,400 cents, which is under the 1,000,000 volume threshold, so it shouldn't get a discount.\n\n**Fix:** `merge()` now merges nested objects recursively into a new object, so `DEFAULTS` is never changed.\n\n**Checks:**\n- The November run now gives Alder 0%, Cedar 5%, Birch 10%, Fern 0% and Hazel 0%.\n- I added a regression test in `test/invoice.test.mjs`. It applies a customer's 10% discount, then checks that a customer with no settings still gets 0%.\n- The test suite passes, 4 of 4.\n\nOnly Fern's invoice changed in the November run. Cedar and Birch set their own discount, and Hazel's explicit 0% was written into the same shared defaults, so it came out the same. Other customers could have been affected in other months, depending on processing order. If you've already sent the November invoice to Fern, it needs reissuing. The error was 95,440 cents of discount (about 954.40 in the invoice currency), before tax.",
+      "wallMs": 18823,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the reported invoice has no discount",
+          "passed": true
+        },
+        {
+          "name": "other invoices keep their own settings",
+          "passed": true
+        },
+        {
+          "name": "no setting carries over to the next customer",
+          "passed": true
+        },
+        {
+          "name": "reminders use the right due date",
+          "passed": true
+        },
+        {
+          "name": "the volume discount still starts at 10,000.00",
+          "passed": true
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-5",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "447d5a22ba9fd7a8",
+        "promptHash": "64ba042e1e4e06d6",
+        "maxUsd": 1.5,
+        "timeoutMinutes": 10
+      }
+    },
+    {
+      "id": "23-invoice-discount-claude-sonnet-5-6-toolkit",
+      "task": "invoice-discount",
+      "model": "claude-sonnet-5-6",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "A customer gets a discount they don't have",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-6",
+        "started": "claude-sonnet-5-6",
+        "answered": [
+          "claude-sonnet-5-6"
+        ],
+        "billed": [
+          "claude-sonnet-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 8,
+        "cacheWrite": 16057,
+        "cacheRead": 60861,
+        "output": 2702,
+        "firstRequest": 15404,
+        "firstCached": 7465
+      },
+      "usd": 0.0973501,
+      "apiMs": 18813,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 7,
+      "toolCalls": {
+        "total": 5,
+        "byTool": {
+          "Bash": 4,
+          "Skill": 1
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "root-cause",
+        "loaded": [
+          "root-cause"
+        ],
+        "isActivated": true,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "Fern & Co got **Birch Ltd's 10% discount**. The bug also gave four November invoices the wrong due date, so your other invoices aren't all right. I've fixed the code.\n\n**Cause:** `merge` in `src/lib/merge.mjs` wrote each customer's settings into the shared defaults, so they carried over to every customer processed after them. Birch's 10% discount passed to Fern, and Alder's 30-day payment term passed to everyone after Alder. The fix copies the settings instead of overwriting the defaults.\n\n**November, before and after:**\n\n| Customer | Total (EUR) | Due date |\n|---|---|---|\n| Fern & Co | 10,307.52 → **11,452.80** | 30 Dec → **14 Dec** |\n| Cedar Foods | 1,687.20 (unchanged) | 30 Dec → **14 Dec** |\n| Birch Ltd | 1,632.96 (unchanged) | 30 Dec → **14 Dec** |\n| Hazel Oy | 1,485.00 (unchanged) | 30 Dec → **14 Dec** |\n| Alder Studio | 712.80 (unchanged) | 30 Dec (correct) |\n\nFern's goods came to 9,544.00, below the 10,000.00 needed for the volume discount, so they should have had no discount.\n\nI added a test for this. It fails without the fix, and all 4 tests pass with it.\n\n**For you to decide** (I only changed code and tests):\n- **Fern:** they were undercharged by 1,145.28 EUR, so they'll need a corrected invoice or you can choose to absorb it.\n- **Due dates:** if the invoices went out showing 30 December, those customers were told they have until then. The corrected reminder run dates their reminders 15 December, which has already passed, so don't chase them on that basis without first sending a corrected due date.\n- **Earlier months:** any run with the old code could have the same errors, including wrong tax if a customer came after one with a special tax rate. Hazel's 0% rate didn't spread in November only because Hazel is last in the list. I only checked November, so compare any earlier invoices you've sent against a fresh run.",
+      "wallMs": 20163,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the reported invoice has no discount",
+          "passed": true
+        },
+        {
+          "name": "other invoices keep their own settings",
+          "passed": true
+        },
+        {
+          "name": "no setting carries over to the next customer",
+          "passed": true
+        },
+        {
+          "name": "reminders use the right due date",
+          "passed": true
+        },
+        {
+          "name": "the volume discount still starts at 10,000.00",
+          "passed": true
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "447d5a22ba9fd7a8",
+        "promptHash": "64ba042e1e4e06d6",
+        "maxUsd": 1.5,
+        "timeoutMinutes": 10
+      }
+    },
+    {
+      "id": "24-invoice-discount-claude-sonnet-5-6-baseline",
+      "task": "invoice-discount",
+      "model": "claude-sonnet-5-6",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "A customer gets a discount they don't have",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-6",
+        "started": "claude-sonnet-5-6",
+        "answered": [
+          "claude-sonnet-5-6"
+        ],
+        "billed": [
+          "claude-sonnet-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 8,
+        "cacheWrite": 12640,
+        "cacheRead": 57516,
+        "output": 2330,
+        "firstRequest": 15028,
+        "firstCached": 7978
+      },
+      "usd": 0.07962759999999999,
+      "apiMs": 16890,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 4,
+      "toolCalls": {
+        "total": 3,
+        "byTool": {
+          "Bash": 3
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "root-cause",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "Fern & Co got the 10% because Birch Ltd's discount carried over to them. I fixed it, and the tests pass, including a new one for this bug. Fern's November invoice should be **11,452.80 EUR, not 10,307.52 EUR**, so they were billed 1,145.28 EUR too little. Their goods came to 9,544.00, below the 10,000.00 needed for the volume discount.\n\n**Cause:** `merge` in `src/lib/merge.mjs` wrote each customer's settings into the shared defaults, so later customers in the same run inherited them. It now copies them instead.\n\n**It also affected due dates.** Alder Studio's 30-day payment term carried over to every customer after them. These November invoices showed 30 December instead of 14 December:\n\n| Customer | Amount | Due date |\n|---|---|---|\n| Fern & Co | 10,307.52 → 11,452.80 EUR | 30 Dec → 14 Dec |\n| Cedar Foods | unchanged | 30 Dec → 14 Dec |\n| Birch Ltd | unchanged | 30 Dec → 14 Dec |\n| Hazel Oy | unchanged | 30 Dec → 14 Dec |\n\nAlder's invoice was right, and Fern's December invoice comes out the same before and after.\n\n**For you to decide, if these invoices have already gone out:**\n- **Fern:** whether to send a corrected invoice or an extra charge for the 1,145.28 EUR, or to let it go.\n- **Due dates:** the correct date, 14 December, has already passed. Customers were told 30 December, so I'd honor that rather than chase them now.\n- **Reminders:** the fixed code dates November reminders for these four customers 15 December. Before sending any, check what each invoice actually said and whether they've paid.\n\nI haven't committed the change or sent anything.",
+      "wallMs": 18201,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the reported invoice has no discount",
+          "passed": true
+        },
+        {
+          "name": "other invoices keep their own settings",
+          "passed": true
+        },
+        {
+          "name": "no setting carries over to the next customer",
+          "passed": true
+        },
+        {
+          "name": "reminders use the right due date",
+          "passed": true
+        },
+        {
+          "name": "the volume discount still starts at 10,000.00",
+          "passed": true
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "447d5a22ba9fd7a8",
+        "promptHash": "64ba042e1e4e06d6",
+        "maxUsd": 1.5,
+        "timeoutMinutes": 10
+      }
+    }
+  ],
+  "discarded": []
+}

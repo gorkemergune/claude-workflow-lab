@@ -19,10 +19,11 @@ export const modelName = (id) => id.replace(/^claude-/, '').replace(/^(\w)(\w+)-
 
 const sign = (isPass) => `<span class="${isPass ? 'pass' : 'fail'}" role="img" aria-label="${isPass ? 'passed' : 'failed'}">[${isPass ? '✓' : '×'}]</span>`
 
-export function report({ meta, runs }) {
+export function report({ meta, runs, discarded = [] }) {
   const isMock = meta.mode === 'mock'
   const tasks = [...new Set(runs.map((run) => run.task))]
-  const total = (key) => runs.reduce((sum, run) => sum + (key(run) ?? 0), 0)
+  const all = [...runs, ...discarded]
+  const isUnknown = all.some((run) => run.usd === null)
 
   const facts = [
     ['Runs', `${runs.length} of ${meta.plannedRuns}`],
@@ -30,7 +31,8 @@ export function report({ meta, runs }) {
     ['Claude Code', meta.claudeCode],
     ['Effort', meta.effort],
     ['Commit', meta.commit.slice(0, 7)],
-    ['Estimated cost', isMock ? 'None' : usd(total((run) => run.usd))],
+    ['Attempts not counted', discarded.length],
+    ['Estimated cost', isMock ? 'None' : `${isUnknown ? 'At least ' : ''}${usd(all.reduce((sum, run) => sum + (run.usd ?? 0), 0))}`],
   ]
   const notice = isMock
     ? '<strong>No model was called.</strong> The API was simulated and the answers were scripted. These numbers test the runner and say nothing about Claude or the skills.'
@@ -83,7 +85,7 @@ li .fail { display: inline-block; width: 36px; text-indent: 0 }
 ${overview(tasks.map((task) => runs.filter((run) => run.task === task)))}
 ${tasks.map((task) => section(runs.filter((run) => run.task === task), isMock)).join('\n')}
 <h2>How to read this</h2>
-<p>Score runs from 0 to 1 and comes from hidden checks that Claude can't see. A run that reaches its time or cost limit scores 0. For a task with several stages, it is the average of the stages, and a stage that wasn't reached scores 0. Context counts everything sent to the model over the whole session, including text read from the cache. Cost is an estimate made by Claude Code, not a bill.</p>
+<p>Score runs from 0 to 1 and comes from hidden checks that Claude can't see. A run that reaches its time or cost limit scores 0. For a task with several stages, it is the average of the stages, and a stage that wasn't reached scores 0. Context counts everything sent to the model over the whole session, including text read from the cache. Cost is an estimate made by Claude Code, not a bill. The second run of a pair can reuse a part of what the first one left in the cache, so these costs also depend on the order.</p>
 </body>
 </html>
 `

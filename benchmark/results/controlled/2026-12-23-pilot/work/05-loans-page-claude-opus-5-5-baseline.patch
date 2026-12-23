@@ -1,0 +1,307 @@
+diff --git a/styles/page.css b/styles/page.css
+index 1dc9e6e..9fabbe2 100644
+--- a/styles/page.css
++++ b/styles/page.css
+@@ -1,104 +1,253 @@
++/* Colours come from tokens.css. Tints are mixed from those tokens. */
++
++*,
++*::before,
++*::after {
++  box-sizing: border-box;
++}
++
+ body {
+   margin: 0;
+-  font-family: Arial, sans-serif;
+-  color: #333;
++  min-height: 100vh;
++  display: flex;
++  flex-direction: column;
++  background: var(--paper);
++  color: var(--ink);
++  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
++  font-size: 1rem;
++  line-height: 1.5;
++  -webkit-text-size-adjust: 100%;
++}
++
++a {
++  color: var(--harbour);
++  text-underline-offset: 0.2em;
++}
++
++a:hover {
++  color: var(--harbour-dark);
+ }
+ 
+-a, button {
+-  outline: none;
++/* Visible keyboard focus everywhere */
++a:focus-visible,
++button:focus-visible {
++  outline: 3px solid var(--harbour);
++  outline-offset: 2px;
++  border-radius: 4px;
+ }
+ 
++/* ---------- Header ---------- */
++
+ .top {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  justify-content: space-between;
++  gap: 0.25rem 1.5rem;
++  padding: 0.75rem max(1rem, calc((100% - 54rem) / 2));
+   background: var(--harbour);
+-  color: white;
+-  padding: 8px;
+-  height: 20px;
+-  width: 940px;
++  color: var(--surface);
++}
++
++.top b {
++  font-size: 1.125rem;
++  letter-spacing: 0.01em;
+ }
+ 
+ .links {
+-  float: right;
++  display: flex;
++  flex-wrap: wrap;
++  gap: 0.25rem;
++  margin-inline: -0.5rem;
+ }
+ 
+ .links a {
+-  color: #8fb3c1;
+-  font-size: 12px;
+-  margin-left: 6px;
++  display: inline-flex;
++  align-items: center;
++  min-height: 2.75rem;
++  padding: 0 0.5rem;
++  color: var(--surface);
++  font-size: 0.9375rem;
++  text-decoration: none;
++  border-radius: 4px;
++}
++
++.links a:hover {
++  color: var(--surface);
++  text-decoration: underline;
+ }
+ 
++.links a[href="index.html"] {
++  text-decoration: underline;
++  text-decoration-thickness: 2px;
++  text-underline-offset: 0.35em;
++}
++
++.top a:focus-visible {
++  outline-color: var(--surface);
++}
++
++/* ---------- Main ---------- */
++
+ .main {
+-  width: 900px;
+-  padding: 5px 10px;
++  flex: 1;
++  width: 100%;
++  max-width: 56rem;
++  margin: 0 auto;
++  padding: 2rem 1rem 2.5rem;
+ }
+ 
+ h1 {
+-  font-size: 18px;
++  margin: 0 0 0.5rem;
++  font-size: clamp(1.75rem, 1.4rem + 1.5vw, 2.25rem);
++  line-height: 1.2;
+ }
+ 
+ .intro {
+-  font-size: 13px;
+-  color: #999;
++  margin: 0 0 1.5rem;
++  color: var(--ink-soft);
++  font-size: 1.0625rem;
+ }
+ 
++/* ---------- Loan list ---------- */
++
+ .loans {
+-  list-style: none;
++  display: grid;
++  gap: 0.75rem;
++  margin: 0 0 1.5rem;
+   padding: 0;
++  list-style: none;
+ }
+ 
+ .loans li {
+-  border: 1px solid #ddd;
+-  padding: 4px;
+-  margin-bottom: 3px;
+-  position: relative;
+-  height: 52px;
++  display: grid;
++  grid-template-columns: auto minmax(0, 1fr) auto;
++  grid-template-areas:
++    "title  title  button"
++    "author author button"
++    "due    badge  button";
++  align-items: center;
++  gap: 0.125rem 0.75rem;
++  padding: 1rem 1.25rem;
++  background: var(--surface);
++  border: 1px solid var(--line);
++  border-radius: 8px;
++}
++
++.loans li:has(.badge) {
++  border-color: var(--alert);
++  box-shadow: inset 4px 0 0 var(--alert);
+ }
+ 
+ .title {
+-  font-size: 14px;
+-  white-space: nowrap;
+-  overflow: hidden;
+-  width: 420px;
++  grid-area: title;
++  min-width: 0;
++  font-size: 1.125rem;
++  font-weight: 600;
++  line-height: 1.35;
++  overflow-wrap: anywhere;
++  hyphens: auto;
+ }
+ 
+ .author {
+-  font-size: 11px;
+-  color: #aaa;
++  grid-area: author;
++  color: var(--ink-soft);
++  font-size: 0.9375rem;
+ }
+ 
+ .due {
+-  font-size: 11px;
++  grid-area: due;
++  margin-top: 0.375rem;
++  font-size: 0.9375rem;
+ }
+ 
+ .badge {
+-  position: absolute;
+-  left: 60px;
+-  top: 34px;
+-  font-size: 10px;
+-  background: #ffdddd;
+-  color: #ff6666;
++  grid-area: badge;
++  justify-self: start;
++  margin-top: 0.375rem;
++  padding: 0.125rem 0.5rem;
++  border-radius: 999px;
++  background: var(--alert);
++  background: color-mix(in srgb, var(--alert) 12%, var(--surface));
++  color: var(--alert);
++  font-size: 0.8125rem;
++  font-weight: 600;
++  white-space: nowrap;
+ }
+ 
+ .loans button {
+-  position: absolute;
+-  right: 5px;
+-  top: 5px;
+-  font-size: 10px;
+-  height: 18px;
+-  background: #eee;
+-  border: 1px solid #ccc;
++  grid-area: button;
++  align-self: center;
++  min-height: 2.75rem;
++  padding: 0 1.25rem;
++  background: var(--surface);
++  color: var(--harbour);
++  border: 1.5px solid var(--harbour);
++  border-radius: 6px;
++  font: inherit;
++  font-size: 0.9375rem;
++  font-weight: 600;
++  cursor: pointer;
++}
++
++.loans button:hover {
++  background: var(--harbour);
++  color: var(--surface);
+ }
+ 
++.loans button:active {
++  background: var(--harbour-dark);
++  border-color: var(--harbour-dark);
++  color: var(--surface);
++}
++
++/* ---------- Links and empty state ---------- */
++
+ .more {
+-  font-size: 11px;
++  display: inline-flex;
++  align-items: center;
++  min-height: 2.75rem;
++  font-weight: 600;
+ }
+ 
+ .nothing {
+-  color: #bbb;
+-  font-size: 12px;
++  margin-bottom: 1rem;
++  padding: 2rem 1.25rem;
++  background: var(--surface);
++  border: 1px dashed var(--line);
++  border-radius: 8px;
++  color: var(--ink-soft);
++  text-align: center;
+ }
+ 
++/* ---------- Footer ---------- */
++
+ .bottom {
+-  font-size: 10px;
+-  color: #aaa;
+-  padding: 10px;
++  padding: 1.25rem max(1rem, calc((100% - 54rem) / 2));
++  border-top: 1px solid var(--line);
++  color: var(--ink-soft);
++  font-size: 0.875rem;
++}
++
++/* ---------- Phones ---------- */
++
++@media (max-width: 34rem) {
++  .main {
++    padding-top: 1.5rem;
++  }
++
++  .loans li {
++    grid-template-columns: auto minmax(0, 1fr);
++    grid-template-areas:
++      "title  title"
++      "author author"
++      "due    badge"
++      "button button";
++    padding: 1rem;
++  }
++
++  .loans button {
++    width: 100%;
++    margin-top: 0.75rem;
++  }
+ }

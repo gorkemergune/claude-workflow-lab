@@ -2,7 +2,7 @@
 
 Short tasks don't show what happens when work goes on for hours: requirements change, an early shortcut causes a bug later, and a new session has to continue without the old conversation. This track tests that.
 
-**Status:** both tasks work in a rehearsal with a simulated model, on macOS only. No model has run them, and paid runs aren't approved. They are planned for the maintainer's Windows desktop.
+**Status:** both tasks work in a rehearsal with a simulated model, on macOS and in WSL2 on the maintainer's Windows desktop. No model has run them, and paid runs aren't approved.
 
 ## The tasks
 

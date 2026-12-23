@@ -18,6 +18,15 @@ const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n') // Gi
 const json = (file) => JSON.parse(read(file))
 const foldersIn = (folder) => (existsSync(folder) ? readdirSync(folder, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map(({ name }) => name).sort() : [])
 
+// The cost as if nothing had been in the cache at the start. The second run of a pair can
+// reuse a part of what the first one has paid for, so recorded costs depend on the order.
+const PRICES = Object.fromEntries(json(new URL('../../benchmark/plan.json', import.meta.url)).models.map(({ id, price }) => [id, price]))
+export function coldCost({ model, usd, tokens }) {
+  const cached = tokens.firstCached
+  if (typeof usd !== 'number' || typeof cached !== 'number' || !PRICES[model]) return null
+  return usd + (cached * (PRICES[model].cacheWrite - PRICES[model].cacheRead)) / 1e6
+}
+
 // All published runs of each track, in one form: { source, model, effort, arm, correct,
 // total, seconds, context, output, isUnrelated, loaded }. `isUnrelated` marks tasks that
 // fit none of our skills, and `loaded` counts those that loaded anyway. `correct` counts tasks, or stages of long tasks. A
@@ -44,6 +53,12 @@ export function readTracks(root) {
         output: run.tokens.output,
         isUnrelated: !run.stages && run.skill?.expected === null,
         loaded: run.skill?.loaded?.length ?? 0,
+        task: run.task,
+        score: run.score,
+        usd: run.usd ?? null,
+        cold: coldCost(run),
+        expected: run.skill?.expected ?? null,
+        isActivated: run.skill?.isActivated ?? false,
       }))
     })
   const verified = path.join(root, 'community-benchmarks/verified.json')
@@ -120,6 +135,85 @@ export function drawChart(groups, unit, theme) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14">\n${parts.join('\n')}\n</svg>\n`
 }
 
+// The two runs of each task and model, if there is exactly one for each condition. A larger
+// benchmark needs averages and intervals instead.
+export function pairs(runs) {
+  const groups = Object.values(Object.groupBy(runs, ({ task, model, effort }) => [modelName(model), task, effort].join('\n')))
+  const found = groups.map((own) => ['baseline', 'toolkit'].map((arm) => own.filter((run) => run.arm === arm)))
+  if (!found.length || found.some((sides) => sides.some((side) => side.length !== 1 || side[0].cold === null))) return []
+  return found.map(([[a], [b]]) => ({ a, b, task: a.task, name: modelName(a.model) })).sort((one, other) => one.name.localeCompare(other.name) || one.task.localeCompare(other.task))
+}
+
+// One row for each pair: a ring for A and a dot for B on a common scale. Both have the same
+// colour, so that none looks like the winner.
+export function drawCosts(all, theme) {
+  const { ink, soft, bar, track } = THEMES[theme]
+  const [width, left, right] = [480, 126, 368]
+  const step = [0.05, 0.1, 0.2, 0.5, 1, 2, 5].find((size) => Math.max(...all.flatMap(({ a, b }) => [a.cold, b.cold])) / size <= 4) ?? 10
+  const ticks = Array.from({ length: Math.ceil(Math.max(...all.flatMap(({ a, b }) => [a.cold, b.cold])) / step) + 1 }, (_, index) => index * step)
+  const at = (usd) => Math.round((left + ((right - left) * usd) / ticks.at(-1)) * 10) / 10
+  const money = (usd) => `$${usd.toFixed(2)}`
+  const marks = []
+  let y = 18
+  const text = (x, content, extra = '') => marks.push(`  <text x="${x}" y="${y}" ${extra}>${escape(content)}</text>`)
+  const ring = (x, height) => `  <circle cx="${x}" cy="${height}" r="5" fill="none" stroke="${bar}" stroke-width="2"/>`
+  const dot = (x, height) => `  <circle cx="${x}" cy="${height}" r="4" fill="${bar}"/>`
+  text(0, 'Estimated cost of each run, with an empty cache', `fill="${ink}" font-weight="600" font-size="16"`)
+  y += 24
+  text(0, 'One run for each mark, so a difference can be chance', `fill="${soft}"`)
+  y += 28
+  marks.push(ring(6, y - 5))
+  text(18, 'A  Claude Code', `fill="${ink}" xml:space="preserve"`)
+  marks.push(dot(140, y - 5))
+  text(152, 'B  With Workflow Lab', `fill="${ink}" xml:space="preserve"`)
+  text(width, 'A / B', `fill="${soft}" text-anchor="end"`)
+  const top = y + 10
+  let last
+  for (const { a, b, task, name } of all) {
+    if (name !== last) {
+      y += last ? 38 : 32
+      text(0, name, `fill="${soft}"`)
+      last = name
+    }
+    y += 24
+    text(0, task, `fill="${ink}"`)
+    marks.push(`  <path d="M${at(a.cold)} ${y - 5}H${at(b.cold)}" stroke="${track}" stroke-width="4"/>`, ring(at(a.cold), y - 5), dot(at(b.cold), y - 5))
+    text(width, `${money(a.cold)} / ${money(b.cold)}`, `fill="${ink}" text-anchor="end"`)
+  }
+  const bottom = y + 10
+  y += 28
+  for (const tick of ticks) text(at(tick), money(tick), `fill="${soft}" font-size="12" text-anchor="middle"`)
+  const lines = ticks.map((tick) => `  <path d="M${at(tick)} ${top}V${bottom}" stroke="${soft}" stroke-opacity="0.25"/>`)
+  const height = y + 6
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14">\n${[...lines, ...marks].join('\n')}\n</svg>\n`
+}
+
+// Every run of a small benchmark, so that nobody has to trust a summary.
+function everyRun(runs, id) {
+  const all = pairs(runs)
+  if (!all.length) return []
+  const both = (read) => ({ a, b }) => `${read(a)} / ${read(b)}`
+  const cells = [({ task }) => `\`${task}\``, ({ name }) => name, both(({ score }) => score.toFixed(2)), both(({ seconds }) => `${Math.round(seconds)} s`), both(({ output }) => Math.round(output).toLocaleString('en-US')), both(({ cold }) => `$${cold.toFixed(2)}`), ({ b }) => (b.expected ? `\`${b.expected}\`: ${b.isActivated ? 'yes' : 'no'}` : 'None fits')]
+  const describeCosts = all.map(({ a, b, task, name }) => `${name}, ${task}: $${a.cold.toFixed(2)} and $${b.cold.toFixed(2)}.`).join(' ')
+  return [
+    '',
+    `### ${TRACKS[id].name}: every run`,
+    '',
+    'Each cell shows A / B. There is one run for each, so a difference between two runs can be chance.',
+    '',
+    `Costs are estimates by Claude Code and not a bill. They are shown as if the cache had been empty at the start of every session, because the second run of a pair could reuse a part of what the first one had paid for. As recorded, all runs together cost $${runs.reduce((sum, { usd }) => sum + usd, 0).toFixed(2)}.`,
+    '',
+    '| Task | Model | Score | Time | Output tokens | Estimated cost | Skill loaded in B |',
+    '| :- | :- | -: | -: | -: | -: | :- |',
+    ...all.map((pair) => `| ${cells.map((cell) => cell(pair)).join(' | ')} |`),
+    '',
+    '<picture>',
+    `  <source media="(prefers-color-scheme: dark)" srcset="assets/results-${id}-cost-dark.svg">`,
+    `  <img src="assets/results-${id}-cost-light.svg" width="480" alt="${escape(`Estimated cost of each run with an empty cache, without and with Workflow Lab. ${describeCosts}`)}">`,
+    '</picture>',
+  ]
+}
+
 const describe = (groups) => groups.map(({ name, rows }) => `${name}: ${rows.map((row) => `${row.name} ${row.correct} of ${row.total}`).join(', ')}.`).join(' ')
 const sourcesOf = (runs) => [...new Set(runs.map(({ source }) => source))]
 
@@ -132,7 +226,7 @@ function readmeBlock(tracks) {
   }
   for (const [id, { name, unit }] of Object.entries(TRACKS)) {
     if (!tracks[id].length) continue
-    lines.push('', `**${name}.** ${NOTES[id]}`, '', '<picture>', `  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/results-${id}-dark.svg">`, `  <img src="docs/assets/results-${id}-light.svg" width="480" alt="${escape(`${capital(unit)} solved completely. ${describe(summarize(tracks[id]))}`)}">`, '</picture>')
+    lines.push('', `**${name}.** ${noteOn(tracks[id], id)}`, '', '<picture>', `  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/results-${id}-dark.svg">`, `  <img src="docs/assets/results-${id}-light.svg" width="480" alt="${escape(`${capital(unit)} solved completely. ${describe(summarize(tracks[id]))}`)}">`, '</picture>')
   }
   return lines.join('\n')
 }
@@ -143,6 +237,9 @@ const NOTES = {
   community: 'Runs by contributors. We have repeated the checks on the work, but not the runs.',
 }
 
+// If every condition solved everything, equal bars say more about the tasks than the skills.
+const noteOn = (runs, id) => (runs.every(({ correct, total }) => correct === total) ? `${NOTES[id]} Every run solved everything, so these ${TRACKS[id].unit} were too easy to tell the conditions apart.` : NOTES[id])
+
 function resultsPage(tracks) {
   const number = (value) => Math.round(value).toLocaleString('en-US')
   const lines = ['# Results', '', 'Written by `node scripts/results.mjs` from the published files. The three tracks are never combined, and neither are models. [How to read them](BENCHMARK.md#three-tracks)']
@@ -152,11 +249,12 @@ function resultsPage(tracks) {
       lines.push('No results yet.')
       continue
     }
-    lines.push(`${NOTES[id]} [Method](${path.posix.relative('docs', doc)})`)
+    lines.push(`${noteOn(tracks[id], id)} [Method](${path.posix.relative('docs', doc)})`)
     for (const group of summarize(tracks[id])) {
       lines.push('', `### ${name}: ${group.name}`, '', `| Condition | Solved completely | Median time | Median context | Median output |`, '| :- | -: | -: | -: | -: |')
       for (const row of group.rows) lines.push(`| ${row.letter}: ${row.name} | ${row.correct} of ${row.total} ${unit} | ${row.minutes.toFixed(1)} min | ${number(row.context)} tokens | ${number(row.output)} tokens |`)
     }
+    if (id === 'controlled') lines.push(...everyRun(tracks[id], id))
     lines.push(...withoutNeed(tracks[id].filter(({ isUnrelated }) => isUnrelated), name))
     lines.push('', 'Files:', '', ...sourcesOf(tracks[id]).map((source) => `- [${path.posix.basename(source)}](../${source})`))
   }
@@ -196,6 +294,8 @@ export function buildResults(root) {
   for (const [id, { unit }] of Object.entries(TRACKS)) {
     for (const theme of Object.keys(THEMES)) files[`docs/assets/results-${id}-${theme}.svg`] = tracks[id].length ? drawChart(summarize(tracks[id]), unit, theme) : null
   }
+  const costs = pairs(tracks.controlled)
+  for (const theme of Object.keys(THEMES)) files[`docs/assets/results-controlled-cost-${theme}.svg`] = costs.length ? drawCosts(costs, theme) : null
   return files
 }
 

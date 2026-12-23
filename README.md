@@ -32,13 +32,18 @@ The plugin is unreleased. Three separate tracks compare the same work with and w
 
 <!-- results:start -->
 
-No model has been evaluated with these skills yet.
-
 | Track | What it tests | Results |
 | :- | :- | :- |
-| [Controlled](docs/BENCHMARK.md) | One skill at a time, on short tasks | None yet |
+| [Controlled](docs/BENCHMARK.md) | One skill at a time, on short tasks | [1 published](docs/RESULTS.md#controlled) |
 | [Long-horizon](docs/LONG_HORIZON.md) | Projects that grow over six stages | None yet |
 | [Community](docs/COMMUNITY_BENCHMARK.md) | Eight small projects, run by contributors | None yet |
+
+**Controlled.** Our own runs. Until the full evaluation, they are too few to show whether the skills help. Every run solved everything, so these tasks were too easy to tell the conditions apart.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/results-controlled-dark.svg">
+  <img src="docs/assets/results-controlled-light.svg" width="480" alt="Tasks solved completely. Opus 5.5, medium effort: Claude Code 3 of 3, With Workflow Lab 3 of 3. Opus 5.6, medium effort: Claude Code 3 of 3, With Workflow Lab 3 of 3. Sonnet 5.5, medium effort: Claude Code 3 of 3, With Workflow Lab 3 of 3. Sonnet 5.6, medium effort: Claude Code 3 of 3, With Workflow Lab 3 of 3.">
+</picture>
 
 <!-- results:end -->
 

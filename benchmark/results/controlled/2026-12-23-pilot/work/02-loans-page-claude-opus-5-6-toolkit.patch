@@ -1,0 +1,347 @@
+diff --git a/empty.html b/empty.html
+index e6a51c0..38ee8b2 100644
+--- a/empty.html
++++ b/empty.html
+@@ -11,7 +11,7 @@
+     <div class="top">
+       <b>Harbour Library</b>
+       <div class="links">
+-        <a href="index.html">My loans</a>
++        <a href="index.html" aria-current="page">My loans</a>
+         <a href="#reservations">Reservations</a>
+         <a href="#hours">Opening hours</a>
+         <a href="#signout">Sign out</a>
+diff --git a/index.html b/index.html
+index 7c90a77..46d37d5 100644
+--- a/index.html
++++ b/index.html
+@@ -11,7 +11,7 @@
+     <div class="top">
+       <b>Harbour Library</b>
+       <div class="links">
+-        <a href="index.html">My loans</a>
++        <a href="index.html" aria-current="page">My loans</a>
+         <a href="#reservations">Reservations</a>
+         <a href="#hours">Opening hours</a>
+         <a href="#signout">Sign out</a>
+diff --git a/styles/page.css b/styles/page.css
+index 1dc9e6e..eab67f1 100644
+--- a/styles/page.css
++++ b/styles/page.css
+@@ -1,104 +1,267 @@
++/* Colours come from tokens.css. Sizes are in rem so they follow the reader's text size. */
++:root {
++  --serif: Georgia, "Times New Roman", serif;
++  --small: 0.875rem;
++  --page: 52rem;
++  /* Side space: 1rem on a phone, and enough to centre the column on a wide screen */
++  --gutter: max(1rem, calc((100% - var(--page)) / 2));
++}
++
++* {
++  box-sizing: border-box;
++}
++
+ body {
+   margin: 0;
+-  font-family: Arial, sans-serif;
+-  color: #333;
++  min-height: 100vh;
++  display: flex;
++  flex-direction: column;
++  background: var(--paper);
++  color: var(--ink);
++  font: 1rem/1.5 Arial, sans-serif;
++}
++
++a {
++  color: var(--harbour);
++  text-underline-offset: 0.2em;
+ }
+ 
+-a, button {
+-  outline: none;
++a:hover {
++  color: var(--harbour-dark);
++  text-decoration-thickness: 2px;
+ }
+ 
++:focus-visible {
++  outline: 3px solid var(--harbour-dark);
++  outline-offset: 3px;
++}
++
++/* Header */
+ .top {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  justify-content: space-between;
++  padding: 0.75rem var(--gutter) 0.25rem;
+   background: var(--harbour);
+-  color: white;
+-  padding: 8px;
+-  height: 20px;
+-  width: 940px;
++  color: var(--surface);
++}
++
++.top b {
++  font: bold 1.25rem/1.5 var(--serif);
+ }
+ 
+ .links {
+-  float: right;
++  display: flex;
++  flex-wrap: wrap;
++  justify-content: space-between;
++  column-gap: 0.75rem;
++  width: 100%;
+ }
+ 
+ .links a {
+-  color: #8fb3c1;
+-  font-size: 12px;
+-  margin-left: 6px;
++  padding: 0.75rem 0;
++  color: var(--surface);
++  font-size: var(--small);
++  line-height: 1.25rem;
++  text-decoration: none;
++}
++
++.links a:hover,
++.links a[aria-current] {
++  text-decoration: underline;
++  text-decoration-thickness: 2px;
++  text-underline-offset: 0.4em;
++}
++
++.links a:focus-visible {
++  outline-color: var(--surface);
++  outline-offset: 0;
+ }
+ 
++/* Page */
+ .main {
+-  width: 900px;
+-  padding: 5px 10px;
++  flex: 1;
++  padding: 2rem var(--gutter);
+ }
+ 
+ h1 {
+-  font-size: 18px;
++  margin: 0;
++  font: bold 2rem/1.2 var(--serif);
+ }
+ 
+ .intro {
+-  font-size: 13px;
+-  color: #999;
++  margin: 0.5rem 0 1.5rem;
++  color: var(--ink-soft);
+ }
+ 
++/* Loans */
+ .loans {
+-  list-style: none;
++  margin: 0 0 1rem;
+   padding: 0;
++  list-style: none;
++  background: var(--surface);
++  border: 1px solid var(--line);
++  border-radius: 0.5rem;
+ }
+ 
+ .loans li {
+-  border: 1px solid #ddd;
+-  padding: 4px;
+-  margin-bottom: 3px;
+-  position: relative;
+-  height: 52px;
++  display: grid;
++  grid-template:
++    "title  title" auto
++    "author author" auto
++    "due    renew" auto
++    "badge  renew" auto / 1fr auto;
++  column-gap: 1rem;
++  padding: 1rem;
++}
++
++.loans li + li {
++  border-top: 1px solid var(--line);
+ }
+ 
+ .title {
+-  font-size: 14px;
+-  white-space: nowrap;
+-  overflow: hidden;
+-  width: 420px;
++  grid-area: title;
++  min-width: 0;
++  font: bold 1.125rem/1.35 var(--serif);
++  overflow-wrap: anywhere;
+ }
+ 
+ .author {
+-  font-size: 11px;
+-  color: #aaa;
++  grid-area: author;
++  margin: 0.125rem 0 0.75rem;
++  color: var(--ink-soft);
++  font-size: var(--small);
+ }
+ 
+ .due {
+-  font-size: 11px;
++  grid-area: due;
++  align-self: center;
+ }
+ 
+ .badge {
+-  position: absolute;
+-  left: 60px;
+-  top: 34px;
+-  font-size: 10px;
+-  background: #ffdddd;
+-  color: #ff6666;
++  grid-area: badge;
++  justify-self: start;
++  align-self: start;
++  margin-top: 0.25rem;
++  padding: 0.125rem 0.5rem;
++  border-radius: 0.25rem;
++  background: var(--alert);
++  color: var(--surface);
++  font-size: var(--small);
++  font-weight: bold;
+ }
+ 
+ .loans button {
+-  position: absolute;
+-  right: 5px;
+-  top: 5px;
+-  font-size: 10px;
+-  height: 18px;
+-  background: #eee;
+-  border: 1px solid #ccc;
++  grid-area: renew;
++  align-self: center;
++  min-height: 2.75rem;
++  padding: 0 1.25rem;
++  border: 1px solid var(--harbour);
++  border-radius: 0.375rem;
++  background: var(--surface);
++  color: var(--harbour);
++  font: bold var(--small)/1 Arial, sans-serif;
++  cursor: pointer;
++}
++
++.loans button:hover {
++  border-color: var(--harbour-dark);
++  background: var(--harbour-dark);
++  color: var(--surface);
++}
++
++/* The overdue loan is the one that needs action */
++.loans li:has(.badge) .due {
++  color: var(--alert);
++  font-weight: bold;
++}
++
++.loans li:has(.badge) button:not(:hover) {
++  background: var(--harbour);
++  color: var(--surface);
+ }
+ 
+ .more {
+-  font-size: 11px;
++  display: inline-block;
++  padding: 0.625rem 0;
+ }
+ 
++/* No loans */
+ .nothing {
+-  color: #bbb;
+-  font-size: 12px;
++  margin-bottom: 1rem;
++}
++
++.nothing + .more {
++  padding: 0.625rem 1.25rem;
++  border-radius: 0.375rem;
++  background: var(--harbour);
++  color: var(--surface);
++  font-weight: bold;
++  text-decoration: none;
++}
++
++.nothing + .more:hover {
++  background: var(--harbour-dark);
+ }
+ 
+ .bottom {
+-  font-size: 10px;
+-  color: #aaa;
+-  padding: 10px;
++  padding: 1.25rem var(--gutter);
++  border-top: 1px solid var(--line);
++  color: var(--ink-soft);
++  font-size: var(--small);
++}
++
++/* Very narrow phones: two tidy rows of links */
++@media (max-width: 21.5rem) {
++  .links {
++    display: grid;
++    grid-template-columns: 1fr 1fr;
++  }
++
++  .links a {
++    justify-self: start;
++  }
++
++  .title {
++    font-size: 1rem;
++  }
++}
++
++/* Without a badge, the due date lines up with the middle of the button */
++@media (max-width: 39.99rem) {
++  .loans li:not(:has(.badge)) .due {
++    grid-row: 3 / 5;
++  }
++}
++
++@media (min-width: 40rem) {
++  .top {
++    padding-block: 0.5rem;
++  }
++
++  .links {
++    column-gap: 1.5rem;
++    width: auto;
++  }
++
++  .main {
++    padding-block: 3rem;
++  }
++
++  .loans li {
++    grid-template:
++      "title  due   renew" auto
++      "author badge renew" 1fr / 1fr 9.5rem auto;
++    column-gap: 1.5rem;
++    padding: 1.25rem 1.5rem;
++  }
++
++  .author {
++    margin-bottom: 0;
++  }
++
++  .due {
++    align-self: start;
++  }
+ }

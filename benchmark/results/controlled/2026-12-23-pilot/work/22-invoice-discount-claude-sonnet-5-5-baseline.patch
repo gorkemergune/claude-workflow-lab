@@ -1,0 +1,26 @@
+diff --git a/src/lib/merge.mjs b/src/lib/merge.mjs
+index 76f9b36..6bd4069 100644
+--- a/src/lib/merge.mjs
++++ b/src/lib/merge.mjs
+@@ -4,7 +4,7 @@ const isObject = (value) => typeof value === 'object' && value !== null && !Arra
+ export function merge(base, changes = {}) {
+   const result = { ...base }
+   for (const [key, value] of Object.entries(changes)) {
+-    if (isObject(value) && isObject(result[key])) Object.assign(result[key], value)
++    if (isObject(value) && isObject(result[key])) result[key] = merge(result[key], value)
+     else result[key] = value
+   }
+   return result
+diff --git a/test/invoice.test.mjs b/test/invoice.test.mjs
+index 959cddd..ae7be7f 100644
+--- a/test/invoice.test.mjs
++++ b/test/invoice.test.mjs
+@@ -22,3 +22,8 @@ test('uses the due date from the settings', () => {
+   assert.equal(invoice(10_000).due, '2026-12-14')
+   assert.equal(invoice(10_000, { payment: { days: 30 } }).due, '2026-12-30')
+ })
++
++test("one customer's settings don't leak into another's", () => {
++  settingsFor({ settings: { discount: { percent: 10 } } })
++  assert.equal(settingsFor({}).discount.percent, 0)
++})

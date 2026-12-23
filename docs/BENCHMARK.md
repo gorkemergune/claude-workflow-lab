@@ -1,6 +1,6 @@
 # Benchmark design
 
-**Status: ready, not started. All three tracks work with a simulated API. No model has been tested and there are no results.** Any future claim about performance must link to a [published result](RESULTS.md) that follows this document.
+**Status: the [pilot](#what-the-pilot-showed) of the controlled track is finished. It is too small to show whether the skills help. The other two tracks have run only with a simulated API.** Any claim about performance must link to a [published result](RESULTS.md) that follows this document.
 
 ## Three tracks
 
@@ -128,7 +128,7 @@ Every metric is reported for both arms of every model.
 | Protected files | The runner looks at them 20 times a second | Shows whether a session changed files that the user asked to leave alone, even if it restored them. Reported next to the score |
 | Identity | Start-up event and answers in the stream | Model ID, Claude Code version, commit, platform, Node.js version, and seed |
 
-A run that hits its budget or time limit scores 0. A run that ends in a service error is repeated, and the number of repeats is published.
+A run that hits its budget or time limit scores 0. A run is repeated if it ends in a service error, is interrupted, or fails because of the runner. The results list every such attempt with its reason and cost. If a cost isn't known, the spending limit counts the most that the run could have cost.
 
 ## Controlled conditions
 
@@ -144,6 +144,7 @@ All conditions of a task use the same setup. The plugins are the only difference
 | Permissions | One settings file and `--permission-mode dontAsk` for every run |
 | MCP servers | None, with `--strict-mcp-config` |
 | Tools | `Bash`, `Read`, `Edit`, `Write`, `Glob`, `Grep`, and `Skill`. No web tools and no subagents |
+| Background commands | Off, because Claude Code would wait for a forgotten program after the work is done |
 | Limits | The same budget and time limit for both arms of a task |
 | Starting files | The same files, one commit, and the same uncommitted changes. Their hash is recorded |
 | Order | Both arms of a pair run back to back, in random order from a published seed. Models take turns within a task |
@@ -182,7 +183,18 @@ Claude Code's documentation says that the sandbox isn't a security boundary. It 
 
 A paid run starts only if all of this is true: `pilot.approvedToRun` is `true` in `benchmark/plan.json`, a spending limit is given, there are no uncommitted changes, and it isn't running in CI. Before each run, the runner checks that the limit can't be passed even if the run uses its whole budget. A stopped pilot continues with `--resume <folder>`.
 
-It needs macOS, Linux, or WSL2, Node.js 22.15 or later, and Chrome, Chromium, or Edge. Linux also needs `bubblewrap` and `socat`, and Ubuntu needs an [AppArmor profile](https://code.claude.com/docs/en/sandbox-troubleshooting) for them. Node.js can't be unpacked directly into the home folder, because sessions can't read it. Set either `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`. The runner starts with an empty configuration, so it can't use an existing sign-in.
+It needs macOS, Linux, or WSL2, Node.js 22.15 or later, and Chrome, Chromium, or Edge. Linux also needs `bubblewrap` and `socat`, and Ubuntu needs an [AppArmor profile](https://code.claude.com/docs/en/sandbox-troubleshooting) for them. Node.js can't be unpacked directly into the home folder, because sessions can't read it. A paid run also needs a [sign-in](#sign-in).
+
+#### Sign-in
+
+On Linux and WSL2, `claude auth login` is enough. Every session has an empty configuration folder, [where Claude Code would look for the sign-in](https://code.claude.com/docs/en/authentication#credential-management), so the runner passes it on:
+
+- It reads the sign-in before every run, and stops if the access token could expire during that run.
+- It passes on only the access token, in a variable that the sandbox hides from shell commands. It never passes on or uses the refresh token, which works only once.
+- The isolation check tries to read the variable and the file, and nothing starts if it can.
+- If requests start to be billed as usage credits, it stops after that run.
+
+`CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` is used instead if it is set. This was checked with Claude Code 2.1.356.
 
 Results go to `benchmark/.runs/`, which Git ignores. Each folder contains `results.json`, a report page, the events of every session, and the final screenshots. Usernames, local paths, and the credential are removed.
 
@@ -210,7 +222,31 @@ For every task, the starting files score 0 and the reference solution scores 1. 
 
 The pilot is the only paid evaluation planned for now, and the first time any model runs these skills. If it leads to changes in a skill, its tasks become practice tasks and aren't scored later.
 
-The size is approved. Starting it still needs the maintainer's go-ahead, because it calls paid models.
+The maintainer approved it on 2026-12-23, with a limit of $25 in estimated cost.
+
+### What the pilot showed
+
+It ran on 2026-12-23. [Every run](RESULTS.md#controlled-every-run) · [Data](../benchmark/results/controlled/2026-12-23-pilot)
+
+| Measured | Result |
+| :- | :- |
+| Finished runs | 24 of 24, without errors or repeats |
+| Score | 1.00 in every run, with and without the toolkit |
+| Expected skill loaded | 10 of 12. `test-strength` didn't load on Opus 5.5 and Sonnet 5.5 |
+| Estimated cost | $5.09 for all runs. The plan expected $13.58 |
+| Time | 17 minutes for all runs |
+
+**What follows from it:** the runner, the isolation, and the grading work with real models, and the tasks are too easy for all four.
+
+**What doesn't follow:** that the toolkit helps, that it does no harm, or that two models are equally good. If everything is solved, none of these can be seen. Differences in cost and time come from single runs. They can be chance.
+
+**Checked afterwards:** all 24 results were graded again from the saved work, with the same scores. A second review of the recorded events, by another Claude session, came to the same measurements and found no access to hidden checks.
+
+**To fix before the next controlled runs:**
+
+- Harder tasks, which plain Claude Code sometimes fails. The hidden checks also missed real differences: a badge that sticks out of its card, and two reports that left out four other invoices with wrong due dates.
+- Compare costs as if the cache had been empty. The second run of a pair reused a part of what the first one had paid for. The results page now does this.
+- `test-strength` needs a description that also loads it on the 5.5 models.
 
 ## Full evaluation: not approved
 
@@ -319,6 +355,7 @@ It then writes the [results page](RESULTS.md) and the charts from the published 
 - Small, self-contained tasks don't represent long work in large codebases. The long-horizon track helps a little, with two projects.
 - The tasks are written by the same people who write the skills, which can favour the skills.
 - The hidden checks are public in this repository. Sessions can't open them, but a future model could have seen them in training.
+- The page checks don't notice elements that stick out of their container, and they misjudge text on gradients.
 - In `loans-page`, the project has its own screenshot script. The pilot therefore doesn't test the browser commands in `visual-polish`.
 - Rendered checks measure flaws, not beauty, and a few people choosing between screenshots don't represent every taste.
 - Public tasks can end up in training data. Results should record the date, and tasks need replacing over time.

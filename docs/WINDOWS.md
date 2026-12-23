@@ -2,7 +2,7 @@
 
 Claude Code's sandbox keeps the hidden checks out of reach. It works in WSL2, but [not on Windows itself](https://code.claude.com/docs/en/sandboxing), so everything below runs in Ubuntu inside Windows. An ordinary computer is enough.
 
-**Status:** our automatic checks rehearse on Ubuntu with the same installer for Claude Code. Nobody has tried it inside WSL2 yet, so please report what doesn't work.
+**Status:** all rehearsals pass in WSL2 on Windows 11, with Ubuntu 26.04 and Claude Code 2.1.356. Please report what doesn't work.
 
 ## 1. Install Ubuntu
 
@@ -12,7 +12,7 @@ In PowerShell **as an administrator**:
 wsl --install -d Ubuntu
 ```
 
-Restart if Windows asks for it, open **Ubuntu** from the Start menu, and choose a user name and password. `wsl -l -v` in PowerShell should show version 2.
+Restart if Windows asks for it, open **Ubuntu** from the Start menu, and choose a user name and password. Sessions can see the user name, and results leave it out, so take one that isn't a word, such as `dev7`. `wsl -l -v` in PowerShell should show version 2.
 
 **Recommended** if you use this Ubuntu for nothing else: cut its connection to your Windows files and programs. In Ubuntu:
 
@@ -73,11 +73,13 @@ Everything is ready if every line under **Isolation** shows `[✓]` and every sc
 
 **This costs money.** The controlled and long-horizon tracks refuse to start until the maintainer has approved them in `benchmark/plan.json`. Get the approved version with `git pull`, because a paid run needs a folder without changes of its own.
 
-First, a token. `claude setup-token` makes one for a Claude subscription, on this or any other computer. `ANTHROPIC_API_KEY` works too, but set only one of them.
+First, sign in with your Claude subscription. If no browser opens, open the link that it prints.
 
 ```bash
-read -rs CLAUDE_CODE_OAUTH_TOKEN && export CLAUDE_CODE_OAUTH_TOKEN   # paste the token, then press Enter
+claude auth login
 ```
+
+The runner reads the sign-in before every run and passes on only its access token, which lasts for hours. [Sessions can't see it](BENCHMARK.md#sign-in). If your plan's own usage runs out, the runner stops. To be sure that nothing is billed on top of your plan, turn off usage credits in [your settings](https://claude.ai/settings/usage).
 
 Then choose **one** track. Without `--paid`, the last two commands show the plan and its limits, and `node benchmark/run.mjs` does so for the first.
 

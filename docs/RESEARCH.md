@@ -199,7 +199,7 @@ The descriptions come from the marketplace listing, plus the first part of the `
 
 These points are assumptions until the milestone shown in [ROADMAP.md](ROADMAP.md).
 
-- Whether the skills load at the right time, and whether Claude follows them as intended. No model has run them. (M3)
+- Whether the skills load at the right time, and whether Claude follows them as intended. The [pilot](BENCHMARK.md#what-the-pilot-showed) gives only a first impression. (M4)
 - The browser commands in `visual-polish` on Linux and Windows. They were tested only on macOS. (M3)
 - Whether `claude plugin eval --json` includes token counts. (M4)
 - `--max-turns` is documented but doesn't appear in `claude --help` for 2.1.352. The runner uses `--max-budget-usd` and a time limit instead.

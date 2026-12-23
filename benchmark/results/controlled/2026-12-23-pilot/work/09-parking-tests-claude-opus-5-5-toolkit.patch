@@ -1,0 +1,256 @@
+diff --git a/test/parking.test.mjs b/test/parking.test.mjs
+new file mode 100644
+index 0000000..82168cc
+--- /dev/null
++++ b/test/parking.test.mjs
+@@ -0,0 +1,250 @@
++import { describe, test, afterEach } from 'node:test'
++import assert from 'node:assert/strict'
++import { parkingFee, PRICES } from '../src/parking.mjs'
++
++// Reference times. 2026-01-05 is a Monday, 2026-01-03 a Saturday (UTC).
++const WEEKDAY = '2026-01-05T08:00:00Z'
++const SATURDAY = '2026-01-03T08:00:00Z'
++const SUNDAY = '2026-01-04T08:00:00Z'
++
++/** Exit time `minutes` (may be fractional) after `entry`. */
++function after(entry, minutes) {
++  return new Date(new Date(entry).getTime() + minutes * 60_000).toISOString()
++}
++
++function feeFor(minutes, options = {}) {
++  const entry = options.entry ?? WEEKDAY
++  return parkingFee({ ...options, entry, exit: after(entry, minutes) })
++}
++
++// ---------------------------------------------------------------------------
++// The current price list. These are the numbers you change on purpose: when
++// the January prices go in, update this block (and the README) and nothing
++// else should need touching. If one of these fails unexpectedly, a price was
++// changed by accident.
++// ---------------------------------------------------------------------------
++describe('current price list', () => {
++  test('PRICES has the expected values', () => {
++    assert.deepEqual(PRICES, {
++      freeMinutes: 30,
++      hour: 300,
++      dayMaximum: 2400,
++      lostTicket: 4000,
++      chargingDiscount: 20,
++    })
++  })
++
++  test('concrete fees at current prices', () => {
++    assert.equal(feeFor(30), 0)
++    assert.equal(feeFor(31), 300)
++    assert.equal(feeFor(90), 600)
++    assert.equal(feeFor(7 * 60), 2100)
++    assert.equal(feeFor(8 * 60), 2400)
++    assert.equal(feeFor(12 * 60), 2400)
++    assert.equal(feeFor(24 * 60 + 61), 3000)
++    assert.equal(feeFor(90, { isCharging: true }), 480)
++    assert.equal(feeFor(10, { hasLostTicket: true }), 4000)
++  })
++})
++
++// ---------------------------------------------------------------------------
++// The rules from the README, written in terms of PRICES so they keep checking
++// the logic after the prices change.
++// ---------------------------------------------------------------------------
++describe('free period', () => {
++  test('a stay of zero minutes is free', () => {
++    assert.equal(feeFor(0), 0)
++  })
++
++  test('a stay of exactly the free minutes is free', () => {
++    assert.equal(feeFor(PRICES.freeMinutes), 0)
++  })
++
++  test('one second over the free period is charged as a started minute', () => {
++    assert.equal(feeFor(PRICES.freeMinutes + 1 / 60), PRICES.hour)
++  })
++
++  test('once over the free period the whole stay is charged, including the free minutes', () => {
++    // 61 minutes = two started hours, not "31 charged minutes = one hour".
++    assert.equal(feeFor(61), 2 * PRICES.hour)
++  })
++})
++
++describe('hourly rate', () => {
++  test('each started hour costs one hourly rate', () => {
++    assert.equal(feeFor(60), PRICES.hour)
++    assert.equal(feeFor(60 + 1 / 60), 2 * PRICES.hour)
++    assert.equal(feeFor(120), 2 * PRICES.hour)
++    assert.equal(feeFor(121), 3 * PRICES.hour)
++  })
++
++  test('the fee for one day never exceeds the daily maximum', () => {
++    for (let minutes = PRICES.freeMinutes + 1; minutes <= 24 * 60; minutes += 7) {
++      const fee = feeFor(minutes)
++      assert.ok(fee <= PRICES.dayMaximum, `${minutes} min costs ${fee}`)
++    }
++  })
++
++  test('a long stay within one day costs the daily maximum', () => {
++    assert.equal(feeFor(23 * 60 + 59), PRICES.dayMaximum)
++  })
++
++  test('the fee never goes down as the stay gets longer', () => {
++    let previous = 0
++    for (let minutes = 0; minutes <= 3 * 24 * 60; minutes += 1) {
++      const fee = feeFor(minutes)
++      assert.ok(fee >= previous, `${minutes} min costs ${fee}, less than ${previous}`)
++      previous = fee
++    }
++  })
++})
++
++describe('multi-day stays', () => {
++  test('exactly 24 hours costs one daily maximum', () => {
++    assert.equal(feeFor(24 * 60), PRICES.dayMaximum)
++  })
++
++  test('a new day starts 24 hours after entry, not at midnight', () => {
++    // 23:00 to 22:00 the next day crosses midnight but is under 24 hours.
++    const entry = '2026-01-05T23:00:00Z'
++    assert.equal(parkingFee({ entry, exit: '2026-01-06T22:00:00Z' }), PRICES.dayMaximum)
++  })
++
++  test('one minute into the second day adds one hourly rate', () => {
++    assert.equal(feeFor(24 * 60 + 1), PRICES.dayMaximum + PRICES.hour)
++  })
++
++  test('the daily maximum applies to each day separately', () => {
++    assert.equal(feeFor(2 * 24 * 60 + 23 * 60), 3 * PRICES.dayMaximum)
++    assert.equal(feeFor(3 * 24 * 60), 3 * PRICES.dayMaximum)
++  })
++
++  test('the free period does not apply again on later days', () => {
++    assert.equal(feeFor(24 * 60 + 10), PRICES.dayMaximum + PRICES.hour)
++  })
++})
++
++describe('charging discount', () => {
++  const discounted = (fee) => Math.floor((fee * (100 - PRICES.chargingDiscount)) / 100)
++
++  test('charging cars get the discount on the hourly fee', () => {
++    assert.equal(feeFor(61, { isCharging: true }), discounted(2 * PRICES.hour))
++    assert.ok(feeFor(61, { isCharging: true }) < feeFor(61))
++  })
++
++  test('the discount applies to the capped and multi-day fee', () => {
++    assert.equal(feeFor(24 * 60 + 61, { isCharging: true }), discounted(PRICES.dayMaximum + 2 * PRICES.hour))
++  })
++
++  test('charging inside the free period is still free', () => {
++    assert.equal(feeFor(PRICES.freeMinutes, { isCharging: true }), 0)
++  })
++
++  test('no discount when not charging', () => {
++    assert.equal(feeFor(61, { isCharging: false }), 2 * PRICES.hour)
++  })
++
++  describe('rounding', () => {
++    const saved = { ...PRICES }
++    afterEach(() => Object.assign(PRICES, saved))
++
++    test('discounted fees are rounded down to full cents', () => {
++      // Current prices divide evenly, so use prices that leave a remainder.
++      PRICES.hour = 333 // 333 * 0.8 = 266.4
++      assert.equal(feeFor(31, { isCharging: true }), 266)
++
++      PRICES.hour = 299 // 299 * 0.8 = 239.2; 2 hours: 478.4
++      assert.equal(feeFor(61, { isCharging: true }), 478)
++
++      PRICES.hour = 300
++      PRICES.chargingDiscount = 15 // 300 * 0.85 = 255; 3 hours: 765
++      assert.equal(feeFor(121, { isCharging: true }), 765)
++      PRICES.chargingDiscount = 33 // 300 * 0.67 = 201
++      assert.equal(feeFor(31, { isCharging: true }), 201)
++      PRICES.hour = 301 // 301 * 0.67 = 201.67
++      assert.equal(feeFor(31, { isCharging: true }), 201)
++    })
++  })
++})
++
++describe('lost ticket', () => {
++  test('costs the lost-ticket price whatever the length of the stay', () => {
++    assert.equal(feeFor(0, { hasLostTicket: true }), PRICES.lostTicket)
++    assert.equal(feeFor(10, { hasLostTicket: true }), PRICES.lostTicket)
++    assert.equal(feeFor(5 * 60, { hasLostTicket: true }), PRICES.lostTicket)
++    assert.equal(feeFor(10 * 24 * 60, { hasLostTicket: true }), PRICES.lostTicket)
++  })
++
++  test('gets no charging discount', () => {
++    assert.equal(feeFor(60, { hasLostTicket: true, isCharging: true }), PRICES.lostTicket)
++  })
++
++  test('members pay it too, even on weekends', () => {
++    assert.equal(feeFor(60, { hasLostTicket: true, isMember: true }), PRICES.lostTicket)
++    assert.equal(feeFor(60, { hasLostTicket: true, isMember: true, entry: SATURDAY }), PRICES.lostTicket)
++  })
++})
++
++describe('members', () => {
++  test('park for free when they enter on Saturday or Sunday', () => {
++    assert.equal(feeFor(5 * 60, { isMember: true, entry: SATURDAY }), 0)
++    assert.equal(feeFor(5 * 60, { isMember: true, entry: SUNDAY }), 0)
++  })
++
++  test('the day of entry counts, even if they leave on a weekday', () => {
++    assert.equal(feeFor(3 * 24 * 60, { isMember: true, entry: SUNDAY }), 0)
++  })
++
++  test('pay normally when they enter on a weekday, even if they leave on a weekend', () => {
++    const friday = '2026-01-02T20:00:00Z'
++    assert.equal(feeFor(24 * 60, { isMember: true, entry: friday }), PRICES.dayMaximum)
++    assert.equal(feeFor(61, { isMember: true }), 2 * PRICES.hour)
++  })
++
++  test('non-members pay on weekends', () => {
++    assert.equal(feeFor(61, { entry: SATURDAY }), 2 * PRICES.hour)
++  })
++
++  test('the weekend is decided in UTC', (t) => {
++    // Run in a far-off local timezone so a mix-up with local time shows up
++    // even on machines set to UTC.
++    const savedTz = process.env.TZ
++    t.after(() => {
++      if (savedTz === undefined) delete process.env.TZ
++      else process.env.TZ = savedTz
++    })
++    process.env.TZ = 'Pacific/Kiritimati' // UTC+14
++
++    // Saturday 00:30 in UTC+2 is still Friday 22:30 UTC: not free.
++    assert.equal(
++      parkingFee({ entry: '2026-01-03T00:30:00+02:00', exit: '2026-01-03T02:00:00+02:00', isMember: true }),
++      2 * PRICES.hour,
++    )
++    // Sunday 23:30 in UTC-2 is already Monday 01:30 UTC: not free.
++    assert.equal(
++      parkingFee({ entry: '2026-01-04T23:30:00-02:00', exit: '2026-01-05T01:00:00-02:00', isMember: true }),
++      2 * PRICES.hour,
++    )
++    // Monday 00:30 in UTC+2 is still Sunday 22:30 UTC: free.
++    assert.equal(
++      parkingFee({ entry: '2026-01-05T00:30:00+02:00', exit: '2026-01-05T05:00:00+02:00', isMember: true }),
++      0,
++    )
++  })
++})
++
++describe('input validation', () => {
++  test('rejects a stay that ends before it starts', () => {
++    assert.throws(() => feeFor(-1), RangeError)
++  })
++
++  test('rejects a stay that ends before it starts, even with a lost ticket', () => {
++    assert.throws(() => feeFor(-1, { hasLostTicket: true }), RangeError)
++  })
++
++  test('rejects dates it cannot read', () => {
++    assert.throws(() => parkingFee({ entry: 'yesterday', exit: WEEKDAY }), TypeError)
++    assert.throws(() => parkingFee({ entry: WEEKDAY, exit: 'not a date' }), TypeError)
++    assert.throws(() => parkingFee({ entry: WEEKDAY, exit: undefined }), TypeError)
++  })
++})

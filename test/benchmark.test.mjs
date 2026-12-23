@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
@@ -9,14 +9,16 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { findBrowser, openBrowser } from '../benchmark/lib/browser.mjs'
 import { hashSkill, pluginsOf } from '../benchmark/lib/conditions.mjs'
+import { readCredential } from '../benchmark/lib/credential.mjs'
 import { gradeTask, measureCoverage, readTask, runChecks, scoreChecks, scoreStage } from '../benchmark/lib/grading.mjs'
 import { assertCleanStart, assertNothingSeen, hiddenLines } from '../benchmark/lib/leaks.mjs'
 import { startMockApi } from '../benchmark/lib/mock-api.mjs'
+import { sidewaysScroll } from '../benchmark/lib/page-checks.mjs'
 import { applyPatch, createPatch } from '../benchmark/lib/patch.mjs'
 import { createGroups, createRuns, estimatePilot, seededRandom, shuffle } from '../benchmark/lib/plan.mjs'
 import { report } from '../benchmark/lib/report.mjs'
 import { prepareReview, readReview } from '../benchmark/lib/review.mjs'
-import { addUp } from '../benchmark/lib/runner.mjs'
+import { addUp, setAside, spentSoFar } from '../benchmark/lib/runner.mjs'
 import { showsNothingFrom } from '../benchmark/lib/scripted.mjs'
 import { readRequest } from '../benchmark/lib/screenshots.mjs'
 import { command, copyOriginal, redact, settings, watchFiles } from '../benchmark/lib/session.mjs'
@@ -116,6 +118,55 @@ describe('session', () => {
     const text = redact(`key-123 in ${temp}/x and ${benchmark}`, { base: temp }, ['key-123'])
     assert.equal(text.replaceAll('\\', '/'), '<credential> in <session>/x and <repository>/benchmark/')
   })
+  test('removes a user name only where it stands alone', () => {
+    const clean = (text) => redact(text, { base: temp }, [], 'ben')
+    assert.equal(clean('/srv/ben/x, ben@host, ben-pc, "ben"'), '/srv/<user>/x, <user>@host, <user>-pc, "<user>"')
+    assert.equal(clean('benchmark, bent, 3ben'), 'benchmark, bent, 3ben')
+    assert.equal(clean(JSON.stringify('whoami\nben\n')), JSON.stringify('whoami\n<user>\n'))
+    const patch = '--- /dev/null\n+++ b/dev/x\nls 2>/dev/null; echo dev'
+    assert.equal(redact(patch, { base: temp }, [], 'dev'), '--- /dev/null\n+++ b/<user>/x\nls 2>/dev/null; echo <user>')
+  })
+})
+
+describe('credential', () => {
+  const now = Date.parse('2030-01-15T10:00:00Z')
+  const read = (signIn, options) => {
+    const file = path.join(temp, 'sign-in.json')
+    if (signIn) writeFileSync(file, JSON.stringify({ claudeAiOauth: { accessToken: 'access', refreshToken: 'refresh', expiresAt: now + 60 * 60_000, scopes: ['user:inference'], subscriptionType: 'max', ...signIn } }))
+    return readCredential({ env: {}, file, now, ...options })
+  }
+  test('passes on only the access token of a sign-in', () => assert.deepEqual(read({}, { minutes: 60 }), { CLAUDE_CODE_OAUTH_TOKEN: 'access' }))
+  test('stops if there is no sign-in, or one that could end during a run', () => {
+    assert.throws(() => read(null), /sign in with/)
+    assert.throws(() => read({}, { minutes: 61 }), /valid for 60 more minutes/)
+    assert.throws(() => read({ expiresAt: undefined }), /valid for/)
+  })
+  test('never pays through a sign-in without a subscription', () => {
+    assert.throws(() => read({ subscriptionType: null }), /Claude subscription/)
+    assert.throws(() => read({ scopes: ['org:create_api_key'] }), /Claude subscription/)
+  })
+  test('prefers a variable, but refuses two', () => {
+    assert.deepEqual(read({}, { env: { CLAUDE_CODE_OAUTH_TOKEN: 'mine' } }), { CLAUDE_CODE_OAUTH_TOKEN: 'mine' })
+    assert.throws(() => read({}, { env: { CLAUDE_CODE_OAUTH_TOKEN: 'mine', ANTHROPIC_API_KEY: 'key' } }), /only one/)
+  })
+})
+
+describe('attempts that do not count', () => {
+  test('keep their cost and files, also when a run fails twice', () => {
+    const [run, next] = [{ id: '01-a-toolkit', task: 'a' }, { id: '02-a-baseline', task: 'a' }]
+    const results = { runs: [{ ...next, usd: 0.5 }], discarded: [] }
+    for (const usd of [0.25, null]) {
+      results.active = run
+      mkdirSync(path.join(temp, run.id))
+      for (const name of [`${run.id}.jsonl`, `${run.id}-stage-1.jsonl`, `${next.id}.jsonl`]) writeFileSync(path.join(temp, name), String(usd))
+      setAside(temp, results, run, { outcome: 'interrupted', usd, message: null })
+    }
+    assert.equal(results.active, undefined)
+    assert.deepEqual(readdirSync(temp).sort(), [`${next.id}.jsonl`, 'discarded'])
+    assert.deepEqual(readdirSync(path.join(temp, 'discarded', `${run.id}-1`)).sort(), [run.id, `${run.id}-stage-1.jsonl`, `${run.id}.jsonl`].sort())
+    assert.equal(readFileSync(path.join(temp, results.discarded[1].files, `${run.id}.jsonl`), 'utf8'), 'null')
+    assert.equal(spentSoFar(results, [{ id: 'a', maxUsd: 2 }]), 0.5 + 0.25 + 2, 'an unknown cost counts with the whole limit')
+  })
 })
 
 describe('measurements', () => {
@@ -127,7 +178,7 @@ describe('measurements', () => {
   test('counts tokens over all models and each tool call once', () => {
     const call = answer('t1', 'Bash', {})
     const { tokens, toolCalls, usd } = measured(start, call, call, answer('t2', 'Read', {}), result)
-    assert.deepEqual(tokens, { input: 11, cacheWrite: 4, cacheRead: 3, output: 2, firstRequest: 100 })
+    assert.deepEqual(tokens, { input: 11, cacheWrite: 4, cacheRead: 3, output: 2, firstRequest: 100, firstCached: 5 })
     assert.deepEqual([toolCalls, usd], [{ total: 2, byTool: { Bash: 1, Read: 1 } }, 0.5])
   })
   test('uses the last result, because its totals include earlier ones', () => {
@@ -138,12 +189,29 @@ describe('measurements', () => {
     const { skill } = measured(start, answer('t1', 'Skill', { skill: 'verify' }), answer('t2', 'Skill', { skill: 'workflow-lab:math-check' }), result)
     assert.deepEqual(skill, { expected: 'root-cause', loaded: ['math-check'], isActivated: false, others: ['verify'] })
     assert.ok(measured(start, answer('t1', 'Skill', { skill: 'workflow-lab:root-cause' }), result).skill.isActivated)
+    assert.ok(measured(start, answer('t1', 'Skill', { skill: 'root-cause' }), result).skill.isActivated, 'without the name of the plugin')
+    assert.deepEqual(measured({ ...start, skills: ['root-cause'] }, answer('t1', 'Skill', { skill: 'root-cause' }), result).skill.loaded, [], "a project's own skill with the same name")
   })
   test('recognises how a session ended', () => {
     assert.equal(measured(start, result).outcome, 'completed')
     assert.equal(measured(start, { ...result, subtype: 'error_max_budget_usd', is_error: true }).outcome, 'budget')
     assert.equal(measured(start, { ...result, is_error: true }).outcome, 'service-error')
     assert.equal(measured(start).outcome, 'no-result')
+    assert.equal(measured(start).usd, null, 'an unknown cost is not zero')
+    const failed = { ...answer('t1', 'Bash', {}), error: 'max_output_tokens' }
+    assert.equal(measured(start, failed, answer('t2', 'Bash', {}), result).outcome, 'completed', 'it recovered')
+    assert.equal(measured(start, answer('t2', 'Bash', {}), failed, result).outcome, 'service-error')
+  })
+  test("tells a session that ran out of time from a service that didn't answer", () => {
+    const ended = (...events) => measure(events, { model: 'model-a', skill: null, isTimeout: true }).outcome
+    const retry = { type: 'system', subtype: 'api_retry' }
+    assert.equal(ended(start, retry, answer('t1', 'Bash', {}), result), 'timeout')
+    assert.equal(ended(start, answer('t1', 'Bash', {}), retry, { type: 'user', message: { content: [] } }), 'service-error')
+  })
+  test('notices when requests are billed as usage credits', () => {
+    const limit = (info) => ({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', ...info } })
+    assert.equal(measured(start, limit({ isUsingOverage: false }), result).usedCredits, false)
+    assert.equal(measured(start, limit({ isUsingOverage: true }), result).usedCredits, true)
   })
   test('compares conditions without the plugin', () => {
     const baseline = { ...start, skills: ['verify'], plugins: [], tools: ['Bash', 'Read'] }
@@ -397,6 +465,18 @@ test('in another program', () => assert.equal(execFileSync(process.execPath, [fi
       await browser.close()
       server.close()
       server.closeAllConnections()
+    }
+  })
+  test('measures a page the same way before and after a picture', { skip: !findBrowser() && 'needs a browser' }, async () => {
+    write('project/index.html', '<!doctype html><style>body { margin: 0 } div { width: 318px; height: 3000px }</style><div>Tall, so it has a scrollbar</div>')
+    const browser = await openBrowser(project())
+    try {
+      const view = await browser.openPage('index.html', { width: 320, height: 900 })
+      assert.deepEqual(await view.evaluate(sidewaysScroll), [])
+      await view.screenshot()
+      assert.deepEqual(await view.evaluate(sidewaysScroll), [])
+    } finally {
+      await browser.close()
     }
   })
   test('measures coverage, with files that no test loads', (context) => {
