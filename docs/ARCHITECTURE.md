@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** approved by the maintainer on 2026-12-22. The foundation (M1) and the six skills (M2) are built. The runner and the tasks of all three benchmark tracks work with a simulated API. No model has run the skills yet. The evidence behind each decision is in [RESEARCH.md](RESEARCH.md).
+**Status:** approved by the maintainer on 2026-12-22. The foundation (M1) and the six skills (M2) are built. The runner and the tasks of all three benchmark tracks work with a simulated API, and the [24-run pilot](BENCHMARK.md#what-the-pilot-showed) ran with real models. It is too small to show whether the skills help. The evidence behind each decision is in [RESEARCH.md](RESEARCH.md).
 
 ## Overview
 
@@ -152,8 +152,8 @@ The toolkit has no model setting and names no model in its skills. The models to
 
 | Model | Status |
 | :- | :- |
-| Claude Opus 5.6, Claude Opus 5.5 | In the first evaluation. Not tested yet |
-| Claude Sonnet 5.6, Claude Sonnet 5.5 | In the first evaluation. Not tested yet |
+| Claude Opus 5.6, Claude Opus 5.5 | In the first evaluation. Used in the pilot |
+| Claude Sonnet 5.6, Claude Sonnet 5.5 | In the first evaluation. Used in the pilot |
 | Claude Fable models | Not in the first evaluation, because the maintainer has no access |
 | Any other model | Not planned |
 
@@ -202,7 +202,8 @@ CI runs everything that doesn't call a model, once for each update of a pull req
 
 | Risk | Likelihood | Effect | Response |
 | :- | :- | :- | :- |
-| The skills have never been run with a model | Certain, until the pilot | Unclear or badly worded instructions | Treat the pilot as the first real test, and expect changes after it |
+| The skills have run with a model only in the pilot | Certain | Unclear or badly worded instructions | Read what the pilot sessions did, and expect changes |
+| The tasks are too easy to show a difference | Certain for the three pilot tasks | A benchmark that can't answer its question | Make them harder until plain Claude Code sometimes fails |
 | A skill gives no measurable benefit | High | Fewer skills ship | Accept it and publish the result |
 | The full evaluation costs too much | High | Fewer models, tasks, or trials | Measure cost in the 24-run pilot, then choose a size |
 | Visual quality is hard to grade | High | Unclear result for a core skill | Combine rendered checks with blind human choices |

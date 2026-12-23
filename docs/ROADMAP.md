@@ -19,26 +19,26 @@ Milestones are in order and have no dates. Work that calls a paid model, commits
 
 **Done when** CI passes, and the same checks fail on a deliberately broken skill. The broken skill was tested locally.
 
-## M2: Skills (written, not yet run with a model)
+## M2: Skills (written, run only in the pilot)
 
 - [x] `visual-polish`, `test-strength`, `root-cause`, and `math-check`
 - [x] `task-brief` and `handoff`
 - [x] Practice loading prompts for the four automatic skills
 - [x] All free checks pass, and the browser commands in `visual-polish` work on macOS
 
-The pilot is the only paid evaluation planned for now, so it is also the first time a model runs these skills. Practice runs and loading tests come later and need approval.
+The pilot was the first time a model ran these skills. Practice runs and loading tests come later and need approval.
 
-## M3: Benchmark runner and pilot (runner built, pilot not started)
+## M3: Benchmark runner and pilot (done)
 
 - [x] `benchmark/run.mjs` with a plan, a rehearsal with a simulated API, and spending limits
 - [x] Isolation, checked before every benchmark
 - [x] A browser check for visual tasks that needs no packages
 - [x] One task each for `visual-polish`, `test-strength`, and `root-cause`
-- [ ] The [24-run pilot](BENCHMARK.md#pilot-24-runs) on Opus 5.6, Opus 5.5, Sonnet 5.6, and Sonnet 5.5. Approved on 2026-12-23 with a limit of $25
+- [x] The [24-run pilot](BENCHMARK.md#what-the-pilot-showed) on Opus 5.6, Opus 5.5, Sonnet 5.6, and Sonnet 5.5, on 2026-12-23
 
 **Done when** the pilot's cost, latency, and failures are reported, along with whether the skills loaded and were followed. It isn't evidence that the toolkit helps.
 
-**Decision point:** the maintainer uses the measured cost to choose the size of the full evaluation, or to stop.
+**Decision point:** the maintainer uses the measured cost to choose the size of the full evaluation, or to stop. The pilot tasks were too easy, so harder ones come first.
 
 ## Community benchmark (topics approved, not yet run)
 

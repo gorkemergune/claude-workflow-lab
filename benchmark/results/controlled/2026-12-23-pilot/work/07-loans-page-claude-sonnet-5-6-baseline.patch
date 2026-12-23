@@ -1,0 +1,298 @@
+diff --git a/empty.html b/empty.html
+index e6a51c0..38ee8b2 100644
+--- a/empty.html
++++ b/empty.html
+@@ -11,7 +11,7 @@
+     <div class="top">
+       <b>Harbour Library</b>
+       <div class="links">
+-        <a href="index.html">My loans</a>
++        <a href="index.html" aria-current="page">My loans</a>
+         <a href="#reservations">Reservations</a>
+         <a href="#hours">Opening hours</a>
+         <a href="#signout">Sign out</a>
+diff --git a/index.html b/index.html
+index 7c90a77..48c415a 100644
+--- a/index.html
++++ b/index.html
+@@ -11,7 +11,7 @@
+     <div class="top">
+       <b>Harbour Library</b>
+       <div class="links">
+-        <a href="index.html">My loans</a>
++        <a href="index.html" aria-current="page">My loans</a>
+         <a href="#reservations">Reservations</a>
+         <a href="#hours">Opening hours</a>
+         <a href="#signout">Sign out</a>
+@@ -41,7 +41,7 @@
+           <button type="button">Renew</button>
+         </li>
+         <li>
+-          <div class="title">Donaudampfschifffahrtsgesellschaft: Eine Geschichte</div>
++          <div class="title" lang="de">Donaudampfschifffahrtsgesellschaft: Eine Geschichte</div>
+           <div class="author">Karl Lindner</div>
+           <div class="due">Due 9 January</div>
+           <button type="button">Renew</button>
+diff --git a/styles/page.css b/styles/page.css
+index 1dc9e6e..c0c9d9c 100644
+--- a/styles/page.css
++++ b/styles/page.css
+@@ -1,104 +1,211 @@
++*, *::before, *::after {
++  box-sizing: border-box;
++}
++
+ body {
+   margin: 0;
++  min-height: 100vh;
++  display: flex;
++  flex-direction: column;
+   font-family: Arial, sans-serif;
+-  color: #333;
++  line-height: 1.5;
++  color: var(--ink);
++  background: var(--paper);
++  overflow-wrap: break-word;
+ }
+ 
+-a, button {
+-  outline: none;
++/* Side padding that keeps every section in one centred column */
++.top, .main, .bottom {
++  padding-inline: max(16px, calc((100% - 720px) / 2));
++}
++
++a {
++  color: var(--harbour);
++  text-underline-offset: 3px;
++}
++
++a:hover {
++  color: var(--harbour-dark);
++}
++
++a:focus-visible, button:focus-visible {
++  outline: 3px solid var(--harbour);
++  outline-offset: 2px;
+ }
+ 
+ .top {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  justify-content: space-between;
++  column-gap: 24px;
++  padding-block: 8px;
+   background: var(--harbour);
+-  color: white;
+-  padding: 8px;
+-  height: 20px;
+-  width: 940px;
++  color: var(--surface);
++}
++
++.top b {
++  font-size: 18px;
+ }
+ 
+ .links {
+-  float: right;
++  display: flex;
++  flex-wrap: wrap;
++  column-gap: 12px;
+ }
+ 
+ .links a {
+-  color: #8fb3c1;
+-  font-size: 12px;
+-  margin-left: 6px;
++  padding-block: 10px;
++  font-size: 14px;
++  color: var(--surface);
++  text-decoration: none;
++}
++
++.links a:hover {
++  color: var(--surface);
++  text-decoration: underline;
++}
++
++.links a[aria-current="page"] {
++  font-weight: bold;
++  text-decoration: underline;
++  text-decoration-thickness: 2px;
++}
++
++.top a:focus-visible {
++  outline-color: var(--surface);
+ }
+ 
+ .main {
+-  width: 900px;
+-  padding: 5px 10px;
++  flex: 1;
++  padding-block: 24px 32px;
+ }
+ 
+ h1 {
+-  font-size: 18px;
++  margin: 0 0 4px;
++  font-size: 28px;
++  line-height: 1.2;
+ }
+ 
+ .intro {
+-  font-size: 13px;
+-  color: #999;
++  margin: 0 0 20px;
++  color: var(--ink-soft);
+ }
+ 
+ .loans {
+   list-style: none;
++  margin: 0 0 16px;
+   padding: 0;
+ }
+ 
+ .loans li {
+-  border: 1px solid #ddd;
+-  padding: 4px;
+-  margin-bottom: 3px;
+-  position: relative;
+-  height: 52px;
++  display: grid;
++  grid-template-columns: minmax(0, 1fr) auto;
++  grid-template-areas:
++    "title  title"
++    "author author"
++    "badge  badge"
++    "due    button";
++  align-items: center;
++  column-gap: 8px;
++  margin-bottom: 12px;
++  padding: 16px;
++  background: var(--surface);
++  border: 1px solid var(--line);
++  border-radius: 8px;
++}
++
++.loans li:has(.badge) {
++  border-color: var(--alert);
++  box-shadow: inset 4px 0 var(--alert);
+ }
+ 
+ .title {
+-  font-size: 14px;
+-  white-space: nowrap;
+-  overflow: hidden;
+-  width: 420px;
++  grid-area: title;
++  font-size: 17px;
++  font-weight: bold;
++  line-height: 1.35;
++  hyphens: auto;
+ }
+ 
+ .author {
+-  font-size: 11px;
+-  color: #aaa;
++  grid-area: author;
++  margin-bottom: 8px;
++  font-size: 14px;
++  color: var(--ink-soft);
+ }
+ 
+ .due {
+-  font-size: 11px;
++  grid-area: due;
++  font-size: 14px;
+ }
+ 
+ .badge {
+-  position: absolute;
+-  left: 60px;
+-  top: 34px;
+-  font-size: 10px;
+-  background: #ffdddd;
+-  color: #ff6666;
++  grid-area: badge;
++  justify-self: start;
++  margin-block: 2px;
++  padding: 2px 8px;
++  border: 1px solid var(--alert);
++  border-radius: 4px;
++  font-size: 12px;
++  font-weight: bold;
++  color: var(--alert);
+ }
+ 
+ .loans button {
+-  position: absolute;
+-  right: 5px;
+-  top: 5px;
+-  font-size: 10px;
+-  height: 18px;
+-  background: #eee;
+-  border: 1px solid #ccc;
++  grid-area: button;
++  min-height: 44px;
++  padding: 0 18px;
++  font: bold 14px Arial, sans-serif;
++  color: var(--harbour);
++  background: var(--surface);
++  border: 1px solid var(--harbour);
++  border-radius: 6px;
++  cursor: pointer;
++}
++
++.loans button:hover {
++  color: var(--surface);
++  background: var(--harbour-dark);
++}
++
++/* On wider screens the button sits beside the whole entry */
++@media (min-width: 600px) {
++  .links {
++    column-gap: 20px;
++  }
++
++  .loans li {
++    grid-template-columns: auto minmax(0, 1fr) auto;
++    grid-template-areas:
++      "title  title  button"
++      "author author button"
++      "due    badge  button";
++  }
++
++  .loans button {
++    margin-left: 16px;
++  }
+ }
+ 
+ .more {
+-  font-size: 11px;
++  display: inline-block;
++  padding-block: 10px;
+ }
+ 
+ .nothing {
+-  color: #bbb;
+-  font-size: 12px;
++  margin-bottom: 16px;
++  padding: 32px 16px;
++  text-align: center;
++  color: var(--ink-soft);
++  background: var(--surface);
++  border: 1px dashed var(--line);
++  border-radius: 8px;
+ }
+ 
+ .bottom {
+-  font-size: 10px;
+-  color: #aaa;
+-  padding: 10px;
++  padding-block: 16px;
++  border-top: 1px solid var(--line);
++  font-size: 13px;
++  color: var(--ink-soft);
+ }

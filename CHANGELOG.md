@@ -4,10 +4,11 @@ This file lists notable changes. It follows [Keep a Changelog](https://keepachan
 
 ## [Unreleased]
 
-The skills haven't been tested with a model, and no benchmark has been run.
+The skills have run with real models only in a [24-run pilot](docs/BENCHMARK.md#what-the-pilot-showed). It can't show whether they help.
 
 ### Added
 
+- Results of the 24-run pilot, with a table of every run and a chart of the cost
 - Skills that Claude can start: `visual-polish`, `test-strength`, `root-cause`, and `math-check`
 - Skills that only a user can start: `task-brief` and `handoff`
 - Practice loading prompts, and a check that every automatic skill has them

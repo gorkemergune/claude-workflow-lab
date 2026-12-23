@@ -2,7 +2,7 @@
 
 Workflow skills for Claude Code that cover debugging, testing, calculations, and visual quality. Claude loads a skill by itself when a request matches it.
 
-> **Not released.** The skills are written but haven't been tested with a model. No performance results exist.
+> **Not released.** The skills have run with real models only in a small pilot, which can't show whether they help.
 
 ## Skills
 

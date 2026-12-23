@@ -1,0 +1,252 @@
+diff --git a/styles/page.css b/styles/page.css
+index 1dc9e6e..7646348 100644
+--- a/styles/page.css
++++ b/styles/page.css
+@@ -1,104 +1,201 @@
++* {
++  box-sizing: border-box;
++}
++
+ body {
+   margin: 0;
+   font-family: Arial, sans-serif;
+-  color: #333;
++  font-size: 1rem;
++  line-height: 1.5;
++  color: var(--ink);
++  background: var(--paper);
+ }
+ 
+-a, button {
++a,
++button {
+   outline: none;
+ }
+ 
++a:focus-visible,
++button:focus-visible {
++  outline: 3px solid var(--harbour);
++  outline-offset: 2px;
++}
++
++.top a:focus-visible {
++  outline-color: var(--surface);
++}
++
++/* Header */
+ .top {
+   background: var(--harbour);
+-  color: white;
+-  padding: 8px;
+-  height: 20px;
+-  width: 940px;
++  color: var(--surface);
++  padding: 0.75rem 1rem;
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  justify-content: space-between;
++  gap: 0.25rem 1.5rem;
++}
++
++.top b {
++  font-size: 1.25rem;
+ }
+ 
+ .links {
+-  float: right;
++  display: flex;
++  flex-wrap: wrap;
++  gap: 0 1.25rem;
+ }
+ 
+ .links a {
+-  color: #8fb3c1;
+-  font-size: 12px;
+-  margin-left: 6px;
++  color: var(--surface);
++  font-size: 0.9375rem;
++  padding: 0.5rem 0;
++  text-underline-offset: 0.2em;
+ }
+ 
++/* Content */
+ .main {
+-  width: 900px;
+-  padding: 5px 10px;
++  max-width: 48rem;
++  margin: 0 auto;
++  padding: 1.5rem 1rem 1rem;
+ }
+ 
+ h1 {
+-  font-size: 18px;
++  font-size: 1.75rem;
++  line-height: 1.2;
++  margin: 0 0 0.5rem;
+ }
+ 
+ .intro {
+-  font-size: 13px;
+-  color: #999;
++  color: var(--ink-soft);
++  margin: 0 0 1.5rem;
+ }
+ 
+ .loans {
+   list-style: none;
++  margin: 0 0 1.5rem;
+   padding: 0;
++  display: grid;
++  gap: 0.75rem;
+ }
+ 
+ .loans li {
+-  border: 1px solid #ddd;
+-  padding: 4px;
+-  margin-bottom: 3px;
+-  position: relative;
+-  height: 52px;
++  background: var(--surface);
++  border: 1px solid var(--line);
++  border-radius: 6px;
++  padding: 1rem;
++  display: grid;
++  grid-template-columns: minmax(0, 1fr) auto;
++  grid-template-areas:
++    "title  title"
++    "author author"
++    "due    due"
++    "badge  button";
++  align-items: center;
++  gap: 0.25rem 1rem;
+ }
+ 
+ .title {
+-  font-size: 14px;
+-  white-space: nowrap;
+-  overflow: hidden;
+-  width: 420px;
++  grid-area: title;
++  font-size: 1.125rem;
++  font-weight: bold;
++  line-height: 1.3;
++  overflow-wrap: anywhere;
+ }
+ 
+ .author {
+-  font-size: 11px;
+-  color: #aaa;
++  grid-area: author;
++  color: var(--ink-soft);
++  font-size: 0.9375rem;
+ }
+ 
+ .due {
+-  font-size: 11px;
++  grid-area: due;
++  font-size: 0.9375rem;
+ }
+ 
+ .badge {
+-  position: absolute;
+-  left: 60px;
+-  top: 34px;
+-  font-size: 10px;
+-  background: #ffdddd;
+-  color: #ff6666;
++  grid-area: badge;
++  justify-self: start;
++  font-size: 0.875rem;
++  font-weight: bold;
++  color: var(--alert);
++  border: 1px solid var(--alert);
++  border-radius: 4px;
++  padding: 0.125rem 0.5rem;
+ }
+ 
+ .loans button {
+-  position: absolute;
+-  right: 5px;
+-  top: 5px;
+-  font-size: 10px;
+-  height: 18px;
+-  background: #eee;
+-  border: 1px solid #ccc;
++  grid-area: button;
++  justify-self: end;
++  min-height: 2.75rem;
++  min-width: 6rem;
++  margin-top: 0.5rem;
++  padding: 0 1.25rem;
++  font: inherit;
++  font-weight: bold;
++  color: var(--surface);
++  background: var(--harbour);
++  border: 0;
++  border-radius: 6px;
++  cursor: pointer;
++}
++
++.loans button:hover {
++  background: var(--harbour-dark);
++}
++
++.loans li:has(.badge) {
++  box-shadow: inset 4px 0 0 var(--alert);
+ }
+ 
+ .more {
+-  font-size: 11px;
++  display: inline-block;
++  padding: 0.5rem 0;
++  color: var(--harbour);
++  font-weight: bold;
++}
++
++.more:hover {
++  color: var(--harbour-dark);
+ }
+ 
+ .nothing {
+-  color: #bbb;
+-  font-size: 12px;
++  background: var(--surface);
++  border: 1px dashed var(--line);
++  border-radius: 6px;
++  color: var(--ink-soft);
++  padding: 1.5rem 1rem;
++  margin-bottom: 1.5rem;
+ }
+ 
+ .bottom {
+-  font-size: 10px;
+-  color: #aaa;
+-  padding: 10px;
++  max-width: 48rem;
++  margin: 0 auto;
++  padding: 1rem;
++  background: linear-gradient(var(--line), var(--line)) 1rem 0 / calc(100% - 2rem) 1px no-repeat;
++  color: var(--ink-soft);
++  font-size: 0.875rem;
++}
++
++@media (min-width: 40rem) {
++  .loans li {
++    grid-template-columns: minmax(0, 1fr) auto auto;
++    grid-template-areas:
++      "title  title  button"
++      "author author button"
++      "due    badge  button";
++    justify-content: stretch;
++  }
++
++  .loans button {
++    margin-top: 0;
++    align-self: center;
++  }
++
++  .due {
++    justify-self: start;
++  }
+ }

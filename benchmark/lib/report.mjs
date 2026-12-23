@@ -85,7 +85,7 @@ li .fail { display: inline-block; width: 36px; text-indent: 0 }
 ${overview(tasks.map((task) => runs.filter((run) => run.task === task)))}
 ${tasks.map((task) => section(runs.filter((run) => run.task === task), isMock)).join('\n')}
 <h2>How to read this</h2>
-<p>Score runs from 0 to 1 and comes from hidden checks that Claude can't see. A run that reaches its time or cost limit scores 0. For a task with several stages, it is the average of the stages, and a stage that wasn't reached scores 0. Context counts everything sent to the model over the whole session, including text read from the cache. Cost is an estimate made by Claude Code, not a bill.</p>
+<p>Score runs from 0 to 1 and comes from hidden checks that Claude can't see. A run that reaches its time or cost limit scores 0. For a task with several stages, it is the average of the stages, and a stage that wasn't reached scores 0. Context counts everything sent to the model over the whole session, including text read from the cache. Cost is an estimate made by Claude Code, not a bill. The second run of a pair can reuse a part of what the first one left in the cache, so these costs also depend on the order.</p>
 </body>
 </html>
 `
