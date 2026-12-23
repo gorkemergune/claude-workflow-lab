@@ -79,12 +79,12 @@ describe('published results', () => {
     assert.equal(figures('community')[0].length, 4) // the name, A, B, and C
   })
   test('show every run of a small benchmark, and say when the tasks were too easy', () => {
-    const runs = (scores) => ownRuns('a', MODEL, scores).map((run, index) => ({ ...run, usd: 0.1 + index / 5, skill: { expected: 'root-cause', loaded: [], isActivated: index === 1 } }))
+    const runs = (scores) => ownRuns('a', MODEL, scores).map((run, index) => ({ ...run, usd: 0.1 + index / 5, tokens: { ...run.tokens, firstCached: index * 10_000 }, skill: { expected: 'root-cause', loaded: [], isActivated: index === 1 } }))
     publish('controlled', 'one', { runs: runs({ baseline: 1, toolkit: 1 }) })
     const files = buildResults(root)
-    assert.match(files['docs/RESULTS.md'], /\| `a` \| Sonnet 5\.6 \| 1\.00 \/ 1\.00 \| 60 s \/ 60 s \| 1 \/ 1 \| \$0\.10 \/ \$0\.30 \| `root-cause`: yes \|/)
+    assert.match(files['docs/RESULTS.md'], /\| `a` \| Sonnet 5\.6 \| 1\.00 \/ 1\.00 \| 60 s \/ 60 s \| 1 \/ 1 \| \$0\.10 \/ \$0\.34 \| `root-cause`: yes \|/)
     assert.match(files['README.md'], /too easy to tell the conditions apart/)
-    assert.match(files['docs/assets/results-controlled-cost-light.svg'], /can be chance[\s\S]*\$0\.10 \/ \$0\.30/)
+    assert.match(files['docs/assets/results-controlled-cost-light.svg'], /can be chance[\s\S]*\$0\.10 \/ \$0\.34/, 'as if the cache had been empty')
     publish('controlled', 'one', { runs: runs({ baseline: 0.5, toolkit: 1 }) })
     assert.doesNotMatch(buildResults(root)['README.md'], /too easy/)
     publish('controlled', 'two', { runs: runs({ baseline: 1, toolkit: 1 }) })

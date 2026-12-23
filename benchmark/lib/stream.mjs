@@ -54,6 +54,8 @@ export function measure(events, { model, skill, isTimeout = false }) {
       cacheRead: sum('cacheReadInputTokens'),
       output: sum('outputTokens'),
       firstRequest: first ? (first.input_tokens ?? 0) + (first.cache_creation_input_tokens ?? 0) + (first.cache_read_input_tokens ?? 0) : null,
+      // What an earlier session had left in the cache. It makes this one look cheaper.
+      firstCached: first?.cache_read_input_tokens ?? null,
     },
     usd: result?.total_cost_usd ?? null,
     apiMs: result?.duration_api_ms ?? null,

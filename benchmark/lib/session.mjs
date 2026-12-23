@@ -134,6 +134,9 @@ function environment(session, credential) {
     // Otherwise Claude Code waits for a forgotten program after the work is done, and the
     // wait would count as time that the task needed.
     CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
+    // npm looks for updates of itself. The sandbox blocks that and says so, which can look as
+    // if the project's tests had failed.
+    npm_config_update_notifier: 'false',
     ...credential,
   }
 }

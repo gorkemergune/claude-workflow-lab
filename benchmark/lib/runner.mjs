@@ -238,13 +238,13 @@ const add = (sum, usd) => (sum === null || usd === null ? null : sum + usd)
 function sinceLastStep(total, conversation) {
   const before = conversation.before ?? { usd: 0, apiMs: 0, tokens: {} }
   conversation.before = total
-  const { firstRequest, ...tokens } = total.tokens
+  const { firstRequest, firstCached, ...tokens } = total.tokens
   const less = (now, then) => (now === null ? null : Math.max(0, now - (then ?? 0)))
   return {
     ...total,
     usd: less(total.usd, before.usd),
     apiMs: less(total.apiMs, before.apiMs),
-    tokens: { ...Object.fromEntries(Object.entries(tokens).map(([key, value]) => [key, less(value, before.tokens[key])])), firstRequest },
+    tokens: { ...Object.fromEntries(Object.entries(tokens).map(([key, value]) => [key, less(value, before.tokens[key])])), firstRequest, firstCached },
   }
 }
 
@@ -263,7 +263,7 @@ function sumUp(parts) {
   for (const { toolCalls } of parts) for (const [name, count] of Object.entries(toolCalls.byTool)) byTool[name] = (byTool[name] ?? 0) + count
   return {
     models: { requested: parts[0].models.requested, started: parts[0].models.started, answered: join((part) => part.models.answered), billed: join((part) => part.models.billed) },
-    tokens: { ...Object.fromEntries(['input', 'cacheWrite', 'cacheRead', 'output'].map((key) => [key, sum((part) => part.tokens[key])])), firstRequest: parts[0].tokens.firstRequest },
+    tokens: { ...Object.fromEntries(['input', 'cacheWrite', 'cacheRead', 'output'].map((key) => [key, sum((part) => part.tokens[key])])), firstRequest: parts[0].tokens.firstRequest, firstCached: parts[0].tokens.firstCached },
     usd: parts.reduce((total, part) => add(total, part.usd), 0),
     apiMs: sum((part) => part.apiMs),
     wallMs: sum((part) => part.wallMs),

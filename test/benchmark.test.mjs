@@ -178,7 +178,7 @@ describe('measurements', () => {
   test('counts tokens over all models and each tool call once', () => {
     const call = answer('t1', 'Bash', {})
     const { tokens, toolCalls, usd } = measured(start, call, call, answer('t2', 'Read', {}), result)
-    assert.deepEqual(tokens, { input: 11, cacheWrite: 4, cacheRead: 3, output: 2, firstRequest: 100 })
+    assert.deepEqual(tokens, { input: 11, cacheWrite: 4, cacheRead: 3, output: 2, firstRequest: 100, firstCached: 5 })
     assert.deepEqual([toolCalls, usd], [{ total: 2, byTool: { Bash: 1, Read: 1 } }, 0.5])
   })
   test('uses the last result, because its totals include earlier ones', () => {

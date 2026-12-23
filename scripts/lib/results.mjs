@@ -18,6 +18,15 @@ const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n') // Gi
 const json = (file) => JSON.parse(read(file))
 const foldersIn = (folder) => (existsSync(folder) ? readdirSync(folder, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map(({ name }) => name).sort() : [])
 
+// The cost as if nothing had been in the cache at the start. The second run of a pair can
+// reuse a part of what the first one has paid for, so recorded costs depend on the order.
+const PRICES = Object.fromEntries(json(new URL('../../benchmark/plan.json', import.meta.url)).models.map(({ id, price }) => [id, price]))
+export function coldCost({ model, usd, tokens }) {
+  const cached = tokens.firstCached
+  if (typeof usd !== 'number' || typeof cached !== 'number' || !PRICES[model]) return null
+  return usd + (cached * (PRICES[model].cacheWrite - PRICES[model].cacheRead)) / 1e6
+}
+
 // All published runs of each track, in one form: { source, model, effort, arm, correct,
 // total, seconds, context, output, isUnrelated, loaded }. `isUnrelated` marks tasks that
 // fit none of our skills, and `loaded` counts those that loaded anyway. `correct` counts tasks, or stages of long tasks. A
@@ -47,6 +56,7 @@ export function readTracks(root) {
         task: run.task,
         score: run.score,
         usd: run.usd ?? null,
+        cold: coldCost(run),
         expected: run.skill?.expected ?? null,
         isActivated: run.skill?.isActivated ?? false,
       }))
@@ -130,7 +140,7 @@ export function drawChart(groups, unit, theme) {
 export function pairs(runs) {
   const groups = Object.values(Object.groupBy(runs, ({ task, model, effort }) => [modelName(model), task, effort].join('\n')))
   const found = groups.map((own) => ['baseline', 'toolkit'].map((arm) => own.filter((run) => run.arm === arm)))
-  if (!found.length || found.some((sides) => sides.some((side) => side.length !== 1 || side[0].usd === null))) return []
+  if (!found.length || found.some((sides) => sides.some((side) => side.length !== 1 || side[0].cold === null))) return []
   return found.map(([[a], [b]]) => ({ a, b, task: a.task, name: modelName(a.model) })).sort((one, other) => one.name.localeCompare(other.name) || one.task.localeCompare(other.task))
 }
 
@@ -139,8 +149,8 @@ export function pairs(runs) {
 export function drawCosts(all, theme) {
   const { ink, soft, bar, track } = THEMES[theme]
   const [width, left, right] = [480, 126, 368]
-  const step = [0.05, 0.1, 0.2, 0.5, 1, 2, 5].find((size) => Math.max(...all.flatMap(({ a, b }) => [a.usd, b.usd])) / size <= 4) ?? 10
-  const ticks = Array.from({ length: Math.ceil(Math.max(...all.flatMap(({ a, b }) => [a.usd, b.usd])) / step) + 1 }, (_, index) => index * step)
+  const step = [0.05, 0.1, 0.2, 0.5, 1, 2, 5].find((size) => Math.max(...all.flatMap(({ a, b }) => [a.cold, b.cold])) / size <= 4) ?? 10
+  const ticks = Array.from({ length: Math.ceil(Math.max(...all.flatMap(({ a, b }) => [a.cold, b.cold])) / step) + 1 }, (_, index) => index * step)
   const at = (usd) => Math.round((left + ((right - left) * usd) / ticks.at(-1)) * 10) / 10
   const money = (usd) => `$${usd.toFixed(2)}`
   const marks = []
@@ -148,7 +158,7 @@ export function drawCosts(all, theme) {
   const text = (x, content, extra = '') => marks.push(`  <text x="${x}" y="${y}" ${extra}>${escape(content)}</text>`)
   const ring = (x, height) => `  <circle cx="${x}" cy="${height}" r="5" fill="none" stroke="${bar}" stroke-width="2"/>`
   const dot = (x, height) => `  <circle cx="${x}" cy="${height}" r="4" fill="${bar}"/>`
-  text(0, 'Estimated cost of each run', `fill="${ink}" font-weight="600" font-size="16"`)
+  text(0, 'Estimated cost of each run, with an empty cache', `fill="${ink}" font-weight="600" font-size="16"`)
   y += 24
   text(0, 'One run for each mark, so a difference can be chance', `fill="${soft}"`)
   y += 28
@@ -167,8 +177,8 @@ export function drawCosts(all, theme) {
     }
     y += 24
     text(0, task, `fill="${ink}"`)
-    marks.push(`  <path d="M${at(a.usd)} ${y - 5}H${at(b.usd)}" stroke="${track}" stroke-width="4"/>`, ring(at(a.usd), y - 5), dot(at(b.usd), y - 5))
-    text(width, `${money(a.usd)} / ${money(b.usd)}`, `fill="${ink}" text-anchor="end"`)
+    marks.push(`  <path d="M${at(a.cold)} ${y - 5}H${at(b.cold)}" stroke="${track}" stroke-width="4"/>`, ring(at(a.cold), y - 5), dot(at(b.cold), y - 5))
+    text(width, `${money(a.cold)} / ${money(b.cold)}`, `fill="${ink}" text-anchor="end"`)
   }
   const bottom = y + 10
   y += 28
@@ -183,13 +193,15 @@ function everyRun(runs, id) {
   const all = pairs(runs)
   if (!all.length) return []
   const both = (read) => ({ a, b }) => `${read(a)} / ${read(b)}`
-  const cells = [({ task }) => `\`${task}\``, ({ name }) => name, both(({ score }) => score.toFixed(2)), both(({ seconds }) => `${Math.round(seconds)} s`), both(({ output }) => Math.round(output).toLocaleString('en-US')), both(({ usd }) => `$${usd.toFixed(2)}`), ({ b }) => (b.expected ? `\`${b.expected}\`: ${b.isActivated ? 'yes' : 'no'}` : 'None fits')]
-  const describeCosts = all.map(({ a, b, task, name }) => `${name}, ${task}: $${a.usd.toFixed(2)} and $${b.usd.toFixed(2)}.`).join(' ')
+  const cells = [({ task }) => `\`${task}\``, ({ name }) => name, both(({ score }) => score.toFixed(2)), both(({ seconds }) => `${Math.round(seconds)} s`), both(({ output }) => Math.round(output).toLocaleString('en-US')), both(({ cold }) => `$${cold.toFixed(2)}`), ({ b }) => (b.expected ? `\`${b.expected}\`: ${b.isActivated ? 'yes' : 'no'}` : 'None fits')]
+  const describeCosts = all.map(({ a, b, task, name }) => `${name}, ${task}: $${a.cold.toFixed(2)} and $${b.cold.toFixed(2)}.`).join(' ')
   return [
     '',
     `### ${TRACKS[id].name}: every run`,
     '',
-    'Each cell shows A / B. There is one run for each, so a difference between two runs can be chance. Costs are estimates by Claude Code and not a bill.',
+    'Each cell shows A / B. There is one run for each, so a difference between two runs can be chance.',
+    '',
+    `Costs are estimates by Claude Code and not a bill. They are shown as if the cache had been empty at the start of every session, because the second run of a pair could reuse a part of what the first one had paid for. As recorded, all runs together cost $${runs.reduce((sum, { usd }) => sum + usd, 0).toFixed(2)}.`,
     '',
     '| Task | Model | Score | Time | Output tokens | Estimated cost | Skill loaded in B |',
     '| :- | :- | -: | -: | -: | -: | :- |',
@@ -197,7 +209,7 @@ function everyRun(runs, id) {
     '',
     '<picture>',
     `  <source media="(prefers-color-scheme: dark)" srcset="assets/results-${id}-cost-dark.svg">`,
-    `  <img src="assets/results-${id}-cost-light.svg" width="480" alt="${escape(`Estimated cost of each run, without and with Workflow Lab. ${describeCosts}`)}">`,
+    `  <img src="assets/results-${id}-cost-light.svg" width="480" alt="${escape(`Estimated cost of each run with an empty cache, without and with Workflow Lab. ${describeCosts}`)}">`,
     '</picture>',
   ]
 }
