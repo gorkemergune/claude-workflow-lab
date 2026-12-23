@@ -19,10 +19,11 @@ export const modelName = (id) => id.replace(/^claude-/, '').replace(/^(\w)(\w+)-
 
 const sign = (isPass) => `<span class="${isPass ? 'pass' : 'fail'}" role="img" aria-label="${isPass ? 'passed' : 'failed'}">[${isPass ? '✓' : '×'}]</span>`
 
-export function report({ meta, runs }) {
+export function report({ meta, runs, discarded = [] }) {
   const isMock = meta.mode === 'mock'
   const tasks = [...new Set(runs.map((run) => run.task))]
-  const total = (key) => runs.reduce((sum, run) => sum + (key(run) ?? 0), 0)
+  const all = [...runs, ...discarded]
+  const isUnknown = all.some((run) => run.usd === null)
 
   const facts = [
     ['Runs', `${runs.length} of ${meta.plannedRuns}`],
@@ -30,7 +31,8 @@ export function report({ meta, runs }) {
     ['Claude Code', meta.claudeCode],
     ['Effort', meta.effort],
     ['Commit', meta.commit.slice(0, 7)],
-    ['Estimated cost', isMock ? 'None' : usd(total((run) => run.usd))],
+    ['Attempts not counted', discarded.length],
+    ['Estimated cost', isMock ? 'None' : `${isUnknown ? 'At least ' : ''}${usd(all.reduce((sum, run) => sum + (run.usd ?? 0), 0))}`],
   ]
   const notice = isMock
     ? '<strong>No model was called.</strong> The API was simulated and the answers were scripted. These numbers test the runner and say nothing about Claude or the skills.'

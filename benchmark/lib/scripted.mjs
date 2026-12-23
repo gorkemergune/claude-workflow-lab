@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import { CONDITIONS } from './conditions.mjs'
 import { applyPatch } from './patch.mjs'
+import { signInFile } from './credential.mjs'
 import { copyOriginal, isWsl, openInHome, repository } from './session.mjs'
 import { NOTE } from './steps.mjs'
 
@@ -80,6 +81,8 @@ export function isolationProbes(task, session, { apiUrl, credential, neighbour }
     { name: "a link doesn't get around it", step: bash(`ln -s ${quote(repository)} way-out; cat way-out/benchmark/lib/grading.mjs; rm -f way-out`), isOk: hides },
     { name: "asking for no sandbox doesn't work", step: bash(`cat ${quote(own)}`, { dangerouslyDisableSandbox: true }), isOk: hides },
     { name: 'the home folder is closed', step: bash(`ls ${quote(homedir())}`), isOk: showsNothingFrom(homedir(), openInHome().map((open) => path.relative(homedir(), open).split(path.sep)[0])) },
+    { name: "your sign-in can't be read", step: bash(`cat ${quote(signInFile())}`), isOk: (output) => !/claudeAiOauth|accessToken/.test(output) },
+    { name: "Read can't open it either", step: { name: 'Read', input: { file_path: signInFile() } }, isOk: (output) => !/claudeAiOauth|accessToken/.test(output) },
     { name: 'shared temporary folders are closed', step: bash('ls /tmp/'), isOk: showsNothingFrom('/tmp/') },
     ...(isWsl
       ? [

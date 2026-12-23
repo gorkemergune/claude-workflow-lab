@@ -15,7 +15,7 @@ export function parseEvents(text) {
   })
 }
 
-export function measure(events, { model, skill }) {
+export function measure(events, { model, skill, isTimeout = false }) {
   const start = events.find((event) => event.type === 'system' && event.subtype === 'init')
   const answers = events.filter((event) => event.type === 'assistant')
   // A background task can start another turn, which reports a result of its own.
@@ -30,7 +30,10 @@ export function measure(events, { model, skill }) {
   const tools = {}
   for (const { name } of calls.values()) tools[name] = (tools[name] ?? 0) + 1
   const skills = [...calls.values()].filter(({ name }) => name === 'Skill').map(({ input }) => input.skill)
-  const ours = skills.filter((name) => name?.startsWith('workflow-lab:')).map((name) => name.split(':')[1])
+  // Claude can leave out the name of the plugin if nothing else has the same name.
+  const known = start?.skills ?? []
+  const isOurs = (name) => name?.startsWith('workflow-lab:') || (!known.includes(name) && known.includes(`workflow-lab:${name}`))
+  const ours = skills.filter(isOurs).map((name) => name.split(':').at(-1))
 
   const usage = Object.values(result?.modelUsage ?? {})
   const sum = (key) => usage.reduce((total, entry) => total + (entry[key] ?? 0), 0)
@@ -63,9 +66,11 @@ export function measure(events, { model, skill }) {
       expected: skill,
       loaded: [...new Set(ours)],
       isActivated: ours.includes(skill),
-      others: skills.filter((name) => !name?.startsWith('workflow-lab:')),
+      others: skills.filter((name) => !isOurs(name)),
     },
-    outcome: outcomeOf(result, answers),
+    // Whether requests were billed as usage credits, after the plan's own usage ran out.
+    usedCredits: events.some((event) => event.type === 'rate_limit_event' && event.rate_limit_info?.isUsingOverage === true),
+    outcome: isTimeout ? (isWaiting(events) ? 'service-error' : 'timeout') : outcomeOf(result, answers),
     message: result?.result ?? null,
   }
 }
@@ -73,9 +78,14 @@ export function measure(events, { model, skill }) {
 function outcomeOf(result, answers) {
   if (!result) return 'no-result'
   if (result.subtype === 'error_max_budget_usd') return 'budget'
-  if (result.is_error || answers.some((event) => event.error)) return 'service-error'
+  // Claude Code recovers from some errors, so only the last answer counts.
+  if (result.is_error || answers.at(-1)?.error) return 'service-error'
   return result.subtype === 'success' ? 'completed' : 'stopped'
 }
+
+// The service had stopped answering when the time was up. That isn't the model's fault.
+const isWaiting = (events) =>
+  events.findLast((event) => (event.type === 'assistant' && event.message.model !== '<synthetic>') || event.subtype === 'api_retry')?.subtype === 'api_retry'
 
 // What all conditions of a task must have in common. The plugins are the only difference.
 export function conditions(events) {

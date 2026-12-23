@@ -104,7 +104,8 @@ export const focused = inPage(`
   const all = [...document.querySelectorAll('a[href], button, input, select')].filter(isShown)
   return all.indexOf(document.activeElement)`)
 
-export const words = `() => document.body.innerText.replace(/\\s+/g, ' ').trim().toLowerCase()`
+// Soft hyphens are invisible, and a good way to break long words.
+export const words = `() => document.body.innerText.replace(/\\u00AD/g, '').replace(/\\s+/g, ' ').trim().toLowerCase()`
 
 export const colours = inPage(`
   const area = new Map()

@@ -32,6 +32,8 @@ The skills haven't been tested with a model, and no benchmark has been run.
 
 ### Changed
 
+- Paid runs can use the normal sign-in of Claude Code on Linux and WSL2. Sessions get only its access token
+- Attempts that don't count keep their cost, reason, and files, also after a crash
 - `test-strength` now breaks a copy of the project and never touches the user's files
 - CI runs once for each update of a pull request and cancels outdated runs
 - Redesigned the README with a simulated side-by-side demo and moved skill examples and setup details to the [guide](docs/GUIDE.md)

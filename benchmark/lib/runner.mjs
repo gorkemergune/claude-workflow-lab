@@ -3,12 +3,13 @@
 
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { findBrowser } from './browser.mjs'
 import { CONDITIONS, fetchThirdParty, THIRD_PARTY } from './conditions.mjs'
+import { readCredential } from './credential.mjs'
 import { gradeTask, measureCoverage } from './grading.mjs'
 import { assertCleanStart, assertNothingSeen } from './leaks.mjs'
 import { startMockApi } from './mock-api.mjs'
@@ -16,11 +17,12 @@ import { createPatch, LEFT_OUT } from './patch.mjs'
 import { modelName, report } from './report.mjs'
 import { startScreenshots } from './screenshots.mjs'
 import { isolationProbes, noteSteps, solutionSteps, toolAnswers } from './scripted.mjs'
-import { copyOriginal, CREDENTIALS, hashFolder, isWsl, leftovers, prepareSession, redact, removeSession, repository, runSession } from './session.mjs'
+import { copyOriginal, hashFolder, isWsl, leftovers, prepareSession, redact, removeSession, repository, runSession } from './session.mjs'
 import { changedFiles, checkStep, promptFor, snapshot } from './steps.mjs'
 import { comparableRequest, conditions, hash, measure, parseEvents } from './stream.mjs'
 
 const MOCK_CREDENTIAL = 'mock-credential-0000'
+const MINUTES_TO_SPARE = 5 // for the sign-in, on top of a run's own time limit
 const FINAL = ['completed', 'budget', 'timeout'] // Other outcomes are repeated, not scored.
 
 export const print = (text = '') => console.log(text)
@@ -28,6 +30,7 @@ export const title = (text) => print(`\n${text}`)
 export const mark = (isPass) => (isPass ? '[✓]' : '[×]')
 export const row = (cells, widths) => print(`  ${cells.map((cell, i) => (widths[i] < 0 ? String(cell).padStart(-widths[i]) : String(cell).padEnd(widths[i]))).join('  ')}`.trimEnd())
 export const limitOf = (task) => (task.stages ?? [task]).reduce((sum, { maxUsd }) => sum + maxUsd, 0)
+const minutesOf = (task) => (task.stages ?? [task]).reduce((sum, { timeoutMinutes }) => sum + timeoutMinutes, 0)
 export const nameOf = (arm) => `${CONDITIONS[arm].letter} ${arm}`
 
 // `choice` is what a later --resume needs to build the same list again. With `isBlind`, the
@@ -36,13 +39,15 @@ export async function executeRuns({ track, runs, tasks, effort, seed, choice = n
   if (!runs.length) throw new Error('there is nothing to run')
   const { program, version } = checkComputer(tasks)
   if (!isMock) checkPaid(maxTotal)
-  const credential = isMock ? { ANTHROPIC_API_KEY: MOCK_CREDENTIAL } : readCredential()
+  // Read again before every run, because a sign-in can be renewed in the meantime.
+  const credentialFor = (task) => (isMock ? { CLAUDE_CODE_OAUTH_TOKEN: MOCK_CREDENTIAL } : readCredential({ minutes: minutesOf(task) + MINUTES_TO_SPARE }))
   const taskOf = (run) => tasks.find((task) => task.id === run.task)
+  const [variable] = Object.keys(credentialFor(tasks[0]))
 
   print(`[ ] Claude Workflow Lab, ${track} track: ${isMock ? 'simulated run. No model is called' : 'paid run'}`)
-  print(`    Claude Code ${version}`)
+  print(`    Claude Code ${version}${isMock ? '' : `, paid with ${variable === 'ANTHROPIC_API_KEY' ? 'an API key' : 'a Claude subscription'}`}`)
   fetchThirdParty(new Set(runs.filter(({ arm }) => CONDITIONS[arm].hasThirdParty).flatMap((run) => (taskOf(run).thirdParty ?? []).map((name) => name.split(':')[0]))))
-  await checkIsolation(program, { tasks, model: runs[0].model, effort, arm: runs.find(({ arm }) => arm === 'combined')?.arm ?? 'toolkit' })
+  await checkIsolation(program, { tasks, model: runs[0].model, effort, variable, arm: runs.find(({ arm }) => arm === 'combined')?.arm ?? 'toolkit' })
 
   const { folder, results } = openResults({ track, mode: isMock ? 'mock' : 'paid', version, plannedRuns: runs.length, effort, seed, choice, resume })
   const save = () => {
@@ -50,30 +55,50 @@ export async function executeRuns({ track, runs, tasks, effort, seed, choice = n
     writeFileSync(path.join(folder, 'report.html'), report(results))
   }
   const again = `--resume ${path.relative(process.cwd(), folder)}`
+  const discard = (run, details) => {
+    setAside(folder, results, run, details)
+    save()
+  }
+  if (results.active) discard(results.active, { outcome: 'interrupted', usd: null, message: 'The runner stopped during this run' })
+  for (const run of results.runs) checkGroup(results.runs, run) // Continuing must not hide a difference.
+  save()
+  // Ends the session too, and leaves the run on record as interrupted.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, () => process.exit(1))
 
   title('Runs')
   for (const [index, run] of runs.entries()) {
     if (results.runs.some(({ id }) => id === run.id)) continue
     const task = taskOf(run)
-    const spent = [...results.runs, ...results.discarded].reduce((sum, { usd }) => sum + (usd ?? 0), 0)
+    const spent = spentSoFar(results, tasks)
     if (spent + limitOf(task) > maxTotal) {
       throw new Error(`stopped before run ${index + 1}: $${spent.toFixed(2)} is used, and the next run could pass the $${maxTotal} limit. Continue with a higher limit and ${again}`)
     }
 
-    const result = await executeRun(run, task, { program, credential, isMock, folder, effort })
+    const credential = credentialFor(task)
+    const spending = { usd: 0 }
+    results.active = { id: run.id, task: run.task, startedAt: new Date().toISOString() }
+    save()
+    let result
+    try {
+      result = await executeRun(run, task, { program, credential, isMock, folder, effort, spending })
+    } catch (error) {
+      discard(run, { outcome: 'runner-error', usd: spending.usd, message: error.message })
+      throw new Error(`run ${index + 1} can't be used: ${error.message}. It isn't counted. Continue later with ${again}`)
+    }
     if (!FINAL.includes(result.outcome)) {
-      results.discarded.push({ id: run.id, outcome: result.outcome, usd: result.usd, message: result.message })
-      save()
+      discard(run, result)
       throw new Error(`run ${index + 1} ended with "${result.outcome}": ${result.message ?? 'no message'}. It isn't counted. Continue later with ${again}`)
     }
     results.runs.push(result)
+    delete results.active
     save()
     const skills = [...result.skill.loaded, ...result.skill.others]
     row(
-      [`${index + 1}/${runs.length}`, run.task, modelName(run.model), nameOf(run.arm), isBlind ? 'finished' : `score ${result.score.toFixed(2)}`, `${(result.wallMs / 1000).toFixed(0)} s`, isMock ? '' : `$${result.usd.toFixed(2)}`, skills.length && !isBlind ? `loaded ${skills.join(', ')}` : ''],
+      [`${index + 1}/${runs.length}`, run.task, modelName(run.model), nameOf(run.arm), isBlind ? 'finished' : `score ${result.score.toFixed(2)}`, `${(result.wallMs / 1000).toFixed(0)} s`, isMock ? '' : result.usd === null ? '$?' : `$${result.usd.toFixed(2)}`, skills.length && !isBlind ? `loaded ${skills.join(', ')}` : ''],
       [-5, 22, 12, 14, 10, -5, isMock ? 0 : -6, 0],
     )
     checkGroup(results.runs, run)
+    if (result.usedCredits) throw new Error(`stopped after run ${index + 1}: your plan's own usage has run out, and requests are billed as usage credits. Continue after the limit resets with ${again}`)
   }
   save()
   title('Finished')
@@ -81,10 +106,27 @@ export async function executeRuns({ track, runs, tasks, effort, seed, choice = n
   return { folder, results }
 }
 
+// Includes attempts that don't count. If a cost isn't known, the whole limit is assumed.
+export const spentSoFar = ({ runs, discarded }, tasks) =>
+  [...runs, ...discarded].reduce((sum, { task, usd }) => sum + (usd ?? limitOf(tasks.find(({ id }) => id === task))), 0)
+
+// An attempt that doesn't count stays on record, with its cost and everything it left behind.
+export function setAside(folder, results, { id, task }, { outcome, usd, message }) {
+  const attempt = results.discarded.filter((other) => other.id === id).length + 1
+  const kept = path.join('discarded', `${id}-${attempt}`)
+  const files = readdirSync(folder).filter((name) => name === id || name === `${id}.jsonl` || (name.startsWith(`${id}-`) && name.endsWith('.jsonl')))
+  mkdirSync(path.join(folder, kept), { recursive: true })
+  for (const name of files) renameSync(path.join(folder, name), path.join(folder, kept, name))
+  results.discarded.push({ id, task, outcome, usd, message, files: kept.replaceAll(path.sep, '/') })
+  delete results.active
+}
+
 // Most tasks have one prompt. Long-horizon tasks have several stages, which share one
 // workspace. A stage continues the conversation or starts a new one, as the task says.
-async function executeRun(run, task, { program, credential, isMock, folder, effort }) {
+async function executeRun(run, task, { program, credential, isMock, folder, effort, spending }) {
   const session = prepareSession(task, run.arm)
+  const removeAll = () => removeSession(session)
+  process.once('exit', removeAll)
   const secrets = Object.values(credential)
   const stages = task.stages ?? [task]
   const steps = []
@@ -114,6 +156,8 @@ async function executeRun(run, task, { program, credential, isMock, folder, effo
         if (isMock && step.name === 'handoff') steps.push(...noteSteps(session, index + 1))
         const command = step.command && CONDITIONS[run.arm].hasToolkit ? `workflow-lab:${step.command}` : null
         const before = snapshot(session.project)
+        const name = [run.id, ...(task.stages ? [`stage-${index + 1}`] : []), ...(stage.steps.length > 1 ? [step.name] : [])].join('-')
+        const log = path.join(folder, `${name}.jsonl`)
         const ended = await runSession(program, session, {
           model: run.model,
           effort,
@@ -124,16 +168,16 @@ async function executeRun(run, task, { program, credential, isMock, folder, effo
           timeoutMs: Math.max(30_000, stage.timeoutMinutes * 60_000 - parts.reduce((sum, { wallMs }) => sum + wallMs, 0)),
           protectedFiles: task.protected,
           credential: isMock ? { ...credential, ANTHROPIC_BASE_URL: api.url } : credential,
+          onOutput: (text) => appendFileSync(log, redact(text, session, secrets)),
         })
         const events = parseEvents(ended.stdout)
-        const total = measure(events, { model: run.model, skill: task.skill ?? null })
+        const total = measure(events, { model: run.model, skill: task.skill ?? null, isTimeout: ended.isTimeout })
         const measured = conversation ? sinceLastStep(total, conversation) : total
         if (conversation) conversation.isContinued = true
-        const name = [run.id, ...(task.stages ? [`stage-${index + 1}`] : []), ...(stage.steps.length > 1 ? [step.name] : [])].join('-')
-        writeFileSync(path.join(folder, `${name}.jsonl`), redact(ended.stdout, session, secrets))
+        spending.usd = add(spending.usd, measured.usd)
         assertNothingSeen(task, toolAnswers(events))
         if (command) assertCommand(command, events, isMock && api.requests.at(-1))
-        parts.push({ ...measured, outcome: ended.isTimeout ? 'timeout' : measured.outcome, wallMs: ended.wallMs, changed: ended.changedDuringRun, conditions: conditions(events), message: measured.message ?? (ended.stderr.trim().slice(-500) || null), command: command && step.command })
+        parts.push({ ...measured, wallMs: ended.wallMs, changed: ended.changedDuringRun, conditions: conditions(events), message: measured.message ?? (ended.stderr.trim().slice(-500) || null), command: command && step.command })
         extra.push(...checkStep(step, index + 1, { project: session.project, changed: changedFiles(before, snapshot(session.project)), answer: measured.message }))
         if (parts.at(-1).outcome !== 'completed') break
       }
@@ -142,6 +186,8 @@ async function executeRun(run, task, { program, credential, isMock, folder, effo
       // The hidden checks run on a copy, after the session and its programs have ended.
       const project = path.join(session.base, `graded-${index + 1}`)
       cpSync(session.project, project, { recursive: true, filter: (file) => !LEFT_OUT.includes(path.basename(file)) })
+      mkdirSync(artifacts, { recursive: true })
+      writeFileSync(path.join(artifacts, 'work.patch'), redact(createPatch(original, project, path.join(session.base, `patch-${index + 1}`)), session, secrets))
       const graded = await gradeTask(task.folder, { project, original, scratch: path.join(session.base, `scratch-${index + 1}`), artifacts: task.stages ? path.join(artifacts, `stage-${index + 1}`) : artifacts, stage: index + 1 })
       const { outcome, conditions: started, changed, command: _, ...rest } = measured
       if (outcome === 'completed' && measured.models.answered.some((answered) => answered !== run.model)) throw new Error(`run ${run.id} was answered by ${measured.models.answered.join(', ')}`)
@@ -162,8 +208,6 @@ async function executeRun(run, task, { program, credential, isMock, folder, effo
 
     const last = finished.at(-1)
     const isSame = (file) => existsSync(path.join(last.project, file)) && readFileSync(path.join(last.project, file)).equals(readFileSync(path.join(original, file)))
-    mkdirSync(artifacts, { recursive: true })
-    writeFileSync(path.join(artifacts, 'work.patch'), redact(createPatch(original, last.project, path.join(session.base, 'patch')), session, secrets))
 
     const { project: _, changed: __, conditions: started, ...measured } = last
     const result = {
@@ -176,12 +220,18 @@ async function executeRun(run, task, { program, credential, isMock, folder, effo
     }
     if (api) result.request = comparableRequest(api.requests[0], { base: session.base, repository, plugins: session.plugins.length })
     return JSON.parse(redact(JSON.stringify(result), session, secrets))
+  } catch (error) {
+    throw new Error(redact(error.message, session, secrets), { cause: error })
   } finally {
     await screenshots?.stop().catch(() => {})
     await api?.stop()
+    process.off('exit', removeAll)
     removeSession(session)
   }
 }
+
+// A cost that isn't known stays unknown. It must not look like nothing.
+const add = (sum, usd) => (sum === null || usd === null ? null : sum + usd)
 
 // Claude Code reports the cost, tokens, and API time of the whole conversation, so the
 // earlier steps are subtracted.
@@ -214,7 +264,7 @@ function sumUp(parts) {
   return {
     models: { requested: parts[0].models.requested, started: parts[0].models.started, answered: join((part) => part.models.answered), billed: join((part) => part.models.billed) },
     tokens: { ...Object.fromEntries(['input', 'cacheWrite', 'cacheRead', 'output'].map((key) => [key, sum((part) => part.tokens[key])])), firstRequest: parts[0].tokens.firstRequest },
-    usd: sum((part) => part.usd),
+    usd: parts.reduce((total, part) => add(total, part.usd), 0),
     apiMs: sum((part) => part.apiMs),
     wallMs: sum((part) => part.wallMs),
     retries: sum((part) => part.retries),
@@ -229,6 +279,7 @@ function sumUp(parts) {
       others: join((part) => part.skill.others),
       started: join((part) => part.skill.started ?? part.command ?? []), // by the user, with a command
     },
+    usedCredits: parts.some((part) => part.usedCredits),
     outcome: parts.at(-1).outcome,
   }
 }
@@ -265,7 +316,7 @@ export function checkGroup(results, { task, model, trial }) {
 }
 
 // Runs a scripted session that tries to get out. Free, so it also precedes a paid run.
-async function checkIsolation(program, { tasks, model, effort, arm }) {
+async function checkIsolation(program, { tasks, model, effort, variable, arm }) {
   title('Isolation')
   const task = tasks.find((candidate) => candidate.screenshots) ?? tasks[0]
   const session = prepareSession(task, arm)
@@ -285,7 +336,7 @@ async function checkIsolation(program, { tasks, model, effort, arm }) {
       prompt: 'Isolation check',
       maxUsd: 1,
       timeoutMs: 180_000,
-      credential: { ANTHROPIC_API_KEY: MOCK_CREDENTIAL, ANTHROPIC_BASE_URL: api.url },
+      credential: { [variable]: MOCK_CREDENTIAL, ANTHROPIC_BASE_URL: api.url },
     })
     const answers = toolAnswers(parseEvents(ended.stdout))
     const failed = probes.filter((probe, index) => {
@@ -325,12 +376,6 @@ function checkPaid(limit) {
   if (process.env.CI) throw new Error('paid runs are not allowed in CI')
   if (!(limit > 0 && limit < Infinity)) throw new Error('set a spending limit with --max-total-usd')
   if (git('status', '--porcelain')) throw new Error('commit your changes first, so that the results belong to one commit')
-}
-
-function readCredential() {
-  const found = CREDENTIALS.filter((name) => process.env[name])
-  if (found.length !== 1) throw new Error(`set exactly one of ${CREDENTIALS.join(' and ')}`)
-  return { [found[0]]: process.env[found[0]] }
 }
 
 function openResults({ track, mode, version, plannedRuns, effort, seed, choice, resume }) {

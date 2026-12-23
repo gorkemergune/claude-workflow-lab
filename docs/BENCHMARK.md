@@ -128,7 +128,7 @@ Every metric is reported for both arms of every model.
 | Protected files | The runner looks at them 20 times a second | Shows whether a session changed files that the user asked to leave alone, even if it restored them. Reported next to the score |
 | Identity | Start-up event and answers in the stream | Model ID, Claude Code version, commit, platform, Node.js version, and seed |
 
-A run that hits its budget or time limit scores 0. A run that ends in a service error is repeated, and the number of repeats is published.
+A run that hits its budget or time limit scores 0. A run is repeated if it ends in a service error, is interrupted, or fails because of the runner. The results list every such attempt with its reason and cost. If a cost isn't known, the spending limit counts the most that the run could have cost.
 
 ## Controlled conditions
 
@@ -144,6 +144,7 @@ All conditions of a task use the same setup. The plugins are the only difference
 | Permissions | One settings file and `--permission-mode dontAsk` for every run |
 | MCP servers | None, with `--strict-mcp-config` |
 | Tools | `Bash`, `Read`, `Edit`, `Write`, `Glob`, `Grep`, and `Skill`. No web tools and no subagents |
+| Background commands | Off, because Claude Code would wait for a forgotten program after the work is done |
 | Limits | The same budget and time limit for both arms of a task |
 | Starting files | The same files, one commit, and the same uncommitted changes. Their hash is recorded |
 | Order | Both arms of a pair run back to back, in random order from a published seed. Models take turns within a task |
@@ -182,7 +183,18 @@ Claude Code's documentation says that the sandbox isn't a security boundary. It 
 
 A paid run starts only if all of this is true: `pilot.approvedToRun` is `true` in `benchmark/plan.json`, a spending limit is given, there are no uncommitted changes, and it isn't running in CI. Before each run, the runner checks that the limit can't be passed even if the run uses its whole budget. A stopped pilot continues with `--resume <folder>`.
 
-It needs macOS, Linux, or WSL2, Node.js 22.15 or later, and Chrome, Chromium, or Edge. Linux also needs `bubblewrap` and `socat`, and Ubuntu needs an [AppArmor profile](https://code.claude.com/docs/en/sandbox-troubleshooting) for them. Node.js can't be unpacked directly into the home folder, because sessions can't read it. Set either `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`. The runner starts with an empty configuration, so it can't use an existing sign-in.
+It needs macOS, Linux, or WSL2, Node.js 22.15 or later, and Chrome, Chromium, or Edge. Linux also needs `bubblewrap` and `socat`, and Ubuntu needs an [AppArmor profile](https://code.claude.com/docs/en/sandbox-troubleshooting) for them. Node.js can't be unpacked directly into the home folder, because sessions can't read it. A paid run also needs a [sign-in](#sign-in).
+
+#### Sign-in
+
+On Linux and WSL2, `claude auth login` is enough. Every session has an empty configuration folder, [where Claude Code would look for the sign-in](https://code.claude.com/docs/en/authentication#credential-management), so the runner passes it on:
+
+- It reads the sign-in before every run, and stops if the access token could expire during that run.
+- It passes on only the access token, in a variable that the sandbox hides from shell commands. It never passes on or uses the refresh token, which works only once.
+- The isolation check tries to read the variable and the file, and nothing starts if it can.
+- If requests start to be billed as usage credits, it stops after that run.
+
+`CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` is used instead if it is set. This was checked with Claude Code 2.1.356.
 
 Results go to `benchmark/.runs/`, which Git ignores. Each folder contains `results.json`, a report page, the events of every session, and the final screenshots. Usernames, local paths, and the credential are removed.
 
@@ -210,7 +222,7 @@ For every task, the starting files score 0 and the reference solution scores 1. 
 
 The pilot is the only paid evaluation planned for now, and the first time any model runs these skills. If it leads to changes in a skill, its tasks become practice tasks and aren't scored later.
 
-The size is approved. Starting it still needs the maintainer's go-ahead, because it calls paid models.
+The maintainer approved it on 2026-12-23, with a limit of $25 in estimated cost.
 
 ## Full evaluation: not approved
 

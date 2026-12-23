@@ -131,10 +131,14 @@ function environment(session, credential) {
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
     DISABLE_AUTOUPDATER: '1',
+    // Otherwise Claude Code waits for a forgotten program after the work is done, and the
+    // wait would count as time that the task needed.
+    CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
     ...credential,
   }
 }
 
+// `onOutput` gets complete lines while the session runs, so that they survive a crash.
 export async function runSession(program, session, options) {
   const watched = watchFiles(session.project, options.protectedFiles)
   const started = Date.now()
@@ -146,6 +150,12 @@ export async function runSession(program, session, options) {
   })
   const output = { stdout: '', stderr: '' }
   for (const name of ['stdout', 'stderr']) child[name].setEncoding('utf8').on('data', (text) => (output[name] += text))
+  let passedOn = 0
+  const passOn = (end) => {
+    if (end > passedOn) options.onOutput?.(output.stdout.slice(passedOn, end))
+    passedOn = Math.max(passedOn, end)
+  }
+  child.stdout.on('data', () => passOn(output.stdout.lastIndexOf('\n') + 1))
 
   let isTimeout = false
   const interrupt = setTimeout(() => {
@@ -153,15 +163,18 @@ export async function runSession(program, session, options) {
     child.kill('SIGINT') // lets Claude Code report the tokens it has used
     setTimeout(() => stopGroup(child.pid), 15_000).unref()
   }, options.timeoutMs)
-  const stopAll = () => stopGroup(child.pid)
+  const stopAll = () => {
+    stopGroup(child.pid)
+    stopLeftovers(session.base)
+  }
   process.once('exit', stopAll)
 
   const exitCode = await new Promise((resolve, reject) => child.once('error', reject).once('close', resolve))
   const wallMs = Date.now() - started
   clearTimeout(interrupt)
   process.off('exit', stopAll)
-  stopGroup(child.pid)
-  stopLeftovers(session.base)
+  stopAll()
+  passOn(output.stdout.length)
   return { ...output, exitCode, isTimeout, wallMs, changedDuringRun: watched.stop() }
 }
 
@@ -241,13 +254,15 @@ export function hashFolder(folder) {
 export const removeSession = (session) => rmSync(session.base, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 
 // Results can be published later, so remove everything that identifies this computer.
-export function redact(text, session, secrets = []) {
+// A user name can be part of an ordinary word, such as "ben" in "benchmark", so it counts
+// only when it stands alone. In JSON, a new line before it is written as \n.
+export function redact(text, session, secrets = [], user = userInfo().username) {
   const replacements = [
     ...secrets.filter(Boolean).map((secret) => [secret, '<credential>']),
     [session.base, '<session>'],
     [repository, '<repository>'],
     [homedir(), '<home>'],
-    [userInfo().username, '<user>'],
+    [new RegExp(`(?:(?<![\\p{L}\\p{N}])|(?<=\\\\[nrt]))${user.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'gu'), '<user>'],
   ]
   return replacements.reduce((result, [from, to]) => result.replaceAll(from, to), text)
 }

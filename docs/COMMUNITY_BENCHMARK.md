@@ -34,11 +34,10 @@ The first command shows the plan and the limits. The second runs everything with
 
 ## 4. Run
 
-The sessions can't use your normal sign-in, so give them a token. [`claude setup-token`](https://code.claude.com/docs/en/authentication) makes one for a Claude subscription. You can use `ANTHROPIC_API_KEY` instead.
+On Linux and WSL2, sign in with your Claude subscription. On macOS, the sign-in is kept in the Keychain, so make a token with [`claude setup-token`](https://code.claude.com/docs/en/authentication) and set it as `CLAUDE_CODE_OAUTH_TOKEN` instead. You can also set `ANTHROPIC_API_KEY`.
 
 ```bash
-claude setup-token
-read -rs CLAUDE_CODE_OAUTH_TOKEN && export CLAUDE_CODE_OAUTH_TOKEN   # paste the token, then press Enter
+claude auth login
 node benchmark/community.mjs --topics debugging-stock,testing-shipping --model claude-sonnet-5-6 --paid --max-total-usd 18
 ```
 
