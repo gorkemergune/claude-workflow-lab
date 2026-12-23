@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="258" viewBox="0 0 480 258" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14">
+  <text x="0" y="18" fill="#e6edf3" font-weight="600" font-size="16">Tasks solved completely</text>
+  <text x="0" y="52" fill="#9faebb">Opus 5.6, medium effort</text>
+  <text x="0" y="78" fill="#e6edf3" xml:space="preserve">A  Claude Code</text>
+  <text x="480" y="78" fill="#e6edf3" text-anchor="end">6 of 6</text>
+  <rect y="86" width="480" height="8" rx="4" fill="#43281f"/>
+  <path d="M0 86h476a4 4 0 0 1 0 8h-476z" fill="#f0633a"/>
+  <text x="0" y="120" fill="#e6edf3" xml:space="preserve">B  With Workflow Lab</text>
+  <text x="480" y="120" fill="#e6edf3" text-anchor="end">6 of 6</text>
+  <rect y="128" width="480" height="8" rx="4" fill="#43281f"/>
+  <path d="M0 128h476a4 4 0 0 1 0 8h-476z" fill="#f0633a"/>
+  <text x="0" y="170" fill="#9faebb">Sonnet 5.6, medium effort</text>
+  <text x="0" y="196" fill="#e6edf3" xml:space="preserve">A  Claude Code</text>
+  <text x="480" y="196" fill="#e6edf3" text-anchor="end">6 of 6</text>
+  <rect y="204" width="480" height="8" rx="4" fill="#43281f"/>
+  <path d="M0 204h476a4 4 0 0 1 0 8h-476z" fill="#f0633a"/>
+  <text x="0" y="238" fill="#e6edf3" xml:space="preserve">B  With Workflow Lab</text>
+  <text x="480" y="238" fill="#e6edf3" text-anchor="end">6 of 6</text>
+  <rect y="246" width="480" height="8" rx="4" fill="#43281f"/>
+  <path d="M0 246h476a4 4 0 0 1 0 8h-476z" fill="#f0633a"/>
+</svg>

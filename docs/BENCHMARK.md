@@ -1,6 +1,6 @@
 # Benchmark design
 
-**Status: the [pilot](#what-the-pilot-showed) of the controlled track is finished. It is too small to show whether the skills help. Its [follow-up](FOLLOW_UP.md) with harder tasks is ready but not approved. The other two tracks have run only with a simulated API.** Any claim about performance must link to a [published result](RESULTS.md) that follows this document.
+**Status: the [pilot](#what-the-pilot-showed) of the controlled track and its [follow-up](FOLLOW_UP.md#what-it-showed) are finished. Neither can show whether the skills help, because both are small and their tasks were too easy. The other two tracks have run only with a simulated API.** Any claim about performance must link to a [published result](RESULTS.md) that follows this document.
 
 ## Three tracks
 
@@ -246,11 +246,14 @@ It ran on 2026-12-23. [Every run](RESULTS.md#controlled-every-run) · [Data](../
 
 **To fix before the full evaluation:**
 
-- Harder tasks, which plain Claude Code sometimes fails. The [follow-up](FOLLOW_UP.md) has six. The hidden checks also missed real differences: a badge that sticks out of its card, and two reports that left out four other invoices with wrong due dates.
+- Harder tasks, which plain Claude Code sometimes fails. The six of the [follow-up](FOLLOW_UP.md#what-it-showed) weren't hard enough either. The hidden checks also missed real differences: a badge that sticks out of its card, and two reports that left out four other invoices with wrong due dates.
 - Compare costs as if the cache had been empty. The second run of a pair reused a part of what the first one had paid for. The results page now does this.
-- `test-strength` needs a description that also loads it on the 5.5 models. The follow-up still uses the skills of the pilot.
+- `test-strength` needs a description that also loads it on the 5.5 models. The follow-up still used the skills of the pilot.
+- `math-check` loaded in neither of the two follow-up sessions with a task for it. The reason isn't known yet.
 
-## Follow-up: 24 runs, not approved
+## Follow-up: 24 runs
+
+**Finished, with a ceiling effect again:** [all 24 runs](RESULTS.md#controlled-follow-up) scored 1.00. The full evaluation needs much harder tasks before it makes sense.
 
 Six harder tasks on Opus 5.6 and Sonnet 5.6, each with and without the toolkit. Two of them fit none of our skills, to show unnecessary activation. The tasks, the order, the criteria, and the estimated cost were fixed before the first run and have [their own page](FOLLOW_UP.md).
 

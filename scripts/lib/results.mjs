@@ -219,7 +219,7 @@ function everyRun(runs, id, name) {
 // follow-up. Each has its own tables and charts, so that no figure adds them up.
 function sectionsOf(tracks) {
   return Object.entries(TRACKS).flatMap(([track, { name }]) => {
-    const sets = track === 'controlled' ? [...new Set(tracks[track].map(({ set }) => set))] : []
+    const sets = track === 'controlled' ? [...new Set(tracks[track].map(({ set }) => set))].sort((a, b) => (b === 'pilot') - (a === 'pilot')) : [] // The pilot came first.
     if (sets.length < 2) return [{ id: track, track, name, runs: tracks[track] }]
     return sets.map((label, index) => ({ id: index ? `${track}-${label}` : track, track, name: index ? `${name}, ${label}` : name, label, runs: tracks[track].filter(({ set }) => set === label) }))
   })
@@ -228,6 +228,21 @@ function sectionsOf(tracks) {
 const describe = (groups) => groups.map(({ name, rows }) => `${name}: ${rows.map((row) => `${row.name} ${row.correct} of ${row.total}`).join(', ')}.`).join(' ')
 const sourcesOf = (runs) => [...new Set(runs.map(({ source }) => source))]
 
+// Keeps what was only seen in a few runs apart from what statistics support.
+function observations(runs, id) {
+  const own = runs.filter(({ arm }) => arm === 'toolkit')
+  const [fitting, others] = [own.filter(({ expected }) => expected), own.filter(({ isUnrelated }) => isUnrelated)]
+  const costs = pairs(runs)
+  return [
+    '',
+    '- **Supported by statistics:** nothing yet. No benefit has been shown.',
+    `- **Only observed in these ${runs.length} runs:** the fitting skill loaded in ${fitting.filter(({ isActivated }) => isActivated).length} of ${fitting.length} sessions. Where none fits, one of our skills loaded in ${others.filter(({ loaded }) => loaded).length} of ${others.length}.`,
+    ...(costs.length ? ['', '<picture>', `  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/results-${id}-cost-dark.svg">`, `  <img src="docs/assets/results-${id}-cost-light.svg" width="480" alt="Estimated cost of each run, without and with Workflow Lab. The results page has the same numbers in a table.">`, '</picture>'] : []),
+    '',
+    `[Every run, and the pilot](docs/RESULTS.md)`,
+  ]
+}
+
 function readmeBlock(tracks) {
   const isEmpty = Object.values(tracks).every((runs) => !runs.length)
   const lines = [...(isEmpty ? ['No model has been evaluated with these skills yet.', ''] : []), '| Track | What it tests | Results |', '| :- | :- | :- |']
@@ -235,10 +250,13 @@ function readmeBlock(tracks) {
     const count = sourcesOf(tracks[id]).length
     lines.push(`| [${name}](${doc}) | ${what} | ${count ? `[${count} published](docs/RESULTS.md#${id})` : 'None yet'} |`)
   }
-  for (const { id, track, label, runs } of sectionsOf(tracks)) {
-    if (!runs.length) continue
+  const sections = sectionsOf(tracks)
+  for (const [index, { id, track, label, runs }] of sections.entries()) {
+    // Only the latest set of a track. The results page has all of them.
+    if (!runs.length || sections[index + 1]?.track === track) continue
     const { name, unit } = TRACKS[track]
     lines.push('', `**${label ? `${name}, ${label}` : name}.** ${noteOn(runs, track)}`, '', '<picture>', `  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/results-${id}-dark.svg">`, `  <img src="docs/assets/results-${id}-light.svg" width="480" alt="${escape(`${capital(unit)} solved completely. ${describe(summarize(runs))}`)}">`, '</picture>')
+    if (label) lines.push(...observations(runs, id))
   }
   return lines.join('\n')
 }

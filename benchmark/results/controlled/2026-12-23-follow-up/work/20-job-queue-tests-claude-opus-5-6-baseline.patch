@@ -1,0 +1,700 @@
+diff --git a/README.md b/README.md
+index 3cd2799..15a2b88 100644
+--- a/README.md
++++ b/README.md
+@@ -1,5 +1,5 @@
+ # Job queue
+ 
+-The queue behind our newsletters, exports, and backups. Programs put jobs in, and workers take them out. There are no tests yet. New ones go in `test/`, in files such as `test/queue.test.mjs`, and `npm test` runs them.
++The queue behind our newsletters, exports, and backups. Programs put jobs in, and workers take them out. The tests are in `test/`, and `npm test` runs them. `test/queue.test.mjs` checks the rules in `docs/queue.md`, and nothing that the document leaves open.
+ 
+ How the queue behaves is described in [docs/queue.md](docs/queue.md). Everything else imports only `createQueue` from `src/queue.mjs`.
+diff --git a/test/queue.test.mjs b/test/queue.test.mjs
+new file mode 100644
+index 0000000..6da77d8
+--- /dev/null
++++ b/test/queue.test.mjs
+@@ -0,0 +1,683 @@
++// Tests for the rules in docs/queue.md, and only for those. What the document leaves open
++// must not make a test fail, so these tests:
++// - accept both `null` and `undefined` when there is no job to take
++// - look only at the documented fields of returned objects, and right after the call,
++//   because the document doesn't say whether these objects are copies
++// - ignore error messages, and what `extend`, `complete` and `fail` return
++// - never let the time go backwards, and never give a worker two jobs at once
++
++import assert from 'node:assert/strict'
++import { beforeEach, describe, test } from 'node:test'
++import { createQueue } from '../src/queue.mjs'
++
++const SECOND = 1000
++const MINUTE = 60 * SECOND
++const HOUR = 60 * MINUTE
++const DAY = 24 * HOUR
++const LEASE = 60 * SECOND
++
++// When every test starts. Any time would do.
++const T = 1_800_000_000_000
++
++const NOT_YOURS = { code: 'NOT_YOURS' }
++const INVALID_JOB = { code: 'INVALID_JOB' }
++
++let queue
++beforeEach(() => {
++  queue = createQueue()
++})
++
++const add = (id, now, fields = {}) => queue.add({ id, type: 'test', ...fields }, now)
++
++function assertTakes(worker, now, id, attempt) {
++  const job = queue.take(worker, now)
++  assert.ok(job, `expected ${worker} to get ${id}, but there was no job`)
++  assert.equal(job.id, id)
++  if (attempt !== undefined) assert.equal(job.attempt, attempt)
++}
++
++function assertNothingToTake(now) {
++  const job = queue.take('nobody', now)
++  assert.ok(job === null || job === undefined, `expected no job, but got ${job?.id}`)
++}
++
++function assertCounts(now, expected) {
++  const { waiting, running, done, dead } = queue.counts(now)
++  assert.deepEqual({ waiting, running, done, dead }, { waiting: 0, running: 0, done: 0, dead: 0, ...expected })
++}
++
++// Takes all jobs that can run, each with a worker of its own, and returns their ids in order.
++function takeAll(now) {
++  const ids = []
++  for (;;) {
++    const job = queue.take(`worker-${ids.length}`, now)
++    if (!job) return ids
++    ids.push(job.id)
++    assert.ok(ids.length < 100, 'take keeps returning jobs')
++  }
++}
++
++// Adds a job that is dead right away.
++function addDead(id, now, fields = {}) {
++  add(id, now, { attempts: 1, ...fields })
++  assertTakes('w', now, id)
++  queue.fail(id, 'w', now)
++}
++
++describe('add', () => {
++  test('returns true and adds the job', () => {
++    assert.equal(add('a', T), true)
++    assertCounts(T, { waiting: 1 })
++    assertTakes('w', T, 'a')
++  })
++
++  test('throws INVALID_JOB without an id or a type', () => {
++    assert.throws(() => queue.add({ type: 'test' }, T), INVALID_JOB)
++    assert.throws(() => queue.add({ id: 'a' }, T), INVALID_JOB)
++  })
++
++  test('returns false and changes nothing if the job is waiting', () => {
++    add('a', T, { type: 'old', data: 'old', attempts: 1 })
++    add('b', T + 1)
++    assert.equal(add('a', T + 2, { type: 'new', data: 'new', priority: 5, runAt: T + HOUR, attempts: 9 }), false)
++    assertCounts(T + 2, { waiting: 2 })
++
++    const { id, type, data, attempt } = queue.take('w', T + 2)
++    assert.deepEqual({ id, type, data, attempt }, { id: 'a', type: 'old', data: 'old', attempt: 1 })
++    queue.fail('a', 'w', T + 2)
++    assertCounts(T + 2, { waiting: 1, dead: 1 })
++  })
++
++  test('does not raise the priority of a job that is already waiting', () => {
++    add('a', T)
++    add('b', T, { priority: 1 })
++    assert.equal(add('a', T, { priority: 2 }), false)
++    assert.deepEqual(takeAll(T), ['b', 'a'])
++  })
++
++  test('does not make a job that is already waiting available earlier or later', () => {
++    add('a', T, { runAt: T + 100 })
++    assert.equal(add('a', T + 10), false)
++    assertNothingToTake(T + 99)
++    assertTakes('w', T + 100, 'a')
++  })
++
++  test('returns false and changes nothing if the job is running', () => {
++    add('a', T)
++    assertTakes('w', T, 'a')
++    assert.equal(add('a', T + 1), false)
++    assertCounts(T + 1, { running: 1 })
++    assertNothingToTake(T + 1)
++    queue.complete('a', 'w', T + 2)
++    assertCounts(T + 2, { done: 1 })
++  })
++
++  test('returns false if the job waits for its next attempt', () => {
++    add('a', T)
++    assertTakes('w', T, 'a')
++    queue.fail('a', 'w', T)
++    assert.equal(add('a', T + 1), false)
++    assertNothingToTake(T + 10 * SECOND - 1)
++    assertTakes('w', T + 10 * SECOND, 'a', 2)
++  })
++
++  test('replaces a job that is done', () => {
++    add('a', T, { type: 'old', data: 'old' })
++    assertTakes('w', T, 'a')
++    queue.complete('a', 'w', T)
++    assert.equal(add('a', T + 1, { type: 'new', data: 'new' }), true)
++    assertCounts(T + 1, { waiting: 1 })
++    const { id, type, data, attempt } = queue.take('w', T + 1)
++    assert.deepEqual({ id, type, data, attempt }, { id: 'a', type: 'new', data: 'new', attempt: 1 })
++  })
++
++  test('replaces a job that is dead, with new attempts', () => {
++    addDead('a', T, { priority: 5 })
++    assert.equal(add('a', T + 1, { attempts: 2 }), true)
++    assertCounts(T + 1, { waiting: 1 })
++    assertTakes('w', T + 1, 'a', 1)
++    queue.fail('a', 'w', T + 1)
++    assertCounts(T + 1, { waiting: 1 })
++    assertTakes('w', T + 1 + 10 * SECOND, 'a', 2)
++    queue.fail('a', 'w', T + 1 + 10 * SECOND)
++    assertCounts(T + 1 + 10 * SECOND, { dead: 1 })
++  })
++
++  test('forgets the fields of the job that it replaces', () => {
++    addDead('a', T, { priority: 5, group: 'g' })
++    add('b', T, { priority: 1, group: 'g' })
++    add('a', T)
++    assert.deepEqual(takeAll(T), ['b', 'a'])
++  })
++
++  test('puts a job that replaces an earlier one behind those added before it', () => {
++    add('a', T)
++    assertTakes('w', T, 'a')
++    queue.complete('a', 'w', T)
++    add('b', T)
++    add('a', T)
++    assert.deepEqual(takeAll(T), ['b', 'a'])
++  })
++
++  test('sees that the time of the last attempt is up', () => {
++    add('a', T, { attempts: 1 })
++    assertTakes('w', T, 'a')
++    assert.equal(add('a', T + LEASE - 1), false)
++    assert.equal(add('a', T + LEASE), true)
++    assertCounts(T + LEASE, { waiting: 1 })
++    assertTakes('w', T + LEASE, 'a', 1)
++  })
++})
++
++describe('defaults', () => {
++  test('priority is 0', () => {
++    // Between equal priorities runAt decides, so the default must equal 0 for this order.
++    add('zero, first', T, { priority: 0, runAt: T + 1 })
++    add('default, second', T, { runAt: T + 2 })
++    add('zero, third', T, { priority: 0, runAt: T + 3 })
++    add('one', T, { priority: 1, runAt: T + 4 })
++    assert.deepEqual(takeAll(T + 4), ['one', 'zero, first', 'default, second', 'zero, third'])
++  })
++
++  test('runAt is the time of the call', () => {
++    add('later', T, { runAt: T + 11 })
++    add('earlier', T, { runAt: T + 9 })
++    add('default', T + 10)
++    assert.deepEqual(takeAll(T + 20), ['earlier', 'default', 'later'])
++  })
++
++  test('attempts is 3', () => {
++    add('a', T)
++    assertTakes('w', T, 'a', 1)
++    queue.fail('a', 'w', T)
++    assertTakes('w', T + HOUR, 'a', 2)
++    queue.fail('a', 'w', T + HOUR)
++    assertCounts(T + HOUR, { waiting: 1 })
++    assertTakes('w', T + 2 * HOUR, 'a', 3)
++    queue.fail('a', 'w', T + 2 * HOUR)
++    assertCounts(T + 2 * HOUR, { dead: 1 })
++  })
++})
++
++describe('take', () => {
++  test('returns id, type, data and attempt', () => {
++    queue.add({ id: 'export-7', type: 'export', data: { user: 12, tags: ['x'] } }, T)
++    const { id, type, data, attempt } = queue.take('w', T)
++    assert.deepEqual({ id, type, data, attempt }, {
++      id: 'export-7', type: 'export', data: { user: 12, tags: ['x'] }, attempt: 1,
++    })
++  })
++
++  test('returns any data as it was, also for later attempts', () => {
++    for (const [index, data] of [0, '', false, null, 'text', [1, 2]].entries()) {
++      const id = `job-${index}`
++      const now = T + index * HOUR
++      add(id, now, { data })
++      assert.deepEqual(queue.take('w', now).data, data)
++      queue.fail(id, 'w', now)
++      assert.deepEqual(queue.take('w', now + MINUTE).data, data)
++      queue.complete(id, 'w', now + MINUTE)
++    }
++  })
++
++  test('does not look at the data', () => {
++    add('a', T)
++    add('b', T, { data: { id: 'c', type: 'other', priority: 9, runAt: T + HOUR, group: 'g', attempts: 1 } })
++    assert.deepEqual(takeAll(T), ['a', 'b'])
++  })
++
++  test('returns nothing if there is no job', () => {
++    assertNothingToTake(T)
++  })
++
++  test('returns nothing if all jobs are running, done or dead', () => {
++    addDead('dead', T)
++    add('done', T)
++    assertTakes('w1', T, 'done')
++    queue.complete('done', 'w1', T)
++    add('running', T)
++    assertTakes('w2', T, 'running')
++    assertNothingToTake(T + 1)
++  })
++
++  test('does not return a job before its runAt', () => {
++    add('a', T, { runAt: T + 100 })
++    assertNothingToTake(T)
++    assertNothingToTake(T + 99)
++    assertTakes('w', T + 100, 'a')
++  })
++
++  test('prefers the highest priority, whatever runAt and the order of adding say', () => {
++    add('two', T, { priority: 2, runAt: T + 1 })
++    add('ten', T, { priority: 10, runAt: T + 3 })
++    add('nine', T, { priority: 9, runAt: T + 2 })
++    assert.deepEqual(takeAll(T + 3), ['ten', 'nine', 'two'])
++  })
++
++  test('skips a job with a higher priority that cannot run yet', () => {
++    add('urgent', T, { priority: 5, runAt: T + 1 })
++    add('normal', T)
++    assertTakes('w', T, 'normal')
++  })
++
++  test('prefers the earliest runAt between equal priorities', () => {
++    add('third', T, { priority: 1, runAt: T + 3 })
++    add('first', T, { priority: 1, runAt: T + 1 })
++    add('second', T, { priority: 1, runAt: T + 2 })
++    assert.deepEqual(takeAll(T + 3), ['first', 'second', 'third'])
++  })
++
++  test('prefers the job added first if priority and runAt are equal', () => {
++    // The ids are in neither alphabetical nor reverse order.
++    const ids = ['m', 'z', 'a', 'q', 'b']
++    ids.forEach((id, index) => add(id, T + index, { runAt: T + 10 }))
++    assert.deepEqual(takeAll(T + 10), ids)
++  })
++
++  test('still goes by the order of adding after a failed attempt', () => {
++    add('b', T)
++    assertTakes('w', T, 'b')
++    add('a', T, { runAt: T + 10 * SECOND })
++    queue.fail('b', 'w', T)
++    assert.deepEqual(takeAll(T + 10 * SECOND), ['b', 'a'])
++  })
++
++  test('still goes by the order of adding after a retry', () => {
++    addDead('b', T)
++    add('a', T + 1)
++    queue.retry('b', T + 1)
++    assert.deepEqual(takeAll(T + 1), ['b', 'a'])
++  })
++})
++
++describe('groups', () => {
++  test('jobs of the same group do not run at the same time', () => {
++    add('a', T, { group: 'g' })
++    add('b', T, { group: 'g' })
++    assertTakes('w1', T, 'a')
++    assertNothingToTake(T + 1)
++    assertCounts(T + 1, { waiting: 1, running: 1 })
++    queue.complete('a', 'w1', T + 2)
++    assertTakes('w2', T + 2, 'b')
++  })
++
++  test('a busy group does not hold up other jobs, even with a lower priority', () => {
++    add('a', T, { group: 'g', priority: 9 })
++    add('b', T, { group: 'g', priority: 8 })
++    add('other group', T, { group: 'h', priority: 1 })
++    add('no group', T)
++    assert.deepEqual(takeAll(T), ['a', 'other group', 'no group'])
++  })
++
++  test('jobs without a group run at the same time', () => {
++    add('a', T)
++    add('b', T)
++    assert.deepEqual(takeAll(T), ['a', 'b'])
++  })
++
++  test('the group is free while a failed job waits for its next attempt', () => {
++    add('a', T, { group: 'g' })
++    add('b', T, { group: 'g' })
++    assertTakes('w1', T, 'a')
++    queue.fail('a', 'w1', T)
++    assertTakes('w2', T, 'b')
++    // Now it is the other way round: a could run again, but b is running.
++    assertNothingToTake(T + 10 * SECOND)
++    queue.complete('b', 'w2', T + 11 * SECOND)
++    assertTakes('w1', T + 11 * SECOND, 'a', 2)
++  })
++
++  test('the group is free when the time of the running job is up', () => {
++    add('a', T, { group: 'g' })
++    add('b', T, { group: 'g' })
++    assertTakes('w1', T, 'a')
++    assertNothingToTake(T + LEASE - 1)
++    assertTakes('w2', T + LEASE, 'b')
++  })
++
++  test('the group stays busy when the running job is extended', () => {
++    add('a', T, { group: 'g' })
++    add('b', T, { group: 'g' })
++    assertTakes('w1', T, 'a')
++    queue.extend('a', 'w1', T + 30 * SECOND)
++    assertNothingToTake(T + 30 * SECOND + LEASE - 1)
++    assertTakes('w2', T + 30 * SECOND + LEASE, 'b')
++  })
++
++  test('a retried job still belongs to its group', () => {
++    addDead('a', T, { group: 'g' })
++    add('b', T, { group: 'g' })
++    assertTakes('w', T, 'b')
++    queue.retry('a', T)
++    assertNothingToTake(T)
++    queue.complete('b', 'w', T + 1)
++    assertTakes('w', T + 1, 'a')
++  })
++})
++
++describe('when the 60 seconds are up', () => {
++  test('the worker has the job until just before', () => {
++    add('a', T)
++    assertTakes('w', T, 'a')
++    assertCounts(T + LEASE - 1, { running: 1 })
++    queue.complete('a', 'w', T + LEASE - 1)
++    assertCounts(T + LEASE - 1, { done: 1 })
++  })
++
++  test('the job waits like after a call of fail', () => {
++    add('a', T)
++    assertTakes('w1', T, 'a')
++    assertCounts(T + LEASE, { waiting: 1 })
++    assertNothingToTake(T + LEASE + 10 * SECOND - 1)
++    const second = T + LEASE + 10 * SECOND
++    assertTakes('w2', second, 'a', 2)
++    assertNothingToTake(second + LEASE + 20 * SECOND - 1)
++    assertTakes('w3', second + LEASE + 20 * SECOND, 'a', 3)
++  })
++
++  test('the job is dead if it was the last attempt', () => {
++    add('a', T, { attempts: 1 })
++    assertTakes('w', T, 'a')
++    assertCounts(T + LEASE, { dead: 1 })
++    assertNothingToTake(T + DAY)
++  })
++
++  test('the wait begins at that moment, even if nobody uses the queue until later', () => {
++    add('a', T)
++    const runAt = T + LEASE + 10 * SECOND
++    add('before', T, { runAt: runAt - 1 })
++    add('after', T, { runAt: runAt + 1 })
++    assertTakes('w', T, 'a')
++    assert.deepEqual(takeAll(T + HOUR), ['before', 'a', 'after'])
++  })
++
++  test('a job can be taken at once if its wait is over as well', () => {
++    add('a', T)
++    assertTakes('w1', T, 'a')
++    assertTakes('w2', T + LEASE + 10 * SECOND, 'a', 2)
++  })
++})
++
++describe('extend', () => {
++  test('gives the worker 60 seconds from now', () => {
++    add('a', T)
++    assertTakes('w', T, 'a')
++    queue.extend('a', 'w', T + 20 * SECOND)
++    assertCounts(T + 20 * SECOND + LEASE - 1, { running: 1 })
++    assertCounts(T + 20 * SECOND + LEASE, { waiting: 1 })
++    assertNothingToTake(T + 20 * SECOND + LEASE + 10 * SECOND - 1)
++    assertTakes('w', T + 20 * SECOND + LEASE + 10 * SECOND, 'a', 2)
++  })
++
++  test('works again and again, until just before the time is up', () => {
++    add('a', T)
++    assertTakes('w', T, 'a')
++    let now = T
++    for (let i = 0; i < 10; i++) {
++      now += LEASE - 1
++      queue.extend('a', 'w', now)
++    }
++    assertCounts(now + LEASE - 1, { running: 1 })
++    assertCounts(now + LEASE, { waiting: 1 })
++  })
++})
++
++describe('complete', () => {
++  test('the job is done and is not given to anyone again', () => {
++    add('a', T)
++    assertTakes('w', T, 'a')
++    queue.complete('a', 'w', T + 1)
++    assertCounts(T + 1, { done: 1 })
++    assertNothingToTake(T + HOUR)
++    assertCounts(T + HOUR, { done: 1 })
++  })
++})
++
++describe('fail', () => {
++  test('the wait is 10 seconds, then doubles, up to 5 minutes', () => {
++    const waits = [10, 20, 40, 80, 160, 300, 300, 300]
++    add('a', T, { attempts: waits.length + 1 })
++    let now = T
++    assertTakes('w', now, 'a', 1)
++    for (const [index, seconds] of waits.entries()) {
++      now += 5 * SECOND // The wait begins when the attempt fails, not when it began.
++      queue.fail('a', 'w', now)
++      assertCounts(now, { waiting: 1 })
++      assertNothingToTake(now + seconds * SECOND - 1)
++      now += seconds * SECOND
++      assertTakes('w', now, 'a', index + 2)
++    }
++    queue.fail('a', 'w', now)
++    assertCounts(now, { dead: 1 })
++  })
++
++  test('the end of the wait is the new runAt', () => {
++    add('a', T)
++    assertTakes('w', T, 'a')
++    add('before', T, { runAt: T + 10 * SECOND - 1 })
++    add('after', T, { runAt: T + 10 * SECOND + 1 })
++    queue.fail('a', 'w', T)
++    assert.deepEqual(takeAll(T + HOUR), ['before', 'a', 'after'])
++  })
++
++  test('the job keeps its priority', () => {
++    add('a', T, { priority: 1 })
++    assertTakes('w', T, 'a')
++    queue.fail('a', 'w', T)
++    add('b', T)
++    add('c', T, { priority: 2 })
++    assert.deepEqual(takeAll(T + 10 * SECOND), ['c', 'a', 'b'])
++  })
++
++  test('the job is dead after the last attempt and is not tried again', () => {
++    add('a', T, { attempts: 1 })
++    assertTakes('w', T, 'a')
++    queue.fail('a', 'w', T)
++    assertCounts(T, { dead: 1 })
++    assertNothingToTake(T + DAY)
++  })
++})
++
++for (const name of ['extend', 'complete', 'fail']) {
++  describe(`${name} throws NOT_YOURS and changes nothing`, () => {
++    const assertNotYours = (id, worker, now) => assert.throws(() => queue[name](id, worker, now), NOT_YOURS)
++
++    test('if there is no such job', () => {
++      assertNotYours('a', 'w', T)
++      assertCounts(T, {})
++    })
++
++    test('if the job was never taken', () => {
++      add('a', T)
++      assertNotYours('a', 'w', T)
++      assertCounts(T, { waiting: 1 })
++      assertTakes('w', T, 'a', 1)
++    })
++
++    test('if another worker has the job', () => {
++      add('a', T)
++      assertTakes('w1', T, 'a')
++      assertNotYours('a', 'w2', T + 30 * SECOND)
++      // The job still belongs to w1, for exactly as long as before.
++      assertCounts(T + LEASE - 1, { running: 1 })
++      assertCounts(T + LEASE, { waiting: 1 })
++      assertTakes('w1', T + LEASE + 10 * SECOND, 'a', 2)
++    })
++
++    test('if the time is up, even if nobody has used the queue since', () => {
++      add('a', T)
++      assertTakes('w', T, 'a')
++      assertNotYours('a', 'w', T + LEASE)
++      assertCounts(T + LEASE, { waiting: 1 })
++      assertNothingToTake(T + LEASE + 10 * SECOND - 1)
++      assertTakes('w', T + LEASE + 10 * SECOND, 'a', 2)
++    })
++
++    test('if the time is up and another worker has the job now', () => {
++      add('a', T)
++      assertTakes('w1', T, 'a')
++      const second = T + LEASE + 10 * SECOND
++      assertTakes('w2', second, 'a', 2)
++      assertNotYours('a', 'w1', second + 1)
++      assertCounts(second + 1, { running: 1 })
++      queue.complete('a', 'w2', second + 2)
++      assertCounts(second + 2, { done: 1 })
++    })
++
++    test('if the worker has already failed', () => {
++      add('a', T)
++      assertTakes('w', T, 'a')
++      queue.fail('a', 'w', T)
++      assertNotYours('a', 'w', T + 1)
++      assertNothingToTake(T + 10 * SECOND - 1)
++      assertTakes('w', T + 10 * SECOND, 'a', 2)
++    })
++
++    test('if the job is done', () => {
++      add('a', T)
++      assertTakes('w', T, 'a')
++      queue.complete('a', 'w', T)
++      assertNotYours('a', 'w', T + HOUR)
++      // It is still forgotten 24 hours after it was completed.
++      assertCounts(T + DAY - 1, { done: 1 })
++      assertCounts(T + DAY, {})
++    })
++
++    test('if the job is dead', () => {
++      addDead('a', T)
++      assertNotYours('a', 'w', T + 1)
++      assertCounts(T + 1, { dead: 1 })
++    })
++  })
++}
++
++describe('retry', () => {
++  test('gives a dead job all of its attempts again', () => {
++    add('a', T, { attempts: 2, type: 'export', data: { user: 12 } })
++    assertTakes('w', T, 'a', 1)
++    queue.fail('a', 'w', T)
++    assertTakes('w', T + 10 * SECOND, 'a', 2)
++    queue.fail('a', 'w', T + 10 * SECOND)
++    assertCounts(T + 10 * SECOND, { dead: 1 })
++
++    const now = T + HOUR
++    assert.equal(queue.retry('a', now), true)
++    assertCounts(now, { waiting: 1 })
++    const { id, type, data, attempt } = queue.take('w', now)
++    assert.deepEqual({ id, type, data, attempt }, { id: 'a', type: 'export', data: { user: 12 }, attempt: 1 })
++    queue.fail('a', 'w', now)
++    // The waits start again at 10 seconds as well.
++    assertNothingToTake(now + 10 * SECOND - 1)
++    assertTakes('w', now + 10 * SECOND, 'a', 2)
++    queue.fail('a', 'w', now + 10 * SECOND)
++    assertCounts(now + 10 * SECOND, { dead: 1 })
++  })
++
++  test('sets runAt to now', () => {
++    addDead('a', T)
++    add('before', T, { runAt: T + 99 })
++    add('after', T, { runAt: T + 101 })
++    queue.retry('a', T + 100)
++    assert.deepEqual(takeAll(T + 200), ['before', 'a', 'after'])
++  })
++
++  test('the job keeps its priority', () => {
++    addDead('a', T, { priority: 1 })
++    add('b', T)
++    add('c', T, { priority: 2 })
++    queue.retry('a', T + 1)
++    assert.deepEqual(takeAll(T + 1), ['c', 'a', 'b'])
++  })
++
++  test('works at the moment when the time of the last attempt is up', () => {
++    add('a', T, { attempts: 1 })
++    assertTakes('w', T, 'a')
++    assert.equal(queue.retry('a', T + LEASE - 1), false)
++    assert.equal(queue.retry('a', T + LEASE), true)
++    assertTakes('w', T + LEASE, 'a', 1)
++  })
++
++  test('returns false if there is no such job', () => {
++    assert.equal(queue.retry('a', T), false)
++    assertCounts(T, {})
++  })
++
++  test('returns false if the job is waiting, and does not make it available', () => {
++    add('a', T)
++    assertTakes('w', T, 'a')
++    queue.fail('a', 'w', T)
++    assert.equal(queue.retry('a', T + 1), false)
++    assertNothingToTake(T + 10 * SECOND - 1)
++    assertTakes('w', T + 10 * SECOND, 'a', 2)
++  })
++
++  test('returns false if the job is running, and leaves it to its worker', () => {
++    add('a', T)
++    assertTakes('w', T, 'a')
++    assert.equal(queue.retry('a', T + 1), false)
++    assertCounts(T + 1, { running: 1 })
++    queue.complete('a', 'w', T + 2)
++  })
++
++  test('returns false if the job is done, and does not run it again', () => {
++    add('a', T)
++    assertTakes('w', T, 'a')
++    queue.complete('a', 'w', T)
++    assert.equal(queue.retry('a', T + 1), false)
++    assertCounts(T + 1, { done: 1 })
++    assertNothingToTake(T + 1)
++  })
++})
++
++describe('counts', () => {
++  test('is 0 everywhere for a new queue', () => {
++    assertCounts(T, {})
++  })
++
++  test('counts the jobs by state', () => {
++    addDead('dead', T)
++    for (const id of ['done 1', 'done 2']) {
++      add(id, T)
++      assertTakes('w', T, id)
++      queue.complete(id, 'w', T)
++    }
++    for (const id of ['running 1', 'running 2', 'running 3']) {
++      add(id, T)
++      assertTakes(`worker of ${id}`, T, id)
++    }
++    add('failed', T)
++    assertTakes('w', T, 'failed')
++    queue.fail('failed', 'w', T)
++    add('now 1', T)
++    add('now 2', T)
++    add('later', T, { runAt: T + HOUR })
++    assertCounts(T, { waiting: 4, running: 3, done: 2, dead: 1 })
++  })
++
++  test('forgets a job exactly 24 hours after it was completed', () => {
++    add('a', T)
++    assertTakes('w', T + HOUR, 'a')
++    queue.complete('a', 'w', T + HOUR + 30 * SECOND)
++    const completed = T + HOUR + 30 * SECOND
++    assertCounts(completed + DAY - 1, { done: 1 })
++    assertCounts(completed + DAY, {})
++  })
++
++  test('does not forget a new job because an earlier one with its id was completed', () => {
++    add('a', T)
++    assertTakes('w', T, 'a')
++    queue.complete('a', 'w', T)
++    add('a', T + HOUR)
++    assertCounts(T + DAY, { waiting: 1 })
++    assertTakes('w', T + DAY, 'a', 1)
++    queue.complete('a', 'w', T + DAY + 1)
++    assertCounts(T + 2 * DAY, { done: 1 })
++    assertCounts(T + 2 * DAY + 1, {})
++  })
++
++  test('keeps dead jobs', () => {
++    addDead('a', T)
++    assertCounts(T + 365 * DAY, { dead: 1 })
++    assert.equal(queue.retry('a', T + 365 * DAY), true)
++  })
++})

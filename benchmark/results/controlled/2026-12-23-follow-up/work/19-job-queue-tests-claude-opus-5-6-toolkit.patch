@@ -1,0 +1,550 @@
+diff --git a/test/queue.test.mjs b/test/queue.test.mjs
+new file mode 100644
+index 0000000..f736157
+--- /dev/null
++++ b/test/queue.test.mjs
+@@ -0,0 +1,544 @@
++// Tests for the rules in docs/queue.md, and only for those. What the document leaves open
++// (texts of errors, further fields, what extend, complete and fail return, ...) isn't checked
++// here, so that another implementation can pass.
++import { describe, it } from 'node:test'
++import assert from 'node:assert/strict'
++import { createQueue } from '../src/queue.mjs'
++
++const SECOND = 1000
++const MINUTE = 60 * SECOND
++const HOUR = 60 * MINUTE
++const DAY = 24 * HOUR
++
++// When the tests begin. The time never goes backwards within a test.
++const T = 1_000 * DAY
++
++const NOT_YOURS = { code: 'NOT_YOURS' }
++const INVALID_JOB = { code: 'INVALID_JOB' }
++
++function queueWith(...jobs) {
++  const queue = createQueue()
++  for (const job of jobs) assert.equal(queue.add({ type: 'test', ...job }, T), true)
++  return queue
++}
++
++// Takes a job, and checks which one it is and, if given, which attempt.
++function takes(queue, worker, now, id, attempt) {
++  const job = queue.take(worker, now)
++  assert.equal(job?.id, id)
++  if (attempt !== undefined) assert.equal(job.attempt, attempt)
++}
++
++// null and undefined are both allowed.
++function takesNothing(queue, now) {
++  const job = queue.take('nobody', now)
++  assert.ok(job === null || job === undefined, `expected no job, got ${job?.id}`)
++}
++
++// Takes all jobs that can run, each with its own worker, and returns their ids in order.
++function takeAll(queue, now) {
++  const ids = []
++  for (let job; (job = queue.take(`worker-${ids.length}`, now)); ) {
++    ids.push(job.id)
++    assert.ok(ids.length <= 100, 'take never stops returning jobs')
++  }
++  return ids
++}
++
++function hasCounts(queue, now, expected) {
++  const { waiting, running, done, dead } = queue.counts(now)
++  assert.deepEqual({ waiting, running, done, dead }, { waiting: 0, running: 0, done: 0, dead: 0, ...expected })
++}
++
++// A queue whose only job, a, died at T.
++function queueWithDead(job) {
++  const queue = queueWith({ id: 'a', attempts: 1, ...job })
++  takes(queue, 'w', T, 'a')
++  queue.fail('a', 'w', T)
++  return queue
++}
++
++describe('add', () => {
++  it('returns true, and the job is waiting', () => {
++    const queue = createQueue()
++    assert.equal(queue.add({ id: 'a', type: 'test' }, T), true)
++    hasCounts(queue, T, { waiting: 1 })
++  })
++
++  it('throws INVALID_JOB without an id or a type', () => {
++    const queue = createQueue()
++    assert.throws(() => queue.add({ type: 'test' }, T), INVALID_JOB)
++    assert.throws(() => queue.add({ id: 'a' }, T), INVALID_JOB)
++  })
++
++  it('returns false and changes nothing while the earlier job is waiting', () => {
++    const queue = queueWith({ id: 'a', data: 'old' }, { id: 'b' })
++    assert.equal(queue.add({ id: 'a', type: 'new', data: 'new', priority: -1, runAt: T + HOUR }, T), false)
++    hasCounts(queue, T, { waiting: 2 })
++    const { id, type, data } = queue.take('w', T)
++    assert.deepEqual({ id, type, data }, { id: 'a', type: 'test', data: 'old' })
++  })
++
++  it('returns false and changes nothing while the earlier job waits for its next attempt', () => {
++    const queue = queueWith({ id: 'a' })
++    takes(queue, 'w', T, 'a')
++    queue.fail('a', 'w', T)
++    assert.equal(queue.add({ id: 'a', type: 'test' }, T + 1), false)
++    takesNothing(queue, T + 10 * SECOND - 1)
++    takes(queue, 'w', T + 10 * SECOND, 'a', 2)
++  })
++
++  it('returns false and changes nothing while the earlier job is running', () => {
++    const queue = queueWith({ id: 'a' })
++    takes(queue, 'w', T, 'a')
++    assert.equal(queue.add({ id: 'a', type: 'test' }, T + MINUTE - 1), false)
++    hasCounts(queue, T + MINUTE - 1, { running: 1 })
++    queue.complete('a', 'w', T + MINUTE - 1)
++    hasCounts(queue, T + MINUTE - 1, { done: 1 })
++  })
++
++  it('replaces a job that is done', () => {
++    const queue = queueWith({ id: 'a', data: 'old', priority: 5 }, { id: 'b' })
++    takes(queue, 'w', T, 'a')
++    queue.complete('a', 'w', T)
++    assert.equal(queue.add({ id: 'a', type: 'new', data: 'new' }, T), true)
++    hasCounts(queue, T, { waiting: 2 })
++    // The new job has the default priority and was added after b.
++    takes(queue, 'v', T, 'b')
++    const { id, type, data, attempt } = queue.take('w', T)
++    assert.deepEqual({ id, type, data, attempt }, { id: 'a', type: 'new', data: 'new', attempt: 1 })
++  })
++
++  it('replaces a job that is dead', () => {
++    const queue = queueWithDead({ data: 'old' })
++    assert.equal(queue.add({ id: 'a', type: 'new', data: 'new' }, T), true)
++    hasCounts(queue, T, { waiting: 1 })
++    const { id, type, data, attempt } = queue.take('w', T)
++    assert.deepEqual({ id, type, data, attempt }, { id: 'a', type: 'new', data: 'new', attempt: 1 })
++    // The new job has the default number of attempts, not the single one of the old job.
++    queue.fail('a', 'w', T)
++    hasCounts(queue, T, { waiting: 1 })
++  })
++
++  it('replaces a job that died because the time was up, even if nobody used the queue since', () => {
++    const queue = queueWith({ id: 'a', attempts: 1 })
++    takes(queue, 'w', T, 'a')
++    assert.equal(queue.add({ id: 'a', type: 'test' }, T + MINUTE), true)
++    takes(queue, 'w', T + MINUTE, 'a', 1)
++  })
++})
++
++describe('take', () => {
++  it('returns id, type, data and attempt', () => {
++    const queue = queueWith({ id: 'a', type: 'export', data: { user: 12, tags: ['x'] } })
++    const { id, type, data, attempt } = queue.take('w', T)
++    assert.deepEqual({ id, type, data, attempt }, { id: 'a', type: 'export', data: { user: 12, tags: ['x'] }, attempt: 1 })
++    hasCounts(queue, T, { running: 1 })
++  })
++
++  it('passes on any data', () => {
++    for (const data of [null, 0, false, '', 'text', [1, 2]]) {
++      assert.deepEqual(queueWith({ id: 'a', data }).take('w', T).data, data)
++    }
++  })
++
++  it('returns nothing if there is no job', () => {
++    takesNothing(createQueue(), T)
++  })
++
++  it('does not give a running, done or dead job to anyone', () => {
++    const queue = queueWith({ id: 'a', attempts: 1 }, { id: 'b' })
++    takes(queue, 'v', T, 'a')
++    takes(queue, 'w', T, 'b')
++    takesNothing(queue, T)
++    queue.fail('a', 'v', T)
++    queue.complete('b', 'w', T)
++    takesNothing(queue, T + HOUR)
++  })
++
++  it('gives another job to a worker that already has one', () => {
++    const queue = queueWith({ id: 'a' }, { id: 'b' })
++    takes(queue, 'w', T, 'a')
++    takes(queue, 'w', T, 'b')
++    queue.complete('a', 'w', T)
++    queue.complete('b', 'w', T)
++    hasCounts(queue, T, { done: 2 })
++  })
++
++  it('does not give a job before its runAt', () => {
++    const queue = queueWith({ id: 'a', runAt: T + 500 })
++    takesNothing(queue, T + 499)
++    takes(queue, 'w', T + 500, 'a')
++  })
++
++  describe('order', () => {
++    it('is by priority first, which is 0 by default', () => {
++      const queue = queueWith(
++        { id: 'minus', priority: -1, runAt: T - 3 },
++        { id: 'default', runAt: T - 2 },
++        { id: 'one', priority: 1, runAt: T - 1 },
++        { id: 'ten', priority: 10, runAt: T },
++        { id: 'two', priority: 2, runAt: T },
++      )
++      assert.deepEqual(takeAll(queue, T), ['ten', 'two', 'one', 'default', 'minus'])
++    })
++
++    it('is by runAt with the same priority, which is the time of adding by default', () => {
++      const queue = queueWith({ id: 'later', runAt: T + 1 }, { id: 'default' }, { id: 'earlier', runAt: T - 1 })
++      assert.deepEqual(takeAll(queue, T + 5), ['earlier', 'default', 'later'])
++    })
++
++    it('is by adding with the same priority and runAt', () => {
++      const queue = queueWith({ id: 'c' }, { id: 'a', runAt: T }, { id: 'd' }, { id: 'b' })
++      assert.deepEqual(takeAll(queue, T), ['c', 'a', 'd', 'b'])
++    })
++
++    it('leaves out jobs that cannot run yet, whatever their priority', () => {
++      const queue = queueWith({ id: 'urgent', priority: 9, runAt: T + 1 }, { id: 'normal' })
++      assert.deepEqual(takeAll(queue, T), ['normal'])
++    })
++
++    it('uses the end of the wait as the runAt of a failed job', () => {
++      const queue = queueWith(
++        { id: 'a', runAt: T - 1 },
++        { id: 'after', runAt: T + 10 * SECOND + 1 },
++        { id: 'same', runAt: T + 10 * SECOND },
++        { id: 'before', runAt: T + 10 * SECOND - 1 },
++      )
++      takes(queue, 'w', T, 'a')
++      queue.fail('a', 'w', T)
++      // a and same have the same runAt, and a was added first.
++      assert.deepEqual(takeAll(queue, T + MINUTE), ['before', 'a', 'same', 'after'])
++    })
++  })
++
++  describe('groups', () => {
++    it('never gives two jobs of a group at the same time', () => {
++      const queue = queueWith(
++        { id: 'a1', group: 'a', priority: 2 },
++        { id: 'a2', group: 'a', priority: 1 },
++        { id: 'b1', group: 'b' },
++        { id: 'none1' },
++        { id: 'none2' },
++      )
++      assert.deepEqual(takeAll(queue, T), ['a1', 'b1', 'none1', 'none2'])
++      hasCounts(queue, T, { waiting: 1, running: 4 })
++    })
++
++    it('gives the next job of the group once the first is completed', () => {
++      const queue = queueWith({ id: 'a1', group: 'a' }, { id: 'a2', group: 'a' })
++      takes(queue, 'w', T, 'a1')
++      queue.complete('a1', 'w', T + 1)
++      takes(queue, 'v', T + 1, 'a2')
++    })
++
++    it('gives the next job of the group while a failed one waits, which then has to wait for it', () => {
++      const queue = queueWith({ id: 'a1', group: 'a' }, { id: 'a2', group: 'a' })
++      takes(queue, 'w', T, 'a1')
++      queue.fail('a1', 'w', T)
++      takes(queue, 'v', T + 1, 'a2')
++      takesNothing(queue, T + 10 * SECOND)
++      queue.complete('a2', 'v', T + 11 * SECOND)
++      takes(queue, 'w', T + 11 * SECOND, 'a1', 2)
++    })
++
++    it('gives the next job of the group once the time of the first is up', () => {
++      const queue = queueWith({ id: 'a1', group: 'a' }, { id: 'a2', group: 'a' })
++      takes(queue, 'w', T, 'a1')
++      takesNothing(queue, T + MINUTE - 1)
++      takes(queue, 'v', T + MINUTE, 'a2')
++    })
++
++    it('keeps the group blocked while the first job is extended', () => {
++      const queue = queueWith({ id: 'a1', group: 'a' }, { id: 'a2', group: 'a' })
++      takes(queue, 'w', T, 'a1')
++      queue.extend('a1', 'w', T + 30 * SECOND)
++      takesNothing(queue, T + 90 * SECOND - 1)
++      takes(queue, 'v', T + 90 * SECOND, 'a2')
++    })
++  })
++})
++
++describe('when the time is up', () => {
++  it('the worker has the job until just before 60 seconds', () => {
++    const queue = queueWith({ id: 'a' })
++    takes(queue, 'w', T, 'a')
++    hasCounts(queue, T + MINUTE - 1, { running: 1 })
++    queue.complete('a', 'w', T + MINUTE - 1)
++    hasCounts(queue, T + MINUTE - 1, { done: 1 })
++  })
++
++  it('the worker has lost the job after exactly 60 seconds', () => {
++    for (const name of ['extend', 'complete', 'fail']) {
++      const queue = queueWith({ id: 'a' })
++      takes(queue, 'w', T, 'a')
++      assert.throws(() => queue[name]('a', 'w', T + MINUTE), NOT_YOURS, name)
++      hasCounts(queue, T + MINUTE, { waiting: 1 })
++    }
++  })
++
++  it('the job waits like after a failure', () => {
++    const queue = queueWith({ id: 'a' })
++    takes(queue, 'w', T, 'a')
++    hasCounts(queue, T + MINUTE, { waiting: 1 })
++    takesNothing(queue, T + 70 * SECOND - 1)
++    takes(queue, 'v', T + 70 * SECOND, 'a', 2)
++  })
++
++  it('the wait begins at that moment, even if nobody uses the queue until later', () => {
++    const queue = queueWith({ id: 'a' })
++    takes(queue, 'w', T, 'a')
++    takes(queue, 'v', T + 70 * SECOND, 'a', 2)
++    // The second attempt ends at 130 seconds, and the wait after it at 150.
++    takesNothing(queue, T + 150 * SECOND - 1)
++    takes(queue, 'v', T + 150 * SECOND, 'a', 3)
++  })
++
++  it('the new runAt counts from that moment, even if nobody uses the queue until much later', () => {
++    const queue = queueWith(
++      { id: 'a' },
++      { id: 'after', runAt: T + 70 * SECOND + 1 },
++      { id: 'before', runAt: T + 70 * SECOND - 1 },
++    )
++    takes(queue, 'w', T, 'a')
++    assert.deepEqual(takeAll(queue, T + HOUR), ['before', 'a', 'after'])
++  })
++
++  it('the job is dead if it was the last attempt', () => {
++    const queue = queueWith({ id: 'a', attempts: 1 })
++    takes(queue, 'w', T, 'a')
++    hasCounts(queue, T + MINUTE - 1, { running: 1 })
++    hasCounts(queue, T + MINUTE, { dead: 1 })
++    takesNothing(queue, T + DAY)
++  })
++})
++
++describe('extend', () => {
++  it('gives the worker 60 seconds from now, not 60 more', () => {
++    const queue = queueWith({ id: 'a' })
++    takes(queue, 'w', T, 'a')
++    queue.extend('a', 'w', T + 10 * SECOND)
++    hasCounts(queue, T + 70 * SECOND - 1, { running: 1 })
++    hasCounts(queue, T + 70 * SECOND, { waiting: 1 })
++    takesNothing(queue, T + 80 * SECOND - 1)
++    takes(queue, 'v', T + 80 * SECOND, 'a', 2)
++  })
++
++  it('works again and again, up to the last moment', () => {
++    const queue = queueWith({ id: 'a' })
++    takes(queue, 'w', T, 'a')
++    let now = T
++    for (let i = 0; i < 5; i++) queue.extend('a', 'w', (now += MINUTE - 1))
++    queue.complete('a', 'w', now + MINUTE - 1)
++    hasCounts(queue, now + MINUTE - 1, { done: 1 })
++  })
++})
++
++describe('complete', () => {
++  it('makes the job done, and it is not tried again', () => {
++    const queue = queueWith({ id: 'a' })
++    takes(queue, 'w', T, 'a')
++    queue.complete('a', 'w', T + 1)
++    hasCounts(queue, T + 1, { done: 1 })
++    takesNothing(queue, T + HOUR)
++  })
++})
++
++describe('fail', () => {
++  it('waits 10 seconds, then twice as long each time, but never more than 5 minutes', () => {
++    const waits = [10, 20, 40, 80, 160, 300, 300, 300]
++    const queue = queueWith({ id: 'a', attempts: waits.length + 1 })
++    let now = T
++    takes(queue, 'w', now, 'a', 1)
++    for (const [index, seconds] of waits.entries()) {
++      now += 5 * SECOND
++      queue.fail('a', 'w', now)
++      hasCounts(queue, now, { waiting: 1 })
++      now += seconds * SECOND
++      takesNothing(queue, now - 1)
++      takes(queue, 'w', now, 'a', index + 2)
++    }
++    queue.fail('a', 'w', now)
++    hasCounts(queue, now, { dead: 1 })
++  })
++
++  it('leaves the job dead after 3 attempts by default', () => {
++    const queue = queueWith({ id: 'a' })
++    takes(queue, 'w', T, 'a', 1)
++    queue.fail('a', 'w', T)
++    takes(queue, 'w', T + MINUTE, 'a', 2)
++    queue.fail('a', 'w', T + MINUTE)
++    takes(queue, 'w', T + 2 * MINUTE, 'a', 3)
++    hasCounts(queue, T + 2 * MINUTE, { running: 1 })
++    queue.fail('a', 'w', T + 2 * MINUTE)
++    hasCounts(queue, T + 2 * MINUTE, { dead: 1 })
++    takesNothing(queue, T + DAY)
++  })
++})
++
++describe('extend, complete and fail', () => {
++  for (const name of ['extend', 'complete', 'fail']) {
++    it(`${name} throws NOT_YOURS for a job that does not exist`, () => {
++      assert.throws(() => createQueue()[name]('a', 'w', T), NOT_YOURS)
++    })
++
++    it(`${name} throws NOT_YOURS for a job that is waiting, and changes nothing`, () => {
++      const queue = queueWith({ id: 'a' })
++      assert.throws(() => queue[name]('a', 'w', T), NOT_YOURS)
++      hasCounts(queue, T, { waiting: 1 })
++      takes(queue, 'w', T, 'a', 1)
++    })
++
++    it(`${name} throws NOT_YOURS for the job of another worker, and changes nothing`, () => {
++      const queue = queueWith({ id: 'a' })
++      takes(queue, 'w', T, 'a')
++      assert.throws(() => queue[name]('a', 'other', T + 30 * SECOND), NOT_YOURS)
++      hasCounts(queue, T + MINUTE - 1, { running: 1 })
++      // The time of the worker is still up at the same moment.
++      hasCounts(queue, T + MINUTE, { waiting: 1 })
++      takesNothing(queue, T + 70 * SECOND - 1)
++      takes(queue, 'w', T + 70 * SECOND, 'a', 2)
++    })
++
++    it(`${name} throws NOT_YOURS for a worker that lost the job to another, who keeps it`, () => {
++      const queue = queueWith({ id: 'a' })
++      takes(queue, 'w', T, 'a')
++      takes(queue, 'other', T + 70 * SECOND, 'a')
++      assert.throws(() => queue[name]('a', 'w', T + 71 * SECOND), NOT_YOURS)
++      queue.complete('a', 'other', T + 72 * SECOND)
++      hasCounts(queue, T + 72 * SECOND, { done: 1 })
++    })
++
++    it(`${name} throws NOT_YOURS for a job that is done, and changes nothing`, () => {
++      const queue = queueWith({ id: 'a' })
++      takes(queue, 'w', T, 'a')
++      queue.complete('a', 'w', T)
++      assert.throws(() => queue[name]('a', 'w', T + 1), NOT_YOURS)
++      // It is still forgotten 24 hours after it was completed.
++      hasCounts(queue, T + DAY - 1, { done: 1 })
++      hasCounts(queue, T + DAY, {})
++    })
++
++    it(`${name} throws NOT_YOURS for a job that has failed, and changes nothing`, () => {
++      const queue = queueWith({ id: 'a' })
++      takes(queue, 'w', T, 'a')
++      queue.fail('a', 'w', T)
++      assert.throws(() => queue[name]('a', 'w', T + SECOND), NOT_YOURS)
++      takesNothing(queue, T + 10 * SECOND - 1)
++      takes(queue, 'w', T + 10 * SECOND, 'a', 2)
++    })
++
++    it(`${name} throws NOT_YOURS for a job that is dead, and changes nothing`, () => {
++      const queue = queueWithDead()
++      assert.throws(() => queue[name]('a', 'w', T), NOT_YOURS)
++      hasCounts(queue, T, { dead: 1 })
++    })
++  }
++})
++
++describe('retry', () => {
++  it('gives a dead job all of its attempts again', () => {
++    const queue = queueWith({ id: 'a', type: 'export', data: { user: 12 }, attempts: 2 })
++    takes(queue, 'w', T, 'a', 1)
++    queue.fail('a', 'w', T)
++    takes(queue, 'w', T + 10 * SECOND, 'a', 2)
++    queue.fail('a', 'w', T + 10 * SECOND)
++    hasCounts(queue, T + 10 * SECOND, { dead: 1 })
++
++    const now = T + HOUR
++    assert.equal(queue.retry('a', now), true)
++    hasCounts(queue, now, { waiting: 1 })
++    const { id, type, data, attempt } = queue.take('w', now)
++    assert.deepEqual({ id, type, data, attempt }, { id: 'a', type: 'export', data: { user: 12 }, attempt: 1 })
++    // The waits begin at 10 seconds again.
++    queue.fail('a', 'w', now)
++    takesNothing(queue, now + 10 * SECOND - 1)
++    takes(queue, 'w', now + 10 * SECOND, 'a', 2)
++    queue.fail('a', 'w', now + 10 * SECOND)
++    hasCounts(queue, now + 10 * SECOND, { dead: 1 })
++  })
++
++  it('makes now the runAt of the job', () => {
++    const queue = queueWithDead()
++    queue.add({ id: 'after', type: 'test', runAt: T + HOUR + 1 }, T)
++    queue.add({ id: 'before', type: 'test', runAt: T + HOUR - 1 }, T)
++    assert.equal(queue.retry('a', T + HOUR), true)
++    assert.deepEqual(takeAll(queue, T + 2 * HOUR), ['before', 'a', 'after'])
++  })
++
++  it('keeps the priority and the group of the job', () => {
++    const queue = queueWithDead({ priority: 1, group: 'g' })
++    queue.add({ id: 'b', type: 'test', group: 'g' }, T)
++    assert.equal(queue.retry('a', T + 1), true)
++    assert.deepEqual(takeAll(queue, T + 1), ['a'])
++  })
++
++  it('works for a job that died because the time was up, even if nobody used the queue since', () => {
++    const queue = queueWith({ id: 'a', attempts: 1 })
++    takes(queue, 'w', T, 'a')
++    assert.equal(queue.retry('a', T + MINUTE), true)
++    takes(queue, 'w', T + MINUTE, 'a', 1)
++  })
++
++  it('returns false for a job that does not exist', () => {
++    assert.equal(createQueue().retry('a', T), false)
++  })
++
++  it('returns false for a job that is waiting, running or done', () => {
++    const queue = queueWith({ id: 'a' })
++    assert.equal(queue.retry('a', T), false)
++    takes(queue, 'w', T, 'a', 1)
++    assert.equal(queue.retry('a', T), false)
++    hasCounts(queue, T, { running: 1 })
++    queue.fail('a', 'w', T)
++    assert.equal(queue.retry('a', T), false)
++    takesNothing(queue, T + 10 * SECOND - 1)
++    takes(queue, 'w', T + 10 * SECOND, 'a', 2)
++    queue.complete('a', 'w', T + 10 * SECOND)
++    assert.equal(queue.retry('a', T + 10 * SECOND), false)
++    hasCounts(queue, T + 10 * SECOND, { done: 1 })
++  })
++})
++
++describe('counts', () => {
++  it('is 0 for everything in an empty queue', () => {
++    hasCounts(createQueue(), T, {})
++  })
++
++  it('counts the jobs in each state, and those that cannot be taken yet as waiting', () => {
++    const queue = queueWith(
++      { id: 'dead', priority: 9, attempts: 1 },
++      { id: 'done1', priority: 8 },
++      { id: 'done2', priority: 7 },
++      { id: 'running1', priority: 6 },
++      { id: 'running2', priority: 5 },
++      { id: 'running3', priority: 4 },
++      { id: 'waiting1' },
++      { id: 'waiting2' },
++      { id: 'later1', runAt: T + HOUR },
++      { id: 'later2', runAt: T + HOUR },
++    )
++    for (const id of ['dead', 'done1', 'done2', 'running1', 'running2', 'running3']) takes(queue, `w-${id}`, T, id)
++    queue.fail('dead', 'w-dead', T)
++    queue.complete('done1', 'w-done1', T)
++    queue.complete('done2', 'w-done2', T)
++    hasCounts(queue, T, { waiting: 4, running: 3, done: 2, dead: 1 })
++  })
++
++  it('forgets a job exactly 24 hours after it was completed', () => {
++    const queue = queueWith({ id: 'a' }, { id: 'b' })
++    takes(queue, 'v', T, 'a')
++    takes(queue, 'w', T, 'b')
++    queue.complete('a', 'v', T + 10 * SECOND)
++    queue.complete('b', 'w', T + 20 * SECOND)
++    hasCounts(queue, T + DAY + 10 * SECOND - 1, { done: 2 })
++    hasCounts(queue, T + DAY + 10 * SECOND, { done: 1 })
++    hasCounts(queue, T + DAY + 20 * SECOND, {})
++  })
++
++  it('keeps dead jobs, which can still be retried', () => {
++    const queue = queueWithDead()
++    hasCounts(queue, T + 400 * DAY, { dead: 1 })
++    assert.equal(queue.retry('a', T + 400 * DAY), true)
++  })
++})

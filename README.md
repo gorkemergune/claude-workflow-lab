@@ -34,16 +34,26 @@ The plugin is unreleased. Three separate tracks compare the same work with and w
 
 | Track | What it tests | Results |
 | :- | :- | :- |
-| [Controlled](docs/BENCHMARK.md) | One skill at a time, on short tasks | [1 published](docs/RESULTS.md#controlled) |
+| [Controlled](docs/BENCHMARK.md) | One skill at a time, on short tasks | [2 published](docs/RESULTS.md#controlled) |
 | [Long-horizon](docs/LONG_HORIZON.md) | Projects that grow over six stages | None yet |
 | [Community](docs/COMMUNITY_BENCHMARK.md) | Eight small projects, run by contributors | None yet |
 
-**Controlled.** Our own runs. Until the full evaluation, they are too few to show whether the skills help. Every run solved everything, so these tasks were too easy to tell the conditions apart.
+**Controlled, follow-up.** Our own runs. Until the full evaluation, they are too few to show whether the skills help. Every run solved everything, so these tasks were too easy to tell the conditions apart.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/results-controlled-dark.svg">
-  <img src="docs/assets/results-controlled-light.svg" width="480" alt="Tasks solved completely. Opus 5.5, medium effort: Claude Code 3 of 3, With Workflow Lab 3 of 3. Opus 5.6, medium effort: Claude Code 3 of 3, With Workflow Lab 3 of 3. Sonnet 5.5, medium effort: Claude Code 3 of 3, With Workflow Lab 3 of 3. Sonnet 5.6, medium effort: Claude Code 3 of 3, With Workflow Lab 3 of 3.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/results-controlled-follow-up-dark.svg">
+  <img src="docs/assets/results-controlled-follow-up-light.svg" width="480" alt="Tasks solved completely. Opus 5.6, medium effort: Claude Code 6 of 6, With Workflow Lab 6 of 6. Sonnet 5.6, medium effort: Claude Code 6 of 6, With Workflow Lab 6 of 6.">
 </picture>
+
+- **Supported by statistics:** nothing yet. No benefit has been shown.
+- **Only observed in these 24 runs:** the fitting skill loaded in 6 of 8 sessions. Where none fits, one of our skills loaded in 0 of 4.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/results-controlled-follow-up-cost-dark.svg">
+  <img src="docs/assets/results-controlled-follow-up-cost-light.svg" width="480" alt="Estimated cost of each run, without and with Workflow Lab. The results page has the same numbers in a table.">
+</picture>
+
+[Every run, and the pilot](docs/RESULTS.md)
 
 <!-- results:end -->
 

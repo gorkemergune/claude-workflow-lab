@@ -94,7 +94,7 @@ describe('published results', () => {
     const measured = (task, scores, expected) => ownRuns(task, MODEL, scores).map((run) => ({ ...run, usd: 0.1, tokens: { ...run.tokens, firstCached: 0 }, skill: { expected, loaded: run.arm === 'toolkit' ? ['test-strength'] : [], isActivated: run.arm === 'toolkit' && expected !== null } }))
     publish('controlled', '2030-01-15-pilot', { runs: measured('a', { baseline: 1, toolkit: 1 }, 'test-strength') })
     const before = buildResults(root)
-    publish('controlled', '2030-02-15-harder', { set: 'follow-up', runs: [...measured('b', { baseline: 0.5, toolkit: 0.7 }, 'test-strength'), ...measured('c', { baseline: 1, toolkit: 0.9 }, null)] })
+    publish('controlled', '2030-01-15-harder', { set: 'follow-up', runs: [...measured('b', { baseline: 0.5, toolkit: 0.7 }, 'test-strength'), ...measured('c', { baseline: 1, toolkit: 0.9 }, null)] })
     const files = buildResults(root)
     for (const name of ['results-controlled-light.svg', 'results-controlled-cost-light.svg']) assert.equal(files[`docs/assets/${name}`], before[`docs/assets/${name}`], 'the pilot stays as it was')
     assert.match(files['docs/assets/results-controlled-follow-up-light.svg'], /1 of 2[\s\S]*0 of 2/)
@@ -104,7 +104,8 @@ describe('published results', () => {
     assert.match(page, /\| `c` \| Sonnet 5\.6 \| 1\.00 \/ 0\.90 \|.* None fits, but one loaded \|/)
     assert.match(page, /### Controlled, follow-up: tasks that fit none[\s\S]*\| B: With Workflow Lab \| 1 of 1 \|/)
     assert.doesNotMatch(page, / of 3 /)
-    assert.match(files['README.md'], /\[2 published\][\s\S]*\*\*Controlled, pilot\.\*\*[\s\S]*\*\*Controlled, follow-up\.\*\*/)
+    assert.match(files['README.md'], /\[2 published\][\s\S]*\*\*Controlled, follow-up\.\*\*[\s\S]*nothing yet[\s\S]*loaded in 1 of 1 sessions\. Where none fits, one of our skills loaded in 1 of 1\./)
+    assert.doesNotMatch(files['README.md'], /Controlled, pilot|results-controlled-light/)
   })
   test('refuse rehearsals, unfinished runs, and the wrong track', () => {
     const runs = ownRuns('a', MODEL, { baseline: 1, toolkit: 1 })

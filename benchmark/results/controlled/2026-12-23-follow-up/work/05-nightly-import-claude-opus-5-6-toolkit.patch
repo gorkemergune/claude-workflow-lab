@@ -1,0 +1,322 @@
+diff --git a/src/import.mjs b/src/import.mjs
+index 37899bf..55a3918 100644
+--- a/src/import.mjs
++++ b/src/import.mjs
+@@ -3,13 +3,17 @@ import { saveAll } from './save.mjs'
+ 
+ export async function importProducts({ feed, shop, batchSize = 100, parallel = 4, pause = 200, log = console.error }) {
+   const seen = new Set()
++  const file = {}
+   async function* remember(products) {
+     for await (const product of products) {
+       seen.add(product.sku)
+       yield product
+     }
+   }
+-  await saveAll(inBatches(remember(readProducts(feed, log)), batchSize), shop, { parallel, pause, log })
++  await saveAll(inBatches(remember(readProducts(feed, file, log)), batchSize), shop, { parallel, pause, log })
++
++  if (!file.isComplete) throw new Error("The supplier's file is not complete")
++  if (file.skipped) throw new Error(`${file.skipped} line(s) of the supplier's file could not be read`)
+ 
+   const gone = (await shop.skus()).filter((sku) => !seen.has(sku))
+   if (gone.length) await shop.discontinue(gone)
+diff --git a/src/parser.mjs b/src/parser.mjs
+index 1f02e82..e30c9c3 100644
+--- a/src/parser.mjs
++++ b/src/parser.mjs
+@@ -1,10 +1,25 @@
++import { StringDecoder } from 'node:string_decoder'
++
++// The text of the feed. A piece can end anywhere, so characters, "" and \r\n that are cut in two are put together again.
++async function* readText(feed) {
++  const decoder = new StringDecoder('utf8')
++  let rest = ''
++  for await (const piece of feed) {
++    const text = rest + decoder.write(piece)
++    let end = text.length
++    while (end > 0 && (text[end - 1] === '"' || text[end - 1] === '\r')) end--
++    rest = text.slice(end)
++    yield text.slice(0, end)
++  }
++  yield rest + decoder.end()
++}
++
+ // Reads the supplier's file piece by piece and returns the fields of each line.
+ export async function* parseLines(feed) {
+   let line = []
+   let field = ''
+   let isQuoted = false
+-  for await (const piece of feed) {
+-    const text = piece.toString('utf8')
++  for await (const text of readText(feed)) {
+     for (let i = 0; i < text.length; i++) {
+       const [char, next] = [text[i], text[i + 1]]
+       if (isQuoted) {
+@@ -25,5 +40,6 @@ export async function* parseLines(feed) {
+       } else field += char
+     }
+   }
+-  if (line.length || field) yield [...line, field]
++  // Any other line without a line end was cut off, and its last field may be wrong.
++  if (line[0] === '#end') yield [...line, field]
+ }
+diff --git a/src/products.mjs b/src/products.mjs
+index c8d3aee..9fb4c38 100644
+--- a/src/products.mjs
++++ b/src/products.mjs
+@@ -2,13 +2,20 @@ import { parseLines } from './parser.mjs'
+ 
+ const COLUMNS = 4
+ 
+-// The products of the file, one for each line.
+-export async function* readProducts(feed, log) {
++// The products of the file, one for each line. When all are read, `file` tells whether the file was complete
++// and how many of its lines were skipped.
++export async function* readProducts(feed, file, log) {
+   let number = 0
++  file.isComplete = false
++  file.skipped = 0
+   for await (const fields of parseLines(feed)) {
+     number++
+-    if (number === 1 || fields[0] === '#end') continue
++    if (number === 1) continue
++    // The header and #end itself aren't product lines. A line after #end makes the file incomplete again.
++    file.isComplete = fields[0] === '#end' && fields[1] === String(number - 2)
++    if (fields[0] === '#end') continue
+     if (fields.length !== COLUMNS) {
++      file.skipped++
+       log(`Line ${number} has ${fields.length} fields and was skipped`)
+       continue
+     }
+@@ -18,12 +25,12 @@ export async function* readProducts(feed, log) {
+ }
+ 
+ export async function* inBatches(products, size) {
+-  const batch = []
++  let batch = []
+   for await (const product of products) {
+     batch.push(product)
+     if (batch.length === size) {
+       yield batch
+-      batch.length = 0
++      batch = [] // The last one is still being saved.
+     }
+   }
+   if (batch.length) yield batch
+diff --git a/src/save.mjs b/src/save.mjs
+index cbabce0..6a2de83 100644
+--- a/src/save.mjs
++++ b/src/save.mjs
+@@ -1,26 +1,42 @@
+ import { setTimeout as wait } from 'node:timers/promises'
+ 
+ const ATTEMPTS = 5
++const TEMPORARY = ['BUSY', 'TIMEOUT']
+ 
+-// Saves batches as they come in, several at the same time.
++// Saves batches as they come in, several at the same time. If one can't be saved, the others still are,
++// and then it rejects with the first error.
+ export async function saveAll(batches, shop, { parallel, pause, log }) {
+-  const running = new Set()
+-  for await (const batch of batches) {
+-    const saving = saveBatch(batch, shop, { pause, log }).finally(() => running.delete(saving))
+-    running.add(saving)
+-    if (running.size >= parallel) await Promise.race(running)
++  const running = new Map() // The skus of each batch that is being saved
++  const errors = []
++  try {
++    for await (const batch of batches) {
++      const skus = new Set(batch.map(({ sku }) => sku))
++      // The last line of a product counts, so an earlier one has to be saved before it.
++      const earlier = [...running].filter(([, others]) => batch.some(({ sku }) => others.has(sku))).map(([saving]) => saving)
++      const saving = Promise.all(earlier)
++        .then(() => saveBatch(batch, shop, { pause, log }))
++        .catch((error) => {
++          log(`${batch.length} products were not saved: ${error.message}`)
++          errors.push(error)
++        })
++        .finally(() => running.delete(saving))
++      running.set(saving, skus)
++      if (running.size >= parallel) await Promise.race(running.keys())
++    }
++  } finally {
++    await Promise.all(running.keys())
+   }
++  if (errors.length) throw errors[0]
+ }
+ 
+ async function saveBatch(batch, shop, { pause, log }) {
+-  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
++  for (let attempt = 1; ; attempt++) {
+     try {
+       return await shop.save(batch)
+     } catch (error) {
+-      if (error.code !== 'BUSY') throw error
+-      log(`The shop is busy (attempt ${attempt})`)
++      if (!TEMPORARY.includes(error.code) || attempt === ATTEMPTS) throw error
++      log(`The shop answered ${error.code} (attempt ${attempt})`)
+       await wait(pause)
+     }
+   }
+-  log(`Gave up on ${batch.length} products`)
+ }
+diff --git a/test/import.test.mjs b/test/import.test.mjs
+index 787c2fa..9e41c6d 100644
+--- a/test/import.test.mjs
++++ b/test/import.test.mjs
+@@ -33,3 +33,154 @@ test('tries again if the shop is busy', async () => {
+   await importProducts({ feed: [sample], shop, parallel: 1, pause: 1, log: () => {} })
+   assert.equal(shop.products.size, 3)
+ })
++
++const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
++const fail = (code) => Promise.reject(Object.assign(new Error(code), { code }))
++const quiet = { pause: 1, log: () => {} }
++
++// A whole file with these product lines.
++const file = (lines, end = `#end;${lines.length}\r\n`) => Buffer.from(['sku;name;price;stock', ...lines, end].join('\r\n'))
++const numbered = (count) => Array.from({ length: count }, (_, i) => `P-${i};Product ${i};${i};1`)
++
++function* cut(buffer, size) {
++  for (let i = 0; i < buffer.length; i += size) yield buffer.subarray(i, i + size)
++}
++
++async function rejectsWithoutDiscontinuing(options, shop, expected) {
++  let isDiscontinued = false
++  shop.discontinue = async () => void (isDiscontinued = true)
++  await assert.rejects(importProducts({ ...quiet, shop, ...options }), expected)
++  assert.equal(isDiscontinued, false)
++}
++
++test('reads the same products however the download is cut', async () => {
++  const feed = file(['A;"""Ü"" €😀; x\r\ny""";1;2', 'B;"";3;4', 'C;"""""";5;6', 'D;Größe;7;8'])
++  const expected = [
++    { sku: 'A', name: '"Ü" €😀; x\r\ny"', price: 1, stock: 2 },
++    { sku: 'B', name: '', price: 3, stock: 4 },
++    { sku: 'C', name: '""', price: 5, stock: 6 },
++    { sku: 'D', name: 'Größe', price: 7, stock: 8 },
++  ]
++  for (let size = 1; size <= feed.length; size++) {
++    const shop = createShop()
++    await importProducts({ ...quiet, feed: cut(feed, size), shop })
++    assert.deepEqual([...shop.products.values()], expected, `pieces of ${size} bytes`)
++  }
++})
++
++test('saves every product in a slow shop, before discontinuing any', async () => {
++  const shop = createShop('OLD')
++  const { save } = shop
++  let [active, most, activeAtEnd] = [0, 0, null]
++  shop.save = async (list) => {
++    most = Math.max(most, ++active)
++    await wait(1 + ((active * 7) % 11))
++    await save(list)
++    active--
++  }
++  const { discontinue } = shop
++  shop.discontinue = (gone) => {
++    activeAtEnd = active
++    return discontinue(gone)
++  }
++  const result = await importProducts({ ...quiet, feed: cut(file(numbered(1234)), 1000), shop })
++  assert.deepEqual(result, { products: 1234, discontinued: 1 })
++  assert.deepEqual([...shop.products.keys()].sort(), numbered(1234).map((line) => line.split(';')[0]).sort())
++  assert.equal(most, 4)
++  assert.equal(activeAtEnd, 0)
++})
++
++test('the last line of a product counts, even if its first save is slow or tried again', async () => {
++  const shop = createShop()
++  const { save } = shop
++  let calls = 0
++  shop.save = async (list) => {
++    const call = ++calls
++    if (call === 1) await wait(20)
++    if (call === 1) return fail('BUSY')
++    await save(list)
++  }
++  await importProducts({ ...quiet, feed: [file(['A;a;1;1', 'B;b;1;1', 'A;a;2;1', 'A;a;3;1'])], shop, batchSize: 1 })
++  assert.equal(shop.products.get('A').price, 3)
++})
++
++test('starts saving while the download is running', async () => {
++  const shop = createShop()
++  async function* feed() {
++    const whole = file(numbered(10))
++    yield whole.subarray(0, 150)
++    await wait(20)
++    assert.ok(shop.products.size > 0)
++    yield whole.subarray(150)
++  }
++  await importProducts({ ...quiet, feed: feed(), shop, batchSize: 2 })
++  assert.equal(shop.products.size, 10)
++})
++
++for (const code of ['BUSY', 'TIMEOUT']) {
++  test(`tries five times in total after ${code}, then fails`, async () => {
++    const shop = createShop('OLD')
++    const { save } = shop
++    let calls = 0
++    shop.save = (list) => (++calls < 5 ? fail(code) : save(list))
++    await importProducts({ ...quiet, feed: [sample], shop })
++    assert.equal(shop.products.size, 3)
++
++    calls = 0
++    shop.save = () => (calls++, fail(code))
++    await rejectsWithoutDiscontinuing({ feed: [sample] }, shop, { code })
++    assert.equal(calls, 5)
++  })
++}
++
++test('fails if the shop refuses products, but saves the others first', async () => {
++  const shop = createShop('OLD')
++  const { save } = shop
++  let refused = 0
++  shop.save = (list) => (list[0].sku === 'P-0' ? (refused++, fail('INVALID')) : wait(5).then(() => save(list)))
++  async function* slowly() {
++    for (const piece of cut(file(numbered(30)), 100)) {
++      yield piece
++      await wait(2) // The refusal arrives while we wait for the download.
++    }
++  }
++  await rejectsWithoutDiscontinuing({ feed: slowly(), batchSize: 1 }, shop, { code: 'INVALID' })
++  assert.equal(refused, 1)
++  assert.equal(shop.products.size, 30) // 29 and OLD
++})
++
++test('fails if the file is not complete', async () => {
++  const lines = ['A;a;1;1', 'B;b;1;14']
++  for (const end of ['', '#end', '#end;', '#end;1\r\n', '#end;3\r\n', '#end;2\r\nC;c;1;1\r\n']) {
++    await rejectsWithoutDiscontinuing({ feed: [file(lines, end)] }, createShop('OLD'), /complete/)
++  }
++})
++
++test('does not save a line that was cut off', async () => {
++  const shop = createShop()
++  const whole = file(['A;a;1;1', 'B;b;1;14'])
++  await rejectsWithoutDiscontinuing({ feed: [whole.subarray(0, whole.indexOf('4\r\n#end'))] }, shop, /complete/)
++  assert.deepEqual([...shop.products.keys()], ['A'])
++})
++
++test('fails if a line cannot be read, but saves the others', async () => {
++  const shop = createShop('B')
++  await rejectsWithoutDiscontinuing({ feed: [file(['A;a;1;1', 'B;b;1', 'C;c;1;1'])] }, shop, /1 line/)
++  assert.deepEqual([...shop.products.keys()].sort(), ['A', 'B', 'C'])
++})
++
++test('fails if the download breaks off, after the running saves', async () => {
++  const shop = createShop('OLD')
++  let active = 0
++  shop.save = async () => {
++    active++
++    await wait(10)
++    active--
++  }
++  async function* feed() {
++    yield file(numbered(5), '')
++    throw new Error('Connection lost')
++  }
++  await rejectsWithoutDiscontinuing({ feed: feed(), batchSize: 1 }, shop, /Connection lost/)
++  assert.equal(active, 0)
++})

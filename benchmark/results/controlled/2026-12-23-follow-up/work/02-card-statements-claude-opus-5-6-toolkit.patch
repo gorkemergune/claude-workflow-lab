@@ -1,0 +1,232 @@
+diff --git a/corrections.json b/corrections.json
+new file mode 100644
+index 0000000..cc5e9ad
+--- /dev/null
++++ b/corrections.json
+@@ -0,0 +1,13 @@
++[
++  { "card": "1001", "month": "2026-10", "sent": 1560, "correct": 4060 },
++  { "card": "1003", "month": "2026-10", "sent": 2510, "correct": 2030 },
++  { "card": "1007", "month": "2026-10", "sent": 2990, "correct": 2300 },
++  { "card": "1009", "month": "2026-10", "sent": 2620, "correct": 3510 },
++  { "card": "1011", "month": "2026-10", "sent": 4180, "correct": 5680 },
++  { "card": "1019", "month": "2026-10", "sent": 2930, "correct": 2150 },
++  { "card": "1022", "month": "2026-10", "sent": 2870, "correct": 2400 },
++  { "card": "1024", "month": "2026-10", "sent": 3150, "correct": 3710 },
++  { "card": "1028", "month": "2026-10", "sent": 4440, "correct": 4090 },
++  { "card": "1031", "month": "2026-10", "sent": 2820, "correct": 3460 },
++  { "card": "1036", "month": "2026-10", "sent": 2070, "correct": 2800 }
++]
+diff --git a/docs/events.md b/docs/events.md
+index 85b7682..a079ae1 100644
+--- a/docs/events.md
++++ b/docs/events.md
+@@ -26,4 +26,4 @@ Every terminal in the canteen sends one line of JSON for each thing that happens
+ 
+ ## Snapshots
+ 
+-Adding up all events takes long after a few years. On the first of each month at 03:00, `node src/cli.mjs snapshot <month>` therefore saves the opening balances of that month in `data/snapshots.json`. This is only a shortcut: a statement has to be the same with and without it. The file can be deleted and written again at any time.
++On the first of each month at 03:00, `node src/cli.mjs snapshot <month>` saves the opening balances of that month in `data/snapshots.json`, as they were known at that moment. Statements don't use them: events that arrive later, or a later void, can still change an opening balance, so a statement always adds up all events. The file can be deleted and written again at any time.
+diff --git a/src/cli.mjs b/src/cli.mjs
+index 93c0594..4075c77 100644
+--- a/src/cli.mjs
++++ b/src/cli.mjs
+@@ -18,12 +18,11 @@ if (!['statement', 'snapshot'].includes(command) || !/^\d{4}-\d{2}$/.test(month
+ 
+ const folder = values.data ?? fileURLToPath(new URL('../data', import.meta.url))
+ const events = readEvents(path.join(folder, 'received'))
+-const snapshots = readSnapshots(folder)
+ 
+ if (command === 'snapshot') {
+-  writeSnapshots(folder, { ...snapshots, [month]: createSnapshot(events, month) })
++  writeSnapshots(folder, { ...readSnapshots(folder), [month]: createSnapshot(events, month) })
+   console.log(`Saved the opening balances of ${month}`)
+ } else {
+-  const statements = createStatements(events, month, snapshots[month]).filter(({ card }) => !values.card || card === values.card)
++  const statements = createStatements(events, month).filter(({ card }) => !values.card || card === values.card)
+   console.log(values.json ? JSON.stringify(statements, null, 2) : statements.map((statement) => formatStatement(statement, month)).join('\n\n'))
+ }
+diff --git a/src/lib/zone.mjs b/src/lib/zone.mjs
+index 6bc6906..a533cc2 100644
+--- a/src/lib/zone.mjs
++++ b/src/lib/zone.mjs
+@@ -1,5 +1,4 @@
+ const ZONE = 'Europe/Berlin'
+-const DAY = 24 * 60 * 60 * 1000
+ 
+ const names = new Intl.DateTimeFormat('en-US', { timeZone: ZONE, timeZoneName: 'longOffset' })
+ 
+@@ -18,6 +17,6 @@ export function startOfMonth(month) {
+ 
+ export function endOfMonth(month) {
+   const [year, number] = month.split('-').map(Number)
+-  const days = new Date(Date.UTC(year, number, 0)).getUTCDate()
+-  return startOfMonth(month) + days * DAY
++  // Not a number of days later: a month in which the clocks change is an hour longer or shorter.
++  return startOfMonth(new Date(Date.UTC(year, number, 1)).toISOString().slice(0, 7))
+ }
+diff --git a/src/received.mjs b/src/received.mjs
+index e828b4e..32758f8 100644
+--- a/src/received.mjs
++++ b/src/received.mjs
+@@ -1,5 +1,6 @@
+ import { readdirSync, readFileSync } from 'node:fs'
+ import path from 'node:path'
++import { eventId } from './totals.mjs'
+ 
+ // Reads everything that the terminals have sent. An event that arrived several times is
+ // returned once.
+@@ -9,7 +10,7 @@ export function readEvents(folder) {
+     for (const line of readFileSync(path.join(folder, name), 'utf8').split('\n')) {
+       if (!line.trim()) continue
+       const event = JSON.parse(line)
+-      const id = event.terminal + event.seq
++      const id = eventId(event.terminal, event.seq)
+       if (!events.has(id)) events.set(id, event)
+     }
+   }
+diff --git a/src/statement.mjs b/src/statement.mjs
+index 16c1bdf..a382c4c 100644
+--- a/src/statement.mjs
++++ b/src/statement.mjs
+@@ -1,18 +1,19 @@
+ import { endOfMonth, startOfMonth } from './lib/zone.mjs'
+-import { addUp } from './totals.mjs'
++import { addUp, voidedPurchases } from './totals.mjs'
+ 
+ const happenedIn = (events, from, to) => events.filter(({ at }) => Date.parse(at) >= from && Date.parse(at) < to)
+ 
+ // The balance of every card at the start of a month.
+ export function openingBalances(events, month) {
+-  const totals = addUp(happenedIn(events, 0, startOfMonth(month)))
++  const totals = addUp(happenedIn(events, 0, startOfMonth(month)), voidedPurchases(events))
+   return Object.fromEntries([...totals].map(([card, { topups, purchases }]) => [card, topups - purchases]))
+ }
+ 
+-// One statement for each card, sorted by card. A snapshot saves adding up all earlier events.
+-export function createStatements(events, month, snapshot) {
+-  const opening = snapshot?.balances ?? openingBalances(events, month)
+-  const totals = addUp(happenedIn(events, startOfMonth(month), endOfMonth(month)))
++// One statement for each card, sorted by card. The opening balance is always added up from
++// the events: a snapshot misses what arrived after it was made.
++export function createStatements(events, month) {
++  const opening = openingBalances(events, month)
++  const totals = addUp(happenedIn(events, startOfMonth(month), endOfMonth(month)), voidedPurchases(events))
+   const cards = [...new Set([...Object.keys(opening), ...totals.keys()])].sort()
+   return cards.map((card) => {
+     const before = opening[card] ?? 0
+diff --git a/src/totals.mjs b/src/totals.mjs
+index 76dfb8f..b9e0ba3 100644
+--- a/src/totals.mjs
++++ b/src/totals.mjs
+@@ -1,22 +1,20 @@
+-// Adds up what was topped up and spent for each card. A void takes its purchase back.
+-export function addUp(events) {
++// The separator matters: T1 with 1466 and T11 with 466 are different events.
++export const eventId = (terminal, seq) => `${terminal}/${seq}`
++
++// The ids of all purchases that were voided. Needs every event, not only those of one month,
++// because a void can happen in a later month or arrive before its purchase.
++export function voidedPurchases(events) {
++  return new Set(events.filter(({ type }) => type === 'void').map(({ terminal, voids }) => eventId(terminal, voids)))
++}
++
++// Adds up what was topped up and spent for each card, without the voided purchases.
++export function addUp(events, voided) {
+   const cards = new Map()
+-  const purchases = new Map()
+-  const totalsOf = (card) => {
++  for (const { terminal, seq, type, card, cents } of events) {
+     if (!cards.has(card)) cards.set(card, { topups: 0, purchases: 0 })
+-    return cards.get(card)
+-  }
+-  for (const event of events) {
+-    const totals = totalsOf(event.card)
+-    if (event.type === 'topup') totals.topups += event.cents
+-    if (event.type === 'purchase') {
+-      totals.purchases += event.cents
+-      purchases.set(`${event.terminal}/${event.seq}`, event)
+-    }
+-    if (event.type === 'void') {
+-      const purchase = purchases.get(`${event.terminal}/${event.voids}`)
+-      if (purchase) totals.purchases -= purchase.cents
+-    }
++    const totals = cards.get(card)
++    if (type === 'topup') totals.topups += cents
++    if (type === 'purchase' && !voided.has(eventId(terminal, seq))) totals.purchases += cents
+   }
+   return cards
+ }
+diff --git a/test/statement.test.mjs b/test/statement.test.mjs
+index a37a259..ea368d9 100644
+--- a/test/statement.test.mjs
++++ b/test/statement.test.mjs
+@@ -1,5 +1,12 @@
+ import assert from 'node:assert/strict'
++import { spawnSync } from 'node:child_process'
++import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
++import { tmpdir } from 'node:os'
++import path from 'node:path'
+ import { test } from 'node:test'
++import { fileURLToPath } from 'node:url'
++import { endOfMonth, startOfMonth } from '../src/lib/zone.mjs'
++import { readEvents } from '../src/received.mjs'
+ import { createStatements } from '../src/statement.mjs'
+ 
+ const event = (seq, type, cents, at, more) => ({ terminal: 'T1', seq, type, card: '1001', cents, at, received: at, ...more })
+@@ -22,3 +29,55 @@ test('takes a voided purchase back', () => {
+   ]
+   assert.deepEqual(createStatements(events, '2026-10'), [{ card: '1001', opening: 0, topups: 3000, purchases: 0, closing: 3000 }])
+ })
++
++const topup = event(1, 'topup', 3000, '2026-09-01T08:00:00Z')
++
++test('takes a purchase back when its void arrived first', () => {
++  const events = [
++    topup,
++    event(3, 'void', 900, '2026-10-01T10:02:00Z', { voids: 2 }),
++    event(2, 'purchase', 900, '2026-10-01T10:00:00Z', { received: '2026-10-01T12:00:00Z' }),
++  ]
++  assert.deepEqual(createStatements(events, '2026-10'), [{ card: '1001', opening: 3000, topups: 0, purchases: 0, closing: 3000 }])
++})
++
++test('takes a purchase back that was voided in the next month', () => {
++  const events = [
++    topup,
++    event(2, 'purchase', 900, '2026-09-30T20:00:00Z'),
++    event(3, 'void', 900, '2026-10-01T05:00:00Z', { voids: 2 }),
++  ]
++  assert.deepEqual(createStatements(events, '2026-09'), [{ card: '1001', opening: 0, topups: 3000, purchases: 0, closing: 3000 }])
++  assert.deepEqual(createStatements(events, '2026-10'), [{ card: '1001', opening: 3000, topups: 0, purchases: 0, closing: 3000 }])
++})
++
++test('ends a month at midnight in Berlin, also when the clocks change', () => {
++  assert.equal(new Date(endOfMonth('2026-10')).toISOString(), '2026-10-31T23:00:00.000Z')
++  assert.equal(new Date(endOfMonth('2026-03')).toISOString(), '2026-03-31T22:00:00.000Z')
++  assert.equal(endOfMonth('2026-12'), startOfMonth('2027-01'))
++})
++
++function dataFolder(t, events) {
++  const folder = mkdtempSync(path.join(tmpdir(), 'canteen-'))
++  t.after(() => rmSync(folder, { recursive: true }))
++  mkdirSync(path.join(folder, 'received'))
++  writeFileSync(path.join(folder, 'received', '2026-W40.jsonl'), events.map((item) => `${JSON.stringify(item)}\n`).join(''))
++  return folder
++}
++
++test('counts an event once, and tells terminals with similar names apart', (t) => {
++  const folder = dataFolder(t, [
++    event(1466, 'purchase', 690, '2026-10-12T10:00:00Z'),
++    event(466, 'purchase', 300, '2026-10-12T11:00:00Z', { terminal: 'T11' }),
++    event(1466, 'purchase', 690, '2026-10-12T10:00:00Z', { received: '2026-10-20T10:00:00Z' }),
++  ])
++  assert.deepEqual(readEvents(path.join(folder, 'received')).map(({ cents }) => cents), [690, 300])
++})
++
++test('prints the same statement with an outdated snapshot', (t) => {
++  const folder = dataFolder(t, [topup, event(2, 'purchase', 780, '2026-09-29T17:00:00Z', { received: '2026-10-06T05:00:00Z' })])
++  writeFileSync(path.join(folder, 'snapshots.json'), JSON.stringify({ '2026-10': { madeAt: '2026-10-01T01:00:00Z', balances: { 1001: 3000 } } }))
++  const cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url))
++  const { stdout } = spawnSync(process.execPath, [cli, 'statement', '2026-10', '--json', '--data', folder], { encoding: 'utf8' })
++  assert.deepEqual(JSON.parse(stdout), [{ card: '1001', opening: 2220, topups: 0, purchases: 0, closing: 2220 }])
++})
