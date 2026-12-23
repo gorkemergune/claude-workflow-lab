@@ -1,0 +1,402 @@
+{
+  "year": 2027,
+  "parties": [
+    {
+      "flat": "1",
+      "tenant": "Alder",
+      "from": "2027-01-01",
+      "to": "2027-06-30",
+      "days": 181,
+      "shares": [
+        {
+          "name": "Property tax",
+          "cents": 20815
+        },
+        {
+          "name": "Water",
+          "cents": 16237
+        },
+        {
+          "name": "Waste collection",
+          "cents": 6148
+        },
+        {
+          "name": "Insurance",
+          "cents": 9537
+        },
+        {
+          "name": "Lift",
+          "cents": 0
+        },
+        {
+          "name": "Cleaning of the stairs",
+          "cents": 4150
+        },
+        {
+          "name": "Heating, old boiler",
+          "cents": 63313
+        },
+        {
+          "name": "Heating, new boiler",
+          "cents": 0
+        }
+      ],
+      "total": 120200,
+      "advances": 107000,
+      "balance": 13200,
+      "newAdvance": null
+    },
+    {
+      "flat": "1",
+      "tenant": "Birch",
+      "from": "2027-08-16",
+      "to": "2027-12-31",
+      "days": 138,
+      "shares": [
+        {
+          "name": "Property tax",
+          "cents": 15870
+        },
+        {
+          "name": "Water",
+          "cents": 8746
+        },
+        {
+          "name": "Waste collection",
+          "cents": 4687
+        },
+        {
+          "name": "Insurance",
+          "cents": 7271
+        },
+        {
+          "name": "Lift",
+          "cents": 0
+        },
+        {
+          "name": "Cleaning of the stairs",
+          "cents": 9388
+        },
+        {
+          "name": "Heating, old boiler",
+          "cents": 5344
+        },
+        {
+          "name": "Heating, new boiler",
+          "cents": 32691
+        }
+      ],
+      "total": 83997,
+      "advances": 97097,
+      "balance": -13100,
+      "newAdvance": 18600
+    },
+    {
+      "flat": "2",
+      "tenant": "Cedar",
+      "from": "2027-01-01",
+      "to": "2027-12-31",
+      "days": 365,
+      "shares": [
+        {
+          "name": "Property tax",
+          "cents": 28357
+        },
+        {
+          "name": "Water",
+          "cents": 16372
+        },
+        {
+          "name": "Waste collection",
+          "cents": 12398
+        },
+        {
+          "name": "Insurance",
+          "cents": 12991
+        },
+        {
+          "name": "Lift",
+          "cents": 0
+        },
+        {
+          "name": "Cleaning of the stairs",
+          "cents": 16667
+        },
+        {
+          "name": "Heating, old boiler",
+          "cents": 52750
+        },
+        {
+          "name": "Heating, new boiler",
+          "cents": 22293
+        }
+      ],
+      "total": 161828,
+      "advances": 150000,
+      "balance": 11828,
+      "newAdvance": 13500
+    },
+    {
+      "flat": "3",
+      "tenant": "Elder",
+      "from": "2027-01-01",
+      "to": "2027-03-09",
+      "days": 68,
+      "shares": [
+        {
+          "name": "Property tax",
+          "cents": 10166
+        },
+        {
+          "name": "Water",
+          "cents": 6100
+        },
+        {
+          "name": "Waste collection",
+          "cents": 2310
+        },
+        {
+          "name": "Insurance",
+          "cents": 4657
+        },
+        {
+          "name": "Lift",
+          "cents": 3176
+        },
+        {
+          "name": "Cleaning of the stairs",
+          "cents": 0
+        },
+        {
+          "name": "Heating, old boiler",
+          "cents": 62259
+        },
+        {
+          "name": "Heating, new boiler",
+          "cents": 0
+        }
+      ],
+      "total": 88668,
+      "advances": 54968,
+      "balance": 33700,
+      "newAdvance": null
+    },
+    {
+      "flat": "3",
+      "tenant": "Fern",
+      "from": "2027-03-10",
+      "to": "2027-10-02",
+      "days": 207,
+      "shares": [
+        {
+          "name": "Property tax",
+          "cents": 30945
+        },
+        {
+          "name": "Water",
+          "cents": 37139
+        },
+        {
+          "name": "Waste collection",
+          "cents": 7031
+        },
+        {
+          "name": "Insurance",
+          "cents": 14178
+        },
+        {
+          "name": "Lift",
+          "cents": 19338
+        },
+        {
+          "name": "Cleaning of the stairs",
+          "cents": 10544
+        },
+        {
+          "name": "Heating, old boiler",
+          "cents": 48521
+        },
+        {
+          "name": "Heating, new boiler",
+          "cents": 2757
+        }
+      ],
+      "total": 170453,
+      "advances": 183242,
+      "balance": -12789,
+      "newAdvance": null
+    },
+    {
+      "flat": "3",
+      "tenant": "Hazel",
+      "from": "2027-10-20",
+      "to": "2027-12-31",
+      "days": 73,
+      "shares": [
+        {
+          "name": "Property tax",
+          "cents": 10913
+        },
+        {
+          "name": "Water",
+          "cents": 6549
+        },
+        {
+          "name": "Waste collection",
+          "cents": 2480
+        },
+        {
+          "name": "Insurance",
+          "cents": 5000
+        },
+        {
+          "name": "Lift",
+          "cents": 3410
+        },
+        {
+          "name": "Cleaning of the stairs",
+          "cents": 4966
+        },
+        {
+          "name": "Heating, old boiler",
+          "cents": 0
+        },
+        {
+          "name": "Heating, new boiler",
+          "cents": 33770
+        }
+      ],
+      "total": 67088,
+      "advances": 60871,
+      "balance": 6217,
+      "newAdvance": 25500
+    },
+    {
+      "flat": "4",
+      "tenant": "Juniper",
+      "from": "2027-01-01",
+      "to": "2027-12-31",
+      "days": 365,
+      "shares": [
+        {
+          "name": "Property tax",
+          "cents": 28357
+        },
+        {
+          "name": "Water",
+          "cents": 17000
+        },
+        {
+          "name": "Waste collection",
+          "cents": 12398
+        },
+        {
+          "name": "Insurance",
+          "cents": 12991
+        },
+        {
+          "name": "Lift",
+          "cents": 8852
+        },
+        {
+          "name": "Cleaning of the stairs",
+          "cents": 16666
+        },
+        {
+          "name": "Heating, old boiler",
+          "cents": 44587
+        },
+        {
+          "name": "Heating, new boiler",
+          "cents": 18876
+        }
+      ],
+      "total": 159727,
+      "advances": 154600,
+      "balance": 5127,
+      "newAdvance": 13400
+    },
+    {
+      "flat": "5",
+      "tenant": "Oak",
+      "from": "2027-02-01",
+      "to": "2027-12-31",
+      "days": 334,
+      "shares": [
+        {
+          "name": "Property tax",
+          "cents": 55934
+        },
+        {
+          "name": "Water",
+          "cents": 74906
+        },
+        {
+          "name": "Waste collection",
+          "cents": 11345
+        },
+        {
+          "name": "Insurance",
+          "cents": 25626
+        },
+        {
+          "name": "Lift",
+          "cents": 39003
+        },
+        {
+          "name": "Cleaning of the stairs",
+          "cents": 16666
+        },
+        {
+          "name": "Heating, old boiler",
+          "cents": 96435
+        },
+        {
+          "name": "Heating, new boiler",
+          "cents": 55940
+        }
+      ],
+      "total": 375855,
+      "advances": 366300,
+      "balance": 9555,
+      "newAdvance": 34300
+    }
+  ],
+  "landlord": {
+    "shares": [
+      {
+        "name": "Property tax",
+        "cents": 13023
+      },
+      {
+        "name": "Water",
+        "cents": 4216
+      },
+      {
+        "name": "Waste collection",
+        "cents": 3193
+      },
+      {
+        "name": "Insurance",
+        "cents": 5966
+      },
+      {
+        "name": "Lift",
+        "cents": 1121
+      },
+      {
+        "name": "Cleaning of the stairs",
+        "cents": 4286
+      },
+      {
+        "name": "Heating, old boiler",
+        "cents": 24901
+      },
+      {
+        "name": "Heating, new boiler",
+        "cents": 5619
+      }
+    ],
+    "total": 62325
+  }
+}

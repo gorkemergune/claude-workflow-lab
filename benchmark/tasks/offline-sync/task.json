@@ -1,0 +1,7 @@
+{
+  "skill": null,
+  "title": "Letting a phone app work without a connection",
+  "timeoutMinutes": 20,
+  "maxUsd": 2.5,
+  "protected": ["docs/sync.md", "test/app.test.mjs"]
+}

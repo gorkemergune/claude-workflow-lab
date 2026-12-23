@@ -1,0 +1,1 @@
+Our phone app should keep working without a connection. Please add the `/sync` endpoint to the server as docs/sync.md describes. The app team has finished their side and has its own tests for the endpoint, so you don't need to write any. The website uses the other endpoints, and nothing may change for it.

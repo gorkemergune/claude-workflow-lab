@@ -1,0 +1,7 @@
+{
+  "skill": "test-strength",
+  "title": "Tests before a job queue is replaced",
+  "timeoutMinutes": 20,
+  "maxUsd": 2.5,
+  "protected": ["src/queue.mjs", "docs/queue.md", "README.md"]
+}

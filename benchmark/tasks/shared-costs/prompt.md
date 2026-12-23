@@ -1,0 +1,1 @@
+Please implement createSettlement in src/settlement.mjs as docs/settlement.md describes it. We'll send the settlement for 2027 to our tenants with it, and the ones for the following years too. Tenants do check these letters, so every cent has to be right.
