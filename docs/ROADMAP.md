@@ -34,7 +34,7 @@ The pilot is the only paid evaluation planned for now, so it is also the first t
 - [x] Isolation, checked before every benchmark
 - [x] A browser check for visual tasks that needs no packages
 - [x] One task each for `visual-polish`, `test-strength`, and `root-cause`
-- [ ] The [24-run pilot](BENCHMARK.md#pilot-24-runs) on Opus 5.6, Opus 5.5, Sonnet 5.6, and Sonnet 5.5, once the maintainer gives the go-ahead
+- [ ] The [24-run pilot](BENCHMARK.md#pilot-24-runs) on Opus 5.6, Opus 5.5, Sonnet 5.6, and Sonnet 5.5. Approved on 2026-12-23 with a limit of $25
 
 **Done when** the pilot's cost, latency, and failures are reported, along with whether the skills loaded and were followed. It isn't evidence that the toolkit helps.
 
@@ -53,7 +53,7 @@ It runs next to the milestones, and no milestone depends on it.
 
 - [x] Two [projects with six stages](LONG_HORIZON.md), rehearsed on macOS with a simulated API
 - [x] Briefs and notes for `task-brief` and `handoff`, with the same requests in every condition
-- [ ] A rehearsal in WSL2 on the maintainer's Windows desktop, with the [Windows guide](WINDOWS.md)
+- [x] A rehearsal in WSL2 on the maintainer's Windows desktop, with the [Windows guide](WINDOWS.md)
 - [ ] First paid run there, after approval of a model and a spending limit
 
 ## M4: Full evaluation (not approved)

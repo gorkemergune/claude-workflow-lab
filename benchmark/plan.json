@@ -29,7 +29,7 @@
         "loans-page": { "turns": 22, "tokensPerTurn": 2200, "output": 14000 }
       }
     },
-    "approvedToRun": false
+    "approvedToRun": true
   },
   "full": {
     "skills": ["visual-polish", "test-strength", "root-cause", "math-check"],

@@ -20,7 +20,7 @@ npm run check:tracks     # two community topics and one long-horizon task, simul
 
 ## Rules
 
-- **Spending:** `claude -p`, `claude plugin eval`, and `--paid` in any benchmark script use a paid account. Ask before every use. Only the size of the 24-run pilot is approved, not its start. The full evaluation and the long-horizon track aren't approved. Never run a model on the maintainer's Mac: paid long-horizon runs belong on the Windows desktop.
+- **Spending:** `claude -p`, `claude plugin eval`, and `--paid` in any benchmark script use a paid account. Ask before every use. The 24-run pilot is approved up to $25, as of 2026-12-23. The full evaluation and the long-horizon track aren't approved. Never run a model on the maintainer's Mac: paid long-horizon runs belong on the Windows desktop.
 - **Publishing:** don't commit, push, tag, or release without the maintainer's approval.
 - **Evidence:** never write a performance claim without a link to a result in `benchmark/results/`. Never combine tracks or models in one figure. Community results don't count as evidence for a skill, and are shown only in their own section. Never fill in example numbers, not even in a chart. Label figures from Anthropic as Anthropic's.
 - **Models:** make no claim about a model that hasn't been tested. Fable models are out of scope. Change the model list only in `benchmark/plan.json`, and keep model names out of skills.
