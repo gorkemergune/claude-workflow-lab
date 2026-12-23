@@ -31,6 +31,19 @@ export function createBalancedRuns({ arms, followUp }, tasks) {
   return numbered(runs)
 }
 
+// The long-horizon comparison has one phase for each project, in the order of plan.json. Both
+// arms of a pair run back to back, and each model starts once with each arm.
+export function createLongRuns({ longHorizon }) {
+  const { phases, models, arms, seed } = longHorizon
+  const random = seededRandom(seed)
+  const offset = Math.floor(random() * 2)
+  const runs = phases.flatMap(({ task }, phase) => {
+    const pairs = models.map((model, index) => ({ model, own: (phase + index + offset) % 2 ? arms.toReversed() : arms }))
+    return shuffle(pairs, random).flatMap(({ model, own }) => own.map((arm) => ({ task, model, arm, trial: 1 })))
+  })
+  return numbered(runs)
+}
+
 const numbered = (runs) => runs.map((run, index) => ({ id: `${String(index + 1).padStart(2, '0')}-${run.task}-${run.model}-${run.arm}`, ...run }))
 
 // For the other two tracks: all conditions of a task run one after the other, in random
@@ -85,4 +98,36 @@ export function estimateRuns(plan, set, tasks, runs) {
       { written: 0, read: 0, generated: 0, usd: 0 },
     )
   return { total, limit: runs.reduce((sum, run) => sum + byId[run.task].maxUsd, 0) }
+}
+
+// Planning numbers for long tasks, scaled up from the runs of the follow-up. A stage that
+// continues the conversation also sends everything again that was said before it.
+export function estimateLongRun({ estimate, tasks }, price, { task, arm }, size) {
+  const { start, stage, step, sizes, factors, toolkitFactor } = estimate
+  const total = { written: 0, read: 0, generated: 0, seconds: 0 }
+  let context = 0
+  tasks.find(({ id }) => id === task).stages.forEach(({ session, brief, handoff }, index) => {
+    if (index === 0 || session === 'new') total.written += context = start
+    const factor = sizes[task][index] * factors[size] * (arm === 'toolkit' ? toolkitFactor : 1)
+    const add = ({ output, written, requests, seconds }, scale, count) => {
+      total.read += requests * count * (context + (written * scale) / 2)
+      total.written += written * scale
+      total.generated += output * scale
+      total.seconds += seconds * scale
+      context += written * scale
+    }
+    if (brief) add(step, 1, 1)
+    add(stage, factor, Math.sqrt(factor)) // A larger stage has longer steps, and not only more of them.
+    if (handoff) add(step, 1, 1)
+  })
+  return { ...total, usd: (total.written * price.cacheWrite + total.read * price.cacheRead + total.generated * price.output) / 1e6 }
+}
+
+export function estimateLongRuns(plan, tasks, runs, size) {
+  const sum = { written: 0, read: 0, generated: 0, seconds: 0, usd: 0 }
+  for (const run of runs) {
+    const { price } = plan.models.find(({ id }) => id === run.model)
+    for (const [key, value] of Object.entries(estimateLongRun({ estimate: plan.longHorizon.estimate, tasks }, price, run, size))) sum[key] += value
+  }
+  return sum
 }

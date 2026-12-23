@@ -1,0 +1,20 @@
+{
+  "purpose": "The exact skills behind the published results. If one of these files changes, the plugin needs a new version number.",
+  "plugin": "workflow-lab",
+  "evaluated": {
+    "0.0.0": {
+      "commits": {
+        "pilot": "270a552558dc0b9e881f4d9380cdc9820d854328",
+        "follow-up": "69d4ff0f017ee7d84307cd6e63394345141f4b8a"
+      },
+      "skills": {
+        "handoff": "417615b0ca0099b1a2637da20fe273df0bf987bc69d60c86b50d35b02c5c5aaf",
+        "math-check": "520e88b42709f46d2f43c32c649200477a18a4beb9e130478699baf035add361",
+        "root-cause": "9482d2a2ec6d37899ac0463d9247739cca5419c5768a2c2517f1927a5f3477d9",
+        "task-brief": "be817895292faed4e684d255f935b3cc73fea35d5d4a607d0862b1287a6e55b4",
+        "test-strength": "205491e736dd0212928d193186c022e31543f01df10e081559082a9873121b79",
+        "visual-polish": "48df76f78950dddfe55a1a2585f57f5b7802f5c8a280a27197560778e9c35e44"
+      }
+    }
+  }
+}

@@ -8,6 +8,13 @@ The skills have run with real models only in a [24-run pilot](docs/BENCHMARK.md#
 
 ### Added
 
+- A plan for [8 long-horizon runs in two phases](docs/LONG_HORIZON.md#the-comparison), with a fixed order, lower limits, and an estimate. None of them has run with a model
+- Measures for long runs: rules that are remembered, notes, effort to take over, and facts about the structure of the code
+- A blind review of the finished long-horizon projects, with a fixed rubric for architecture and notes
+- A stopped long run can go on with stage 4 or 6 instead of starting again
+- [Skill versions](docs/SKILL_VERSIONS.md): hashes of the evaluated skills, an analysis of why two of them didn't load, and the untested release candidate `0.1.0-rc.1`
+- A prepared loading test for that candidate
+- The community command shows what similar sessions of ours used
 - A [follow-up to the pilot](docs/FOLLOW_UP.md) with six harder tasks, two of which fit none of our skills. All 24 runs scored 1.00, so these tasks were too easy as well
 - Separate sections on the results page for each set of controlled runs
 - Results of the 24-run pilot, with a table of every run and a chart of the cost
@@ -35,6 +42,9 @@ The skills have run with real models only in a [24-run pilot](docs/BENCHMARK.md#
 
 ### Changed
 
+- The community guide has no fixed number of people and no assigned topics
+- Every new session of a long-horizon task starts with empty temporary, home, and settings folders
+- The blind review replaces names of skills and models in all files, and not only in the answer
 - Paid runs can use the normal sign-in of Claude Code on Linux and WSL2. Sessions get only its access token
 - Attempts that don't count keep their cost, reason, and files, also after a crash
 - `test-strength` now breaks a copy of the project and never touches the user's files

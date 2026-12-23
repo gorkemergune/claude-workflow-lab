@@ -42,14 +42,14 @@ export const ownRuns = (task, model, scores) =>
     arm,
     trial: 1,
     score: Array.isArray(score) ? score.reduce((sum, one) => sum + one, 0) / score.length : score,
-    ...(Array.isArray(score) ? { plannedStages: score.length, stages: score.map((one, index) => ({ id: `${index + 1}-stage`, score: one })), regressions: [] } : {}),
+    ...(Array.isArray(score) ? { plannedStages: score.length, stages: score.map((one, index) => ({ id: `${index + 1}-stage`, score: one, isNewSession: index === 0 })), regressions: [] } : {}),
     wallMs: 60_000,
     tokens: { input: 1, cacheWrite: 1, cacheRead: 1, output: 1 },
   }))
 
-export function writeRuns(folder, { track, set, mode = 'paid', runs, plannedRuns = runs.length }) {
+export function writeRuns(folder, { track, set, mode = 'paid', runs, plannedRuns = runs.length, review }) {
   mkdirSync(folder, { recursive: true })
   const meta = { track, set, mode, startedAt: '2030-01-15T10:00:00.000Z', effort: 'medium', plannedRuns }
-  writeFileSync(path.join(folder, 'results.json'), JSON.stringify({ meta, runs, discarded: [] }))
+  writeFileSync(path.join(folder, 'results.json'), JSON.stringify({ meta, runs, discarded: [], review }))
   return folder
 }

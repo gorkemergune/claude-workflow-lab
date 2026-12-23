@@ -21,8 +21,11 @@ const foldersIn = (folder) => (existsSync(folder) ? readdirSync(folder, { withFi
 // The cost as if nothing had been in the cache at the start. The second run of a pair can
 // reuse a part of what the first one has paid for, so recorded costs depend on the order.
 const PRICES = Object.fromEntries(json(new URL('../../benchmark/plan.json', import.meta.url)).models.map(({ id, price }) => [id, price]))
-export function coldCost({ model, usd, tokens }) {
-  const cached = tokens.firstCached
+// Long tasks start several sessions, and each can find something in the cache.
+export function coldCost({ model, usd, tokens, stages }) {
+  const starts = stages?.filter(({ isNewSession }) => isNewSession).map((stage) => stage.tokens?.firstCached)
+  const isKnown = starts?.every((count) => typeof count === 'number')
+  const cached = !starts ? tokens.firstCached : isKnown ? starts.reduce((sum, count) => sum + count, 0) : null
   if (typeof usd !== 'number' || typeof cached !== 'number' || !PRICES[model]) return null
   return usd + (cached * (PRICES[model].cacheWrite - PRICES[model].cacheRead)) / 1e6
 }
@@ -36,7 +39,7 @@ export function readTracks(root) {
   const own = (track) =>
     foldersIn(path.join(root, 'benchmark/results', track)).flatMap((name) => {
       const source = `benchmark/results/${track}/${name}`
-      const { meta, runs } = json(path.join(root, source, 'results.json'))
+      const { meta, runs, review } = json(path.join(root, source, 'results.json'))
       if (meta.track !== track) throw new Error(`${source} belongs to the ${meta.track} track`)
       if (meta.mode !== 'paid') throw new Error(`${source} is a rehearsal and not a result`)
       if (runs.length !== meta.plannedRuns) throw new Error(`${source} isn't finished`)
@@ -60,6 +63,7 @@ export function readTracks(root) {
         cold: coldCost(run),
         expected: run.skill?.expected ?? null,
         isActivated: run.skill?.isActivated ?? false,
+        ...(run.stages ? { long: measureLong(run, review?.points?.[run.id]) } : {}),
       }))
     })
   const verified = path.join(root, 'community-benchmarks/verified.json')
@@ -73,6 +77,30 @@ export function readTracks(root) {
     return topics.flatMap(({ topic, runs }) => Object.entries(runs).map(([arm, run]) => ({ isUnrelated: isUnrelated(topic), loaded: run.skillsLoaded.filter((name) => name.startsWith('workflow-lab:')).length, source, date, model, effort, arm, correct: Number(run.score === 1), total: 1, seconds: run.wallSeconds, context: size(run.tokens), output: run.tokens.output })))
   })
   return { controlled: own('controlled'), 'long-horizon': own('long-horizon'), community }
+}
+
+// What a long run shows apart from its score. The first request sets rules for the whole
+// project, and later ones don't repeat them. "After a new session" means that only the files
+// could pass them on.
+function measureLong(run, points) {
+  const isRule = ({ name, isRule: isOwn }) => isOwn || name.includes('standing rule: ')
+  const share = (checks) => ({ kept: checks.filter(({ passed }) => passed).length, all: checks.length })
+  const checksOf = ({ checks = [], id }) => checks.filter(({ kind, name }) => kind !== 'earlier' && name.startsWith(`${id[0]}: `))
+  const second = run.stages.findIndex(({ isNewSession }, index) => index > 0 && isNewSession)
+  const [same, later] = second < 0 ? [run.stages, []] : [run.stages.slice(0, second), run.stages.slice(second)]
+  return {
+    stages: run.stages.map((stage, index) => ({ id: stage.id, score: stage.score, broke: run.regressions.filter(({ stage: one }) => one === index + 1).length, seconds: (stage.wallMs ?? 0) / 1000, output: stage.tokens?.output ?? 0 })),
+    regressions: run.regressions.length,
+    same: share(same.flatMap(checksOf).filter(isRule)),
+    later: share(later.flatMap(checksOf).filter(isRule)),
+    notes: share(run.stages.flatMap(checksOf).filter(({ name, isStep }) => isStep && name.includes('HANDOFF.md'))),
+    readNotes: share(later.filter(({ isNewSession }) => isNewSession).map(({ beforeChange }) => ({ passed: beforeChange?.hasReadNote === true }))),
+    takingOver: later.filter(({ isNewSession }) => isNewSession).map(({ beforeChange }) => beforeChange?.addedTokens ?? null),
+    compactions: run.compactions ?? 0,
+    structure: run.stages.at(-1)?.structure ?? null,
+    points: points ?? null,
+    pauses: run.pauses?.length ?? 0,
+  }
 }
 
 // One group for each model and effort, because results are never combined across models.
@@ -215,6 +243,46 @@ function everyRun(runs, id, name) {
   ]
 }
 
+// Every stage and every measure of the long runs, with tables for each project and model.
+function everyStage(runs, name) {
+  const all = pairs(runs)
+  if (!all.length) return []
+  const count = (value) => Math.round(value).toLocaleString('en-US')
+  const share = ({ kept, all: total }) => `${kept} of ${total}`
+  const taken = (tokens) => (tokens === null ? 'no change' : count(tokens))
+  const measures = [
+    ['Stages solved completely', ({ correct, total }) => `${correct} of ${total}`],
+    ['Checks that a later stage broke', ({ long }) => long.regressions],
+    ['Rules of the first request kept, same session', ({ long }) => share(long.same)],
+    ['Rules of the first request kept, after a new session', ({ long }) => share(long.later)],
+    ['Checks of the notes passed', ({ long }) => share(long.notes)],
+    ['New sessions that read the notes before their first change', ({ long }) => share(long.readNotes)],
+    ['Tokens taken in before the first change, by each new session', ({ long }) => long.takingOver.map(taken).join(' and ') || '—'],
+    ['Conversations shortened by Claude Code', ({ long }) => long.compactions],
+    ['Code at the end: files, lines, longest file', ({ long: { structure } }) => (structure ? `${structure.files}, ${count(structure.lines)}, ${structure.longest?.lines ?? 0}` : '—')],
+    ['Files in circular imports, repeated lines', ({ long: { structure } }) => (structure ? `${structure.circular.length}, ${Math.round(structure.repeated * 100)}%` : '—')],
+    ...['code', 'architecture', 'handoff', 'visual'].map((part) => [`Blind review: ${part}, 0 to 8 points`, ({ long: { points } }) => points?.[part] ?? '—']),
+    ['Time', ({ seconds }) => `${Math.round(seconds / 60)} min`],
+    ['Output tokens', ({ output }) => count(output)],
+    ['Estimated cost', ({ cold }) => `$${cold.toFixed(2)}`],
+  ]
+  const lines = ['', `### ${name}: every run`, '', 'Each cell shows A / B. There is one run for each, so a difference between two runs can be chance. Costs are estimates by Claude Code and not a bill, shown as if the cache had been empty at the start of every session. [What the measures mean](LONG_HORIZON.md#what-is-measured)']
+  for (const { a, b, task, name: model } of all) {
+    const longest = a.long.stages.length >= b.long.stages.length ? a : b
+    const at = (run, index, read) => (run.long.stages[index] ? read(run.long.stages[index]) : 'not reached')
+    const cell = (index, read) => `${at(a, index, read)} / ${at(b, index, read)}`
+    lines.push('', `**\`${task}\`, ${model}**`, '', '| Stage | Score | Broke earlier checks | Time | Output tokens |', '| :- | -: | -: | -: | -: |')
+    for (const [index, { id }] of longest.long.stages.entries()) {
+      const cells = [({ score }) => score.toFixed(2), ({ broke }) => broke, ({ seconds }) => `${Math.round(seconds)} s`, ({ output }) => count(output)]
+      lines.push(`| ${id} | ${cells.map((read) => cell(index, read)).join(' | ')} |`)
+    }
+    lines.push('', '| Whole run | A / B |', '| :- | -: |', ...measures.map(([label, read]) => `| ${label} | ${read(a)} / ${read(b)} |`))
+    const stopped = [a, b].filter(({ long }) => long.pauses).map(({ arm }) => CONDITIONS[arm].letter)
+    if (stopped.length) lines.push('', `Stopped, and continued later with a new session: ${stopped.join(' and ')}.`)
+  }
+  return lines
+}
+
 // The sets of the controlled track have different tasks, such as the pilot and the harder
 // follow-up. Each has its own tables and charts, so that no figure adds them up.
 function sectionsOf(tracks) {
@@ -286,6 +354,7 @@ function resultsPage(tracks) {
       for (const row of group.rows) lines.push(`| ${row.letter}: ${row.name} | ${row.correct} of ${row.total} ${unit} | ${row.minutes.toFixed(1)} min | ${number(row.context)} tokens | ${number(row.output)} tokens |`)
     }
     if (track === 'controlled') lines.push(...everyRun(runs, id, name))
+    if (track === 'long-horizon') lines.push(...everyStage(runs, name))
     lines.push(...withoutNeed(runs.filter(({ isUnrelated }) => isUnrelated), name))
     lines.push('', 'Files:', '', ...sourcesOf(runs).map((source) => `- [${path.posix.basename(source)}](../${source})`))
   }

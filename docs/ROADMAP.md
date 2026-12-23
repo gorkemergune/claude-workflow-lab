@@ -26,7 +26,10 @@ Milestones are in order and have no dates. Work that calls a paid model, commits
 - [x] Practice loading prompts for the four automatic skills
 - [x] All free checks pass, and the browser commands in `visual-polish` work on macOS
 
-The pilot was the first time a model ran these skills. Practice runs and loading tests come later and need approval.
+The pilot was the first time a model ran these skills. What it and the follow-up showed about loading is in [Skill versions](SKILL_VERSIONS.md).
+
+- [x] An untested release candidate with two reworded descriptions, kept apart from the evaluated version
+- [ ] A loading test of the candidate, which is prepared and needs approval
 
 ## M3: Benchmark runner and pilot (done)
 
@@ -55,6 +58,7 @@ The pilot was the first time a model ran these skills. Practice runs and loading
 - [x] Eight [topics](../community-benchmarks/topics/README.md) with prompts, starting files, hidden checks, and reference solutions
 - [x] One command that runs four conditions, prepares a blind review, and writes the submission
 - [x] Topics approved by the maintainer
+- [x] A guide without a fixed number of people. Everyone chooses 2 or 3 topics by interest and by the room in their Claude plan
 - [ ] First results from team members
 
 It runs next to the milestones, and no milestone depends on it.
@@ -64,7 +68,10 @@ It runs next to the milestones, and no milestone depends on it.
 - [x] Two [projects with six stages](LONG_HORIZON.md), rehearsed on macOS with a simulated API
 - [x] Briefs and notes for `task-brief` and `handoff`, with the same requests in every condition
 - [x] A rehearsal in WSL2 on the maintainer's Windows desktop, with the [Windows guide](WINDOWS.md)
-- [ ] First paid run there, after approval of a model and a spending limit
+- [x] A fixed plan for [8 runs in two phases](LONG_HORIZON.md#the-comparison), with measures, a blind review, and an estimate
+- [x] All 8 runs rehearsed, including one that was stopped and continued
+- [ ] Phase 1: the 4 `metering` runs, after approval of a spending limit
+- [ ] Phase 2: the 4 `helpdesk` runs, after a decision based on phase 1
 
 ## M4: Full evaluation (not approved)
 

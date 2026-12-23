@@ -63,8 +63,25 @@
     "approvedToRun": false
   },
   "longHorizon": {
-    "tasks": ["helpdesk", "metering"],
+    "phases": [
+      { "task": "metering", "approvedToRun": false },
+      { "task": "helpdesk", "approvedToRun": false }
+    ],
+    "models": ["claude-opus-5-6", "claude-sonnet-5-6"],
     "arms": ["baseline", "toolkit"],
-    "approvedToRun": false
+    "skillVersion": "0.0.0",
+    "runs": 8,
+    "seed": 20261224,
+    "estimate": {
+      "start": 15000,
+      "toolkitFactor": 1.1,
+      "stage": { "output": 15000, "written": 23000, "requests": 8, "seconds": 150 },
+      "step": { "output": 2500, "written": 3500, "requests": 3, "seconds": 40 },
+      "sizes": {
+        "metering": [1.1, 1, 1.4, 0.7, 1.6, 1.2],
+        "helpdesk": [1.6, 1, 1.4, 0.7, 1.5, 1.5]
+      },
+      "factors": { "low": 0.7, "expected": 1.2, "high": 2.2 }
+    }
   }
 }

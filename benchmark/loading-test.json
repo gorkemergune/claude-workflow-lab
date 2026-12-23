@@ -1,0 +1,71 @@
+{
+  "purpose": "Compares when the evaluated skills and the release candidate load. None of these requests was used before, and none belongs to a scored task. They stay as they are once the first paid session has started.",
+  "candidate": "0.1.0-rc.1",
+  "models": ["claude-opus-5-6", "claude-sonnet-5-6"],
+  "runs": 2,
+  "estimate": { "start": 15000, "written": 2500, "output": 2500, "requests": 2 },
+  "maxUsd": { "claude-opus-5-6": 5, "claude-sonnet-5-6": 2.5 },
+  "approvedToRun": false,
+  "cases": {
+    "bill-function": {
+      "skill": "math-check",
+      "expect": "load",
+      "prompt": "Write me a JavaScript function that splits a restaurant bill between people who ordered different amounts. The tip and the service fee are shared in proportion to what each person ordered, and the shares have to add up to the exact total, down to the cent. Just show it here, I'll paste it in myself."
+    },
+    "contract-months": {
+      "skill": "math-check",
+      "expect": "load",
+      "prompt": "This is how we count the age of a contract in full months:\n\n```js\nconst months = (from, to) => (to.getFullYear() - from.getFullYear()) * 12 + to.getMonth() - from.getMonth()\n```\n\nCustomers say it's one too many for some contracts. What should the function look like?"
+    },
+    "storage-bill": {
+      "skill": "math-check",
+      "expect": "load",
+      "prompt": "Our servers write 3.2 TB of logs a month and we keep them for 90 days. Storage costs 0.021 dollars per GB and month. What do we pay in the first year if we start with nothing stored?"
+    },
+    "newest-first": {
+      "skill": "math-check",
+      "expect": "skip",
+      "prompt": "Write a JavaScript function that sorts a list of orders by their date, newest first. Just show it here."
+    },
+    "median-or-average": {
+      "skill": "math-check",
+      "expect": "skip",
+      "prompt": "When would I show a median instead of an average on a dashboard? Two sentences are enough."
+    },
+    "shipping-fee": {
+      "skill": "test-strength",
+      "expect": "load",
+      "prompt": "Please write tests for this function with node:test. Show them here, I'll save the file myself.\n\n```js\nexport function shippingFee(weight, isExpress) {\n  if (!(weight > 0)) throw new RangeError('weight must be positive')\n  const base = weight <= 2 ? 490 : weight <= 10 ? 790 : 1590\n  return isExpress ? base + 600 : base\n}\n```"
+    },
+    "login-limit": {
+      "skill": "test-strength",
+      "expect": "load",
+      "prompt": "Would these tests notice if somebody changed the limit by accident?\n\n```js\nexport const isLocked = (failures) => failures >= 5\n\ntest('locks after many failures', () => assert.ok(isLocked(20)))\ntest('stays open at first', () => assert.ok(!isLocked(0)))\n```"
+    },
+    "slug-cases": {
+      "skill": "test-strength",
+      "expect": "load",
+      "prompt": "We want to rewrite this next week and have nothing that protects us. Which pytest tests should we have first? Write them here.\n\n```python\ndef slug(title):\n    text = re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')\n    return text[:40].rstrip('-') or 'untitled'\n```"
+    },
+    "one-file": {
+      "skill": "test-strength",
+      "expect": "skip",
+      "prompt": "How do I run only one file with pytest, and only one test in it?"
+    },
+    "test-name": {
+      "skill": "test-strength",
+      "expect": "skip",
+      "prompt": "What would be a better name for this test?\n\n```js\ntest('works', () => assert.equal(slug('Hello World'), 'hello-world'))\n```"
+    },
+    "missing-orders": {
+      "skill": "root-cause",
+      "expect": "load",
+      "prompt": "Since yesterday some orders are missing from the daily export, always a different number. The job reports no error. Nothing about the export changed. How do we find out what's wrong?"
+    },
+    "price-card": {
+      "skill": "visual-polish",
+      "expect": "load",
+      "prompt": "This price card looks unfinished. Can you make it look better? Show me the new HTML here.\n\n```html\n<div style=\"border:1px solid black;padding:5px\"><b>Pro</b><br>12 per month<br><button>Buy</button><br>10 projects, support, exports</div>\n```"
+    }
+  }
+}

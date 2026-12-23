@@ -63,6 +63,19 @@ export function hashSkill(folder) {
   return hash.digest('hex')
 }
 
+// The version of our plugin, and the skills whose text isn't the one that was evaluated under
+// that number. A version without evaluated runs can still change.
+export function skillVersion(root) {
+  const read = (file) => JSON.parse(readFileSync(path.join(root, file), 'utf8'))
+  const { plugin, evaluated: all } = read('benchmark/skill-versions.json')
+  const folder = path.join(root, 'plugins', plugin, 'skills')
+  const { version } = read(`plugins/${plugin}/.claude-plugin/plugin.json`)
+  const evaluated = all[version]
+  if (!evaluated) return { version, isEvaluated: false, changed: [] }
+  const names = new Set([...Object.keys(evaluated.skills), ...readdirSync(folder)])
+  return { version, isEvaluated: true, changed: [...names].filter((name) => !existsSync(path.join(folder, name)) || hashSkill(path.join(folder, name)) !== evaluated.skills[name]).sort() }
+}
+
 // Builds a plugin that holds only the chosen skills. Hooks, commands, and servers of the
 // original are left out, so the skills are the only difference from the baseline.
 export function copyThirdParty(source, skills, target) {
