@@ -11,6 +11,10 @@ Small software projects that anyone can run with and without skills. **No result
 
 To take part, follow the [guide](../docs/COMMUNITY_BENCHMARK.md). These are individual reports and [not evidence of performance](../docs/COMMUNITY_BENCHMARK.md#what-these-results-can-and-cant-show).
 
+## Who runs what
+
+Everyone chooses 2 or 3 topics by interest and by the room in their own Claude plan. There is no fixed number of people and no assignment. The [open choices](https://github.com/gorkemergune/claude-workflow-lab/issues?q=is%3Aissue+in%3Atitle+%22Community+benchmark%22) are issues, one for each person.
+
 ## For maintainers
 
 1. Read the patches in the pull request first. The next step runs code from a stranger, so do it in a container or another computer without credentials.

@@ -4,7 +4,7 @@ Run 2 or 3 small software projects with Claude Code, with and without skills, an
 
 Results where our skills didn't help are just as useful. There are no results yet.
 
-**It uses your own Claude account.** Two topics mean 6 sessions. Every session has a time and cost limit, and you see the total before anything starts.
+**It uses your own Claude account.** Two topics mean 6 sessions, and three mean 9. Every session has a time and cost limit, and you see the total before anything starts. Anyone can take part, alone or in a team of any size.
 
 ## 1. Prepare
 
@@ -21,7 +21,13 @@ Your own plugins, skills, and settings can stay. The sessions don't see them.
 
 ## 2. Choose
 
-Pick 2 or 3 [topics](../community-benchmarks/topics/README.md) and [tell us which](https://github.com/gorkemergune/claude-workflow-lab/issues/new?template=community-benchmark.yml), so that not everybody takes the same ones. If you are on the team, your topics are assigned there. Don't choose a topic because you expect a certain result.
+Pick 2 or 3 [topics](../community-benchmarks/topics/README.md) that interest you and that your Claude plan has room for. Nobody assigns them.
+
+- **Interest:** take a kind of work that you know, because you will judge the results. Don't choose a topic because you expect a certain result.
+- **Usage:** the first command of the next step shows what similar sessions of ours used with your model. With a subscription, sessions count towards the limits of your plan. Type `/usage` in Claude Code to see how much is left. If you have little room, choose 2 topics with the lowest limits, and a Sonnet model.
+- **Model:** use one model for all your topics. Results of different models are never combined.
+
+Then [tell us your choice](https://github.com/gorkemergune/claude-workflow-lab/issues/new?template=community-benchmark.yml). Look at the [choices of others](https://github.com/gorkemergune/claude-workflow-lab/issues?q=is%3Aissue+in%3Atitle+%22Community+benchmark%22) first: a second result for the same topic and model is as welcome as a new topic, because one session says little.
 
 ## 3. Rehearse for free
 
@@ -30,7 +36,7 @@ node benchmark/community.mjs --topics debugging-stock,testing-shipping --model c
 node benchmark/community.mjs --topics debugging-stock,testing-shipping --model claude-sonnet-5-6 --mock
 ```
 
-The first command shows the plan and the limits. The second runs everything with a simulated model, so you find out whether your computer is ready. Add `--with-combined` to both if you also want condition D.
+The first command shows the plan, the limits, and the usage of similar sessions. The second runs everything with a simulated model, so you find out whether your computer is ready. Add `--with-combined` to both if you also want condition D.
 
 ## 4. Run
 
@@ -41,7 +47,9 @@ claude auth login
 node benchmark/community.mjs --topics debugging-stock,testing-shipping --model claude-sonnet-5-6 --paid --max-total-usd 18
 ```
 
-Leave the computer alone while it runs, because other heavy work changes the times. If it stops, it prints the command that continues.
+Leave the computer alone while it runs, because other heavy work changes the times.
+
+If your plan reaches its limit, the run stops, and finished sessions are kept. Wait until the limit resets, then use the command that it printed to continue. Keep [usage credits](https://support.claude.com/en/articles/12429409-manage-usage-credits-for-paid-claude-plans), also called extra usage, turned off in your Claude settings if you don't want to pay for more than your plan.
 
 ## 5. Judge without knowing
 

@@ -110,10 +110,25 @@ function showPlan({ chosen, choice, runs }) {
   title('Limits')
   const most = runs.reduce((sum, run) => sum + limitOf(chosen.find(({ id }) => id === run.task)), 0)
   print(`  All sessions together can't pass $${most.toFixed(2)}. This is a limit, not an estimate.`)
+  title('Usage')
+  const similar = similarSessions(choice.model)
+  if (similar.length) {
+    const [least, longest] = [Math.min(...similar.map(({ usd }) => usd)), Math.max(...similar.map(({ usd }) => usd))]
+    print(`  ${similar.length} sessions of our own follow-up with ${modelName(choice.model)}, on other tasks of a similar size, took`)
+    print(`  $${least.toFixed(2)} to $${longest.toFixed(2)} each. With a subscription, this isn't a bill: it counts towards the limits`)
+    print('  of your plan. Type /usage in Claude Code to see how much is left.')
+  } else print(`  We have no published sessions with ${modelName(choice.model)} on tasks of this size, so start with the shortest topics.`)
   title('Next')
   const same = `--topics ${choice.topics.join(',')} --model ${choice.model}${choice.effort === defaultEffort ? '' : ` --effort ${choice.effort}`}${choice.arms.includes('combined') ? ' --with-combined' : ''}`
   print(`  node benchmark/community.mjs ${same} --mock`)
   print(`  node benchmark/community.mjs ${same} --paid --max-total-usd ${Math.ceil(most)}`)
+}
+
+// Our published sessions with the same model, for a rough idea of the usage.
+function similarSessions(model) {
+  const folder = path.join(repository, 'benchmark/results/controlled')
+  const published = readdirSync(folder).map((name) => path.join(folder, name, 'results.json')).filter((file) => existsSync(file)).map((file) => JSON.parse(readFileSync(file, 'utf8')))
+  return published.filter(({ meta }) => meta.set === 'follow-up' && meta.effort === defaultEffort).flatMap(({ runs }) => runs).filter((run) => run.model === model && run.usd !== null)
 }
 
 // Turns a finished folder into the files of a pull request.
