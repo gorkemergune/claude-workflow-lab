@@ -81,11 +81,10 @@ claude auth login
 
 The runner reads the sign-in before every run and passes on only its access token, which lasts for hours. [Sessions can't see it](BENCHMARK.md#sign-in). If your plan's own usage runs out, the runner stops. To be sure that nothing is billed on top of your plan, turn off usage credits in [your settings](https://claude.ai/settings/usage).
 
-Then choose **one** track. Without `--paid`, the last two commands show the plan and its limits, and `node benchmark/run.mjs --set follow-up` does so for the first.
+Then choose **one** track. Without `--paid`, these commands show the plan and its limits. The controlled track isn't in the table, because its two approved sets are [finished](RESULTS.md#controlled).
 
 | Track | Command | Limit |
 | :- | :- | :- |
-| Controlled, follow-up | `node benchmark/run.mjs --set follow-up --paid --max-total-usd 19.90` | $19.90 and 8 hours |
 | Long-horizon, one project | `node benchmark/long-horizon.mjs --model claude-opus-5-6 --tasks metering --paid --max-total-usd 74` | $74 and 6.2 hours |
 | Community, two topics | `node benchmark/community.mjs --topics debugging-stock,testing-shipping --model claude-sonnet-5-6 --paid --max-total-usd 18` | $18 |
 
