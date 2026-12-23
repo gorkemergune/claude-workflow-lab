@@ -33,6 +33,7 @@ const plan = {
   excludedFamilies: ['fable'],
   crossModel: { candidate: { model: 'model-b', arm: 'toolkit' }, reference: { model: 'model-a', arm: 'baseline' } },
   pilot: { skills: ['find-fault'], tasks: ['sample'], tasksPerSkill: 1, trials: 1, runs: 4, estimate: { tasks: { sample: {} } } },
+  followUp: { models: ['model-b'], tasks: ['harder'], controls: ['other', 'another'], runs: 6, estimate: { tasks: { harder: {}, other: {}, another: {} } } },
   full: {
     skills: ['find-fault'],
     tasksPerSkill: 2,
@@ -73,11 +74,13 @@ beforeEach(() => {
   write(SKILL, skill())
   write('package.json', { private: true })
   write('benchmark/plan.json', plan)
-  write('benchmark/tasks/sample/task.json', task)
-  write('benchmark/tasks/sample/prompt.md', 'Please repair this.')
-  write('benchmark/tasks/sample/workspace/README.md', 'text')
-  write('benchmark/tasks/sample/hidden/grade.mjs', '')
-  write('benchmark/tasks/sample/hidden/solution/a.txt', 'better')
+  for (const name of ['sample', 'harder', 'other', 'another']) {
+    write(`benchmark/tasks/${name}/task.json`, plan.followUp.controls.includes(name) ? { ...task, skill: null } : task)
+    write(`benchmark/tasks/${name}/prompt.md`, 'Please repair this.')
+    write(`benchmark/tasks/${name}/workspace/README.md`, 'text')
+    write(`benchmark/tasks/${name}/hidden/grade.mjs`, '')
+    write(`benchmark/tasks/${name}/hidden/solution/a.txt`, 'better')
+  }
   write('benchmark/third-party.json', { others })
   write('docs/THIRD_PARTY.md', thirdPartyPage)
   for (const [folder, about, prompts, solutions] of [
@@ -232,6 +235,20 @@ describe('repository', () => {
     assertProblem(/pilot\.runs should be 4/)
     write('benchmark/plan.json', { ...plan, full: { ...plan.full, runsPerModel: 1 } })
     assertProblem(/runsPerModel should be 15/)
+  })
+  test('requires controls in the follow-up, and tasks that the pilot did not use', () => {
+    const change = (more) => write('benchmark/plan.json', { ...plan, followUp: { ...plan.followUp, ...more } })
+    change({ runs: 8 })
+    assertProblem(/followUp\.runs should be 6/)
+    change({ models: ['model-c'] })
+    assertProblem(/a follow-up model that is not in the list/)
+    change({ tasks: ['harder', 'other'], controls: ['another'] })
+    assert.match(messages().join('\n'), /needs a skill for the follow-up task other[\s\S]*at least 2 follow-up tasks that fit no skill/)
+    change({ tasks: ['sample'] })
+    assert.match(messages().join('\n'), /every folder in benchmark\/tasks exactly once/)
+    write('benchmark/plan.json', plan)
+    write('benchmark/tasks/other/task.json', task)
+    assertProblem(/has the control other, which needs "skill": null/)
   })
   test('requires complete pilot tasks', () => {
     write('benchmark/tasks/sample/task.json', { ...task, protected: ['b.txt'] })

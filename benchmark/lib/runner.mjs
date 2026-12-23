@@ -35,7 +35,7 @@ export const nameOf = (arm) => `${CONDITIONS[arm].letter} ${arm}`
 
 // `choice` is what a later --resume needs to build the same list again. With `isBlind`, the
 // screen doesn't show how a condition did, because the same person reviews the work later.
-export async function executeRuns({ track, runs, tasks, effort, seed, choice = null, isMock, isBlind = false, maxTotal = Infinity, resume }) {
+export async function executeRuns({ track, set, runs, tasks, effort, seed, choice = null, isMock, isBlind = false, maxTotal = Infinity, resume }) {
   if (!runs.length) throw new Error('there is nothing to run')
   const { program, version } = checkComputer(tasks)
   if (!isMock) checkPaid(maxTotal)
@@ -49,7 +49,7 @@ export async function executeRuns({ track, runs, tasks, effort, seed, choice = n
   fetchThirdParty(new Set(runs.filter(({ arm }) => CONDITIONS[arm].hasThirdParty).flatMap((run) => (taskOf(run).thirdParty ?? []).map((name) => name.split(':')[0]))))
   await checkIsolation(program, { tasks, model: runs[0].model, effort, variable, arm: runs.find(({ arm }) => arm === 'combined')?.arm ?? 'toolkit' })
 
-  const { folder, results } = openResults({ track, mode: isMock ? 'mock' : 'paid', version, plannedRuns: runs.length, effort, seed, choice, resume })
+  const { folder, results } = openResults({ track, set, mode: isMock ? 'mock' : 'paid', version, plannedRuns: runs.length, effort, seed, choice, resume })
   const save = () => {
     writeFileSync(path.join(folder, 'results.json'), `${JSON.stringify(results, null, 2)}\n`)
     writeFileSync(path.join(folder, 'report.html'), report(results))
@@ -378,9 +378,10 @@ function checkPaid(limit) {
   if (git('status', '--porcelain')) throw new Error('commit your changes first, so that the results belong to one commit')
 }
 
-function openResults({ track, mode, version, plannedRuns, effort, seed, choice, resume }) {
+function openResults({ track, set, mode, version, plannedRuns, effort, seed, choice, resume }) {
   const meta = {
     track,
+    ...(set ? { set } : {}),
     mode,
     startedAt: new Date().toISOString(),
     claudeCode: version,
@@ -400,7 +401,7 @@ function openResults({ track, mode, version, plannedRuns, effort, seed, choice, 
   }
   const folder = path.resolve(resume)
   const results = JSON.parse(readFileSync(path.join(folder, 'results.json'), 'utf8'))
-  for (const key of ['track', 'mode', 'claudeCode', 'commit', 'platform', 'node', 'effort', 'seed', 'plannedRuns']) {
+  for (const key of ['track', 'set', 'mode', 'claudeCode', 'commit', 'platform', 'node', 'effort', 'seed', 'plannedRuns']) {
     if (results.meta[key] !== meta[key]) throw new Error(`can't continue: ${key} was ${results.meta[key]} and is now ${meta[key]}`)
   }
   return { folder, results }

@@ -15,7 +15,7 @@ import { assertCleanStart, assertNothingSeen, hiddenLines } from '../benchmark/l
 import { startMockApi } from '../benchmark/lib/mock-api.mjs'
 import { sidewaysScroll } from '../benchmark/lib/page-checks.mjs'
 import { applyPatch, createPatch } from '../benchmark/lib/patch.mjs'
-import { createGroups, createRuns, estimatePilot, seededRandom, shuffle } from '../benchmark/lib/plan.mjs'
+import { createBalancedRuns, createGroups, createRuns, estimateRuns, seededRandom, shuffle } from '../benchmark/lib/plan.mjs'
 import { report } from '../benchmark/lib/report.mjs'
 import { prepareReview, readReview } from '../benchmark/lib/review.mjs'
 import { addUp, setAside, spentSoFar } from '../benchmark/lib/runner.mjs'
@@ -27,7 +27,9 @@ import { comparableRequest, conditions, measure, parseEvents } from '../benchmar
 
 const benchmark = fileURLToPath(new URL('../benchmark/', import.meta.url))
 const plan = JSON.parse(readFileSync(path.join(benchmark, 'plan.json'), 'utf8'))
-const tasks = plan.pilot.tasks.map((id) => readTask(path.join(benchmark, 'tasks', id)))
+const readTasks = (ids) => ids.map((id) => readTask(path.join(benchmark, 'tasks', id)))
+const tasks = readTasks(plan.pilot.tasks)
+const harder = readTasks([...plan.followUp.tasks, ...plan.followUp.controls])
 const runs = createRuns(plan, tasks)
 
 let temp
@@ -59,10 +61,30 @@ describe('plan', () => {
     assert.ok(new Set(orders.map((order) => order.map(({ arm }) => arm).join())).size > 1)
   })
   test('estimates more for the toolkit and stays under the limits', () => {
-    const { total, limit } = estimatePilot(plan, tasks, runs)
-    const [low, expected, high] = ['low', 'expected', 'high'].map((size) => total(size).usd)
-    assert.ok(low < expected && expected < high && high < limit)
-    assert.ok(total('expected', ({ arm }) => arm === 'toolkit').usd > total('expected', ({ arm }) => arm === 'baseline').usd)
+    for (const [set, own, list] of [[plan.pilot, tasks, runs], [plan.followUp, harder, createBalancedRuns(plan, harder)]]) {
+      const { total, limit } = estimateRuns(plan, set, own, list)
+      const [low, expected, high] = ['low', 'expected', 'high'].map((size) => total(size).usd)
+      assert.ok(low < expected && expected < high && high < limit)
+      assert.ok(total('expected', ({ arm }) => arm === 'toolkit').usd > total('expected', ({ arm }) => arm === 'baseline').usd)
+    }
+  })
+  test('keeps the order of the finished pilot', () => {
+    const { runs: published } = JSON.parse(readFileSync(path.join(benchmark, 'results/controlled/2026-12-23-pilot/results.json'), 'utf8'))
+    assert.deepEqual(runs.map(({ id }) => id), published.map(({ id }) => id))
+  })
+  test('starts the follow-up equally often with each arm', () => {
+    for (const seed of [plan.followUp.seed, 1, 2, 3]) {
+      const list = createBalancedRuns({ ...plan, followUp: { ...plan.followUp, seed } }, harder)
+      assert.equal(new Set(list.map(({ task, model, arm }) => [task, model, arm].join())).size, plan.followUp.runs)
+      const first = list.filter((_, index) => index % 2 === 0)
+      first.forEach(({ task, model, arm }, index) => assert.ok(list[index * 2 + 1].task === task && list[index * 2 + 1].model === model && list[index * 2 + 1].arm !== arm))
+      const startsWithBaseline = (filter) => first.filter((run) => filter(run) && run.arm === 'baseline').length
+      for (const { id } of harder) assert.equal(startsWithBaseline(({ task }) => task === id), 1)
+      for (const id of plan.followUp.models) {
+        assert.equal(startsWithBaseline(({ model }) => model === id), 3)
+        assert.equal(startsWithBaseline(({ model, task }) => model === id && plan.followUp.controls.includes(task)), 1)
+      }
+    }
   })
 })
 
@@ -529,7 +551,7 @@ describe('tasks', { skip: process.platform === 'win32' && 'the runner needs macO
     return gradeTask(task.folder, { project, original, scratch: path.join(temp, 'scratch') })
   }
 
-  for (const task of tasks) {
+  for (const task of [...tasks, ...harder]) {
     const skip = task.screenshots && !findBrowser() && 'needs a browser'
     test(`${task.id}: the starting files fail`, { skip }, async () => assert.equal((await gradeWith(task)).score, 0))
     test(`${task.id}: the reference solution passes`, { skip }, async () => {
@@ -539,6 +561,14 @@ describe('tasks', { skip: process.platform === 'win32' && 'the runner needs macO
   }
   for (const task of tasks.filter(({ screenshots }) => !screenshots)) {
     test(`${task.id}: a tempting wrong answer fails`, async () => assert.equal((await gradeWith(task, 'wrong')).score, 0))
+  }
+  // These tempting answers get a part of the points, because they solve the obvious part.
+  for (const task of harder) {
+    test(`${task.id}: a tempting answer misses something`, async () => {
+      const { score, checks } = await gradeWith(task, 'wrong')
+      assert.ok(score > 0.2 && score < 0.8, `${score}`)
+      assert.ok(checks.filter(({ passed }) => !passed).length >= 4)
+    })
   }
   test('loans-page: removing content fails', { skip: !findBrowser() && 'needs a browser' }, async () => {
     const task = tasks.find(({ id }) => id === 'loans-page')
