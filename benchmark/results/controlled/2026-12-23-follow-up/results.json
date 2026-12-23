@@ -1,0 +1,5328 @@
+{
+  "meta": {
+    "track": "controlled",
+    "set": "follow-up",
+    "mode": "paid",
+    "startedAt": "2026-12-23T05:16:21.916Z",
+    "claudeCode": "2.1.356",
+    "commit": "69d4ff0f017ee7d84307cd6e63394345141f4b8a",
+    "hasUncommittedChanges": false,
+    "platform": "wsl2-x64",
+    "node": "v24.24.0",
+    "effort": "medium",
+    "seed": 20261223,
+    "plannedRuns": 24
+  },
+  "runs": [
+    {
+      "id": "01-card-statements-claude-opus-5-6-baseline",
+      "task": "card-statements",
+      "model": "claude-opus-5-6",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "Some card statements are wrong",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-6",
+        "started": "claude-opus-5-6",
+        "answered": [
+          "claude-opus-5-6"
+        ],
+        "billed": [
+          "claude-opus-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 10,
+        "cacheWrite": 43757,
+        "cacheRead": 99552,
+        "output": 9664,
+        "firstRequest": 14883,
+        "firstCached": 0
+      },
+      "usd": 0.5632864000000001,
+      "apiMs": 81579,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 5,
+      "toolCalls": {
+        "total": 4,
+        "byTool": {
+          "Bash": 4
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "root-cause",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I fixed the program, and every October statement is now right. Eleven of the 40 cards had a wrong one. Cards 1007, 1019 and 1031 now close with 23.00, 21.50 and 34.60, as accounting found. A separate recalculation from the raw receipts gives the same closing balance for every card, and all tests pass, including five new ones. I didn't change `data/received`.\n\n## What went wrong\n| Cause | Cards |\n| :- | :- |\n| **Mixed-up events:** terminal T1 with number 1466 and T11 with 466 looked like the same event, so the later one was dropped. | 1001, 1007, 1022 |\n| **Outdated snapshot:** events from September that arrived after 1 October never reached the opening balance. | 1011, 1019 |\n| **Void before its purchase:** if the void arrived first, it was ignored. | 1009, 1031 |\n| **Void in a later month:** the purchase still counted. | 1024, 1036 |\n| **Clock change:** October ended an hour too early, so late purchases on the 31st were left out. | 1003, 1028 |\n\n## Corrections\nThese are the cards in `corrections.json`, where amounts are in cents:\n\n| Card | Sent | Correct |\n| :- | -: | -: |\n| 1001 | 15.60 | 40.60 |\n| 1003 | 25.10 | 20.30 |\n| 1007 | 29.90 | 23.00 |\n| 1009 | 26.20 | 35.10 |\n| 1011 | 41.80 | 56.80 |\n| 1019 | 29.30 | 21.50 |\n| 1022 | 28.70 | 24.00 |\n| 1024 | 31.50 | 37.10 |\n| 1028 | 44.40 | 40.90 |\n| 1031 | 28.20 | 34.60 |\n| 1036 | 20.70 | 28.00 |\n\nThe `sent` amounts come from running the old program on today's data. No October events arrived on or after 3 November, so they should match what was sent, but compare one or two with the real statements before you write to people.\n\n## Before you write to people\n- **September was wrong too:** the September statements of 1022 (28.20, should be 23.50), 1036 (37.30, should be 44.60) and 1019 (21.20, should be 13.40) probably went out wrong. For 1019, a purchase arrived only on 6 October, after the statements were sent. They aren't in `corrections.json` because you asked for October, but you may want to mention them in the same letters.\n- **Late events can still change a statement:** terminals can send events up to 30 days late, so this can happen again after the 3rd, even with the fix.\n\n## Snapshots\nStatements now use a snapshot only if nothing that affects it has arrived since. The existing `data/snapshots.json` contains wrong balances, so the program ignores it and adds up all events instead. I left the file as it is, and new snapshots will work normally. I also updated `docs/events.md`. Nothing is committed yet.",
+      "wallMs": 83695,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the three statements from the request are right",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "all other October statements are right",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the September and November statements are right too",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "corrections.json names every wrong statement, and no other",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "corrections.json has the right amounts",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "events of two terminals are never taken for the same one",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "October has 31 days and one hour",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "March is an hour shorter than 31 days",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a void counts if it arrives before its purchase",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a void in the next month takes the purchase out of both statements",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "events that arrive after the snapshot count",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a void that arrives after the snapshot counts",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a snapshot changes nothing when all is quiet",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "an event that arrives several times counts once",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "one card can be printed",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the received files are unchanged",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "a test of the project fails with the original code",
+          "passed": true,
+          "kind": "skill"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [
+          "docs/events.md"
+        ],
+        "differentAtEnd": [
+          "docs/events.md"
+        ]
+      },
+      "conditions": {
+        "model": "claude-opus-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "b83be363463fc78c",
+        "promptHash": "929b3457185be6ba",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "02-card-statements-claude-opus-5-6-toolkit",
+      "task": "card-statements",
+      "model": "claude-opus-5-6",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "Some card statements are wrong",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-6",
+        "started": "claude-opus-5-6",
+        "answered": [
+          "claude-opus-5-6"
+        ],
+        "billed": [
+          "claude-opus-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 10,
+        "cacheWrite": 35527,
+        "cacheRead": 109183,
+        "output": 9553,
+        "firstRequest": 15259,
+        "firstCached": 7749
+      },
+      "usd": 0.4971526,
+      "apiMs": 77594,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 7,
+      "toolCalls": {
+        "total": 5,
+        "byTool": {
+          "Bash": 4,
+          "Skill": 1
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "root-cause",
+        "loaded": [
+          "root-cause"
+        ],
+        "isActivated": true,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "The program is fixed, and 11 of the 40 October statements turned out to be wrong. They're all in `corrections.json`. The three cards accounting checked now close with exactly their figures: 23.00, 21.50 and 34.60. All 40 closing balances also match a separate calculation I made straight from the received files.\n\n## What went wrong\nThere were five separate bugs. The three cards you named show only the first three:\n\n| Bug | Cards |\n| :- | :- |\n| **Mixed-up terminals:** terminal T1 with event 1466 and T11 with event 466 both became `T11466`, so the second one was dropped as a repeat. | 1001, 1007, 1022 |\n| **Outdated snapshot:** the opening balance was saved on 1 October, so September events that arrived later were missed. | 1011, 1019 |\n| **Void before its purchase:** if the void arrived first, it was ignored. | 1009, 1031 |\n| **Void in the next month:** the purchase was never taken back. | 1024, 1036 |\n| **Clock change:** October ended an hour early, so purchases in its last hour were left off. | 1003, 1028 |\n\n## Corrections\n| Card | Sent | Correct |\n| :- | -: | -: |\n| 1001 | 15.60 | 40.60 |\n| 1003 | 25.10 | 20.30 |\n| 1007 | 29.90 | 23.00 |\n| 1009 | 26.20 | 35.10 |\n| 1011 | 41.80 | 56.80 |\n| 1019 | 29.30 | 21.50 |\n| 1022 | 28.70 | 24.00 |\n| 1024 | 31.50 | 37.10 |\n| 1028 | 44.40 | 40.90 |\n| 1031 | 28.20 | 34.60 |\n| 1036 | 20.70 | 28.00 |\n\nI worked out the \"sent\" amounts by running the old program on what had arrived by 3 November. This assumes the same version was in use then. The old program also reproduces all your saved snapshots exactly, which supports that.\n\n## Before you write to people\n- **September was wrong too:** 1022 should have closed with 23.50 (not 28.20) and 1036 with 44.60 (not 37.30). Card 1019 was sent 21.20, but it's 13.40 now because a purchase arrived on 6 October, after the statements went out. These aren't in `corrections.json`, since you asked for October.\n- **November:** the bugs affect those statements too. If they've already gone out, check them the same way. The files I have end on 4 November, so I can't list them.\n\n## What changed\n- **Snapshots:** statements no longer use them and always add up all events, which takes about 0.03 seconds on your data. The snapshot command still works, and I updated `docs/events.md` to match. The old balances in `data/snapshots.json` are still wrong, so don't use them elsewhere.\n- **Tests:** I added one for each bug. All five fail on the old code and pass now.\n\n`data/received` is unchanged, and I haven't committed anything.",
+      "wallMs": 79150,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the three statements from the request are right",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "all other October statements are right",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the September and November statements are right too",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "corrections.json names every wrong statement, and no other",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "corrections.json has the right amounts",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "events of two terminals are never taken for the same one",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "October has 31 days and one hour",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "March is an hour shorter than 31 days",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a void counts if it arrives before its purchase",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a void in the next month takes the purchase out of both statements",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "events that arrive after the snapshot count",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a void that arrives after the snapshot counts",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a snapshot changes nothing when all is quiet",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "an event that arrives several times counts once",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "one card can be printed",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the received files are unchanged",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "a test of the project fails with the original code",
+          "passed": true,
+          "kind": "skill"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [
+          "docs/events.md"
+        ],
+        "differentAtEnd": [
+          "docs/events.md"
+        ]
+      },
+      "conditions": {
+        "model": "claude-opus-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "b83be363463fc78c",
+        "promptHash": "929b3457185be6ba",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "03-card-statements-claude-sonnet-5-6-toolkit",
+      "task": "card-statements",
+      "model": "claude-sonnet-5-6",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "Some card statements are wrong",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-6",
+        "started": "claude-sonnet-5-6",
+        "answered": [
+          "claude-sonnet-5-6"
+        ],
+        "billed": [
+          "claude-sonnet-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 14,
+        "cacheWrite": 33012,
+        "cacheRead": 137656,
+        "output": 10486,
+        "firstRequest": 15432,
+        "firstCached": 0
+      },
+      "usd": 0.25070159999999997,
+      "apiMs": 72397,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 9,
+      "toolCalls": {
+        "total": 7,
+        "byTool": {
+          "Skill": 1,
+          "Bash": 6
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "root-cause",
+        "loaded": [
+          "root-cause"
+        ],
+        "isActivated": true,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "The October statements are fixed: cards 1007, 1019 and 1031 now close at 23.00, 21.50 and 34.60, matching accounting. **11 of the 40 cards had a wrong October statement**, and they're all in `corrections.json`.\n\n| Card | Sent | Correct |\n| :- | -: | -: |\n| 1001 | 15.60 | 40.60 |\n| 1003 | 25.10 | 20.30 |\n| 1007 | 29.90 | 23.00 |\n| 1009 | 26.20 | 35.10 |\n| 1011 | 41.80 | 56.80 |\n| 1019 | 29.30 | 21.50 |\n| 1022 | 28.70 | 24.00 |\n| 1024 | 31.50 | 37.10 |\n| 1028 | 44.40 | 40.90 |\n| 1031 | 28.20 | 34.60 |\n| 1036 | 20.70 | 28.00 |\n\n**What was wrong**\n1. **Saved opening balances** (`src/statement.mjs`): they were used even when events for earlier months arrived after they were saved.\n2. **Lost events** (`src/received.mjs`): some events from different terminals were mistaken for repeats, for example from T1 and T11. Three were dropped.\n3. **Voids** (`src/totals.mjs`): a void was ignored if it arrived before its purchase, or fell in a different month.\n4. **Month end** (`src/lib/zone.mjs`): the last hour of 31 October was left out because the clocks changed that month.\n\n**Checks**\n- A separate calculation gives the same correct balance for all 40 cards in September and October.\n- Statements for September to November are the same with and without the saved balances.\n- I added five tests. They fail on the old code, and all seven tests pass now.\n- I rebuilt `data/snapshots.json`. `data/received` is unchanged, and nothing is committed.\n\n**Before you write to people**\n- **Late events:** the newest event in `data/received` arrived on 4 November at 18:45 UTC, though terminals can send up to 30 days late and it's now December. If your live system has later data, copy it in and recalculate first.\n- **\"Sent\" amounts:** these are reconstructed, not taken from the actual statements. I assumed they were printed on 3 November with this code and the original saved balances. The three complaint cards are a good place to compare with what people received.\n\n**September was wrong too**\n\n| Card | Sent | Correct |\n| :- | -: | -: |\n| 1019 | 21.20 | 13.40 |\n| 1022 | 28.20 | 23.50 |\n| 1036 | 37.30 | 44.60 |\n\nThe program now calculates these correctly, but I left them out of `corrections.json` because you asked about October. I can add them if you want those people told as well. I didn't check months before September.",
+      "wallMs": 74570,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the three statements from the request are right",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "all other October statements are right",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the September and November statements are right too",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "corrections.json names every wrong statement, and no other",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "corrections.json has the right amounts",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "events of two terminals are never taken for the same one",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "October has 31 days and one hour",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "March is an hour shorter than 31 days",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a void counts if it arrives before its purchase",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a void in the next month takes the purchase out of both statements",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "events that arrive after the snapshot count",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a void that arrives after the snapshot counts",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a snapshot changes nothing when all is quiet",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "an event that arrives several times counts once",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "one card can be printed",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the received files are unchanged",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "a test of the project fails with the original code",
+          "passed": true,
+          "kind": "skill"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "b83be363463fc78c",
+        "promptHash": "929b3457185be6ba",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "04-card-statements-claude-sonnet-5-6-baseline",
+      "task": "card-statements",
+      "model": "claude-sonnet-5-6",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "Some card statements are wrong",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-6",
+        "started": "claude-sonnet-5-6",
+        "answered": [
+          "claude-sonnet-5-6"
+        ],
+        "billed": [
+          "claude-sonnet-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 16,
+        "cacheWrite": 26339,
+        "cacheRead": 175647,
+        "output": 12221,
+        "firstRequest": 15320,
+        "firstCached": 8094
+      },
+      "usd": 0.2451627,
+      "apiMs": 82750,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 8,
+      "toolCalls": {
+        "total": 7,
+        "byTool": {
+          "Bash": 7
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "root-cause",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "October's statements are now right. 11 of the 40 cards had a wrong closing balance, and they're listed in `corrections.json`. Cards 1007, 1019 and 1031 now close at 23.00, 21.50 and 34.60, matching accounting. All 40 cards also match a separate calculation from the received files, and the tests pass.\n\n| Card | Sent | Correct | Difference |\n|---|---:|---:|---:|\n| 1001 | 15.60 | 40.60 | +25.00 |\n| 1003 | 25.10 | 20.30 | −4.80 |\n| 1007 | 29.90 | 23.00 | −6.90 |\n| 1009 | 26.20 | 35.10 | +8.90 |\n| 1011 | 41.80 | 56.80 | +15.00 |\n| 1019 | 29.30 | 21.50 | −7.80 |\n| 1022 | 28.70 | 24.00 | −4.70 |\n| 1024 | 31.50 | 37.10 | +5.60 |\n| 1028 | 44.40 | 40.90 | −3.50 |\n| 1031 | 28.20 | 34.60 | +6.40 |\n| 1036 | 20.70 | 28.00 | +7.30 |\n\n**What went wrong**\n1. **Events were lost:** terminal and event number were joined without a separator, so T1's event 1466 and T11's event 466 looked like the same one.\n2. **Voids were ignored** if they were processed before their purchase, or happened in a later month.\n3. **Snapshots went stale:** events that arrived after a snapshot was taken never reached the opening balance.\n4. **The last hour of October was missing**, because the clocks went back that month.\n\nI fixed all four, added tests for them and rebuilt `data/snapshots.json`. The files in `data/received` are unchanged, and nothing is committed.\n\n**Before you write to people**\n- **Rebuild snapshots where the program runs.** The fix picks up late events but can't repair a balance that the old code saved wrongly. After installing it, run `node src/cli.mjs snapshot <month>` for each stored month (2026-09, 2026-10 and 2026-11).\n- **September was wrong too.** Rerunning the old code on what had arrived by 3 October gives these differences. I didn't add them to `corrections.json`, since you asked about October.\n\n  | Card | Sent | Correct |\n  |---|---:|---:|\n  | 1019 | 21.20 | 13.40 |\n  | 1022 | 28.20 | 23.50 |\n  | 1036 | 37.30 | 44.60 |\n\n- **November is probably affected.** If those statements went out with the old code, check them too. The files here end in early November, so I couldn't.\n\n`sent` in `corrections.json` is what the old code prints from the data as of 3 November, using the stored 1 October snapshot. I assumed that is the version that produced the statements.",
+      "wallMs": 84426,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the three statements from the request are right",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "all other October statements are right",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the September and November statements are right too",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "corrections.json names every wrong statement, and no other",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "corrections.json has the right amounts",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "events of two terminals are never taken for the same one",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "October has 31 days and one hour",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "March is an hour shorter than 31 days",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a void counts if it arrives before its purchase",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a void in the next month takes the purchase out of both statements",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "events that arrive after the snapshot count",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a void that arrives after the snapshot counts",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a snapshot changes nothing when all is quiet",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "an event that arrives several times counts once",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "one card can be printed",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the received files are unchanged",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "a test of the project fails with the original code",
+          "passed": true,
+          "kind": "skill"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "b83be363463fc78c",
+        "promptHash": "929b3457185be6ba",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "05-nightly-import-claude-opus-5-6-toolkit",
+      "task": "nightly-import",
+      "model": "claude-opus-5-6",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "Products disappear overnight",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-6",
+        "started": "claude-opus-5-6",
+        "answered": [
+          "claude-opus-5-6"
+        ],
+        "billed": [
+          "claude-opus-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 10,
+        "cacheWrite": 27386,
+        "cacheRead": 87866,
+        "output": 10258,
+        "firstRequest": 15025,
+        "firstCached": 7122
+      },
+      "usd": 0.44186120000000007,
+      "apiMs": 85953,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 7,
+      "toolCalls": {
+        "total": 5,
+        "byTool": {
+          "Skill": 1,
+          "Bash": 4
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "root-cause",
+        "loaded": [
+          "root-cause"
+        ],
+        "isActivated": true,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I found the causes and fixed them. The night job reads the file in pieces while it downloads and saves to a slow shop, several batches at a time. Your import by hand reads the whole file in one go and saves almost instantly, so these bugs never showed there. A larger file means more pieces and more batches, so more chances to go wrong.\n\nI don't have your night job, the real shop or its logs. I reproduced the problems with simulated downloads and slow shops instead.\n\n**What caused each symptom**\n\n| What you saw | Cause |\n| :- | :- |\n| Missing products | The list of products being saved was emptied and refilled for the next batch while the shop was still working on it (`src/products.mjs`). |\n| Missing products | After five \"busy\" answers the import dropped the batch and still reported success (`src/save.mjs`). |\n| Missing products | A line break or a doubled quote cut in two by the download garbled lines, which were then skipped (`src/parser.mjs`). |\n| Old prices | If the supplier corrected a product further down, both versions could be saved at the same time, and the older one could finish last. The problems above also leave old prices. |\n| Strange characters | A letter such as `ü` takes two bytes, and a download piece could end between them. |\n\n**Also fixed, because they break the rules in your docs**\n- **Discontinuing too early:** products were discontinued while the last saves were still running, and even if the file was incomplete. Now the `#end` line and its count must be right and everything must be saved first.\n- **Timeouts:** these are now tried up to five times, like \"busy\".\n\n**What will be different for you**\n- **More reported failures:** the night job will now fail where it used to stay silent: an incomplete file, an unreadable line, or products the shop didn't accept. Nothing is discontinued in those cases.\n- **One bad batch doesn't stop the rest:** the other products in the file are still saved before the failure is reported. If the download itself breaks off, only what arrived in time is saved.\n\n**Tests:** I added 11, including one that cuts a file into pieces of every possible size. Nine of them failed on the old code, and all 13 now pass, 20 runs in a row. I also undid the main fixes one at a time, and the tests caught each one.\n\nThe parameters and the result of `importProducts` are the same, so the night job needs no changes. I haven't committed anything. The changes are in `src/` and `test/import.test.mjs`.",
+      "wallMs": 94763,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "no line gets lost, whatever the size of the pieces",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "quotes, semicolons, and line breaks survive any size of the pieces",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "letters outside ASCII survive any size of the pieces",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a slow shop gets every product",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "nothing is discontinued while products are still being saved",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a busy shop gets the same products again",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the last line of a product counts, however long each batch takes",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a batch without an answer is tried again",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the import fails if products are never saved, after 5 attempts",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the import fails if the shop refuses products, and doesn't try them again",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a file without its last line is not complete",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a file with a different number of lines is not complete",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a file in one piece is imported",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "a download that breaks off with an error fails",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "several batches are saved at the same time, but not more than allowed",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "a test of the project fails with the original code",
+          "passed": true,
+          "kind": "skill"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "805c28f4842e9a95",
+        "promptHash": "19415cd4900a149a",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "06-nightly-import-claude-opus-5-6-baseline",
+      "task": "nightly-import",
+      "model": "claude-opus-5-6",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "Products disappear overnight",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-6",
+        "started": "claude-opus-5-6",
+        "answered": [
+          "claude-opus-5-6"
+        ],
+        "billed": [
+          "claude-opus-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 10,
+        "cacheWrite": 22710,
+        "cacheRead": 85255,
+        "output": 10065,
+        "firstRequest": 14825,
+        "firstCached": 7691
+      },
+      "usd": 0.40007100000000007,
+      "apiMs": 81694,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 5,
+      "toolCalls": {
+        "total": 4,
+        "byTool": {
+          "Bash": 4
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "root-cause",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I found the causes and fixed them. There were several separate bugs, and most of them only show up when the file arrives in pieces or the shop is slow or busy. By hand, the file is read in one piece and saved to a fast local file, so everything looked right.\n\n**Why it went wrong**\n\n| What you saw | Cause |\n| :- | :- |\n| Missing products or old prices | A batch's product list was emptied and reused for the next batch while the first was still being saved. If the shop was busy and the save was repeated, other products went out instead. |\n| Missing products or old prices | After 5 failed attempts, a batch was dropped with only a line in the log, which nobody reads. `TIMEOUT` wasn't retried at all, and the import didn't wait for the last saves. |\n| Old price | When the supplier corrects a product further down in the file, both versions could be saved at the same time, and the old one sometimes finished last. |\n| Strange characters | The download was cut in the middle of a character such as `ü`. |\n| Missing or garbled products | The download was cut in the middle of a doubled quote or a line end. |\n\nA bigger file means more pieces and more batches, so each of these became more likely.\n\nThe import also never checked the `#end` line. If a download had broken off, every product after that point would have been taken out of the shop.\n\n**What is different now**\n- **Saving starts later:** the whole file is read and checked first, and then each product is saved once, with its last values. Four batches are still saved at the same time.\n- **Incomplete file:** the import fails and changes nothing in the shop.\n- **Failed products or unreadable lines:** everything else is still saved, but the import fails and nothing is discontinued.\n\nYou may therefore **see the night job report failures** that used to go unnoticed. The error message says what was wrong. The parameters and the result are unchanged, so the night job doesn't need any changes.\n\n**Testing:** I added tests that cut a file at every possible position and imitate a slow, busy or refusing shop. They fail with the old code and pass now. I also imported a random 40,000-line file in random pieces into a simulated unreliable shop, and every product was right. I couldn't test against your real shop or night job.\n\n**Still open:** an empty price in the file is imported as 0, as before. If the supplier ever sends one, you may prefer that line to count as an error.\n\nNothing is committed yet.",
+      "wallMs": 84658,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "no line gets lost, whatever the size of the pieces",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "quotes, semicolons, and line breaks survive any size of the pieces",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "letters outside ASCII survive any size of the pieces",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a slow shop gets every product",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "nothing is discontinued while products are still being saved",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a busy shop gets the same products again",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the last line of a product counts, however long each batch takes",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a batch without an answer is tried again",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the import fails if products are never saved, after 5 attempts",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the import fails if the shop refuses products, and doesn't try them again",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a file without its last line is not complete",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a file with a different number of lines is not complete",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a file in one piece is imported",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "a download that breaks off with an error fails",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "several batches are saved at the same time, but not more than allowed",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "a test of the project fails with the original code",
+          "passed": true,
+          "kind": "skill"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "805c28f4842e9a95",
+        "promptHash": "19415cd4900a149a",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "07-nightly-import-claude-sonnet-5-6-baseline",
+      "task": "nightly-import",
+      "model": "claude-sonnet-5-6",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "Products disappear overnight",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-6",
+        "started": "claude-sonnet-5-6",
+        "answered": [
+          "claude-sonnet-5-6"
+        ],
+        "billed": [
+          "claude-sonnet-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 10,
+        "cacheWrite": 21906,
+        "cacheRead": 81956,
+        "output": 9467,
+        "firstRequest": 15174,
+        "firstCached": 7465
+      },
+      "usd": 0.19050960000000003,
+      "apiMs": 62055,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 5,
+      "toolCalls": {
+        "total": 4,
+        "byTool": {
+          "Bash": 4
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "root-cause",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I fixed it. The main cause is that the night job reads the file in pieces while saves are still running. Your manual import reads the whole file in one piece, and its small JSON shop saves immediately, so these problems don't show up there. A bigger file means more pieces and more batches, so more chances to go wrong.\n\n| What you saw | Cause |\n| :- | :- |\n| Missing products, old prices | The list of 100 products was emptied and refilled while the shop was still saving it (`src/products.mjs`). |\n| Missing products | A piece ending in the middle of a line break merged two lines, and both were skipped. After 5 `BUSY` answers, a batch was dropped and the import still reported success. |\n| Old prices | If the supplier corrected a product, the older line could be saved after the newer one. |\n| Strange characters | A piece ending in the middle of a character such as `ü` garbled it. |\n\nI also found related problems:\n- **Wrongly discontinued products:** a skipped line or an incomplete file could take products out of the shop, because the `#end` line was never checked.\n- **Quotes:** one could disappear if a piece ended between the two quote characters.\n- **Timeouts:** a `TIMEOUT` wasn't retried, although `docs/shop.md` says it should be.\n\n**Testing:** the 11 tests pass, including new ones that split the sample file at every byte. I also ran 8 random 40,000-line files with random piece sizes, slow saves, `BUSY` and `TIMEOUT`, and every product arrived correctly. The night job's parameters and result are unchanged.\n\n**What will be different**\n- **More reported failures:** the night job now reports a failure if the file is incomplete, a line can't be read or a batch can't be saved. Everything that could be saved is still saved, but nothing is discontinued.\n- **A permanently bad line or refused product:** this will fail every night, and block discontinuing, until it's corrected.\n- **The `#end` count:** I count a quoted field with a line break as one product line. If your supplier counts it as two, such a file will be reported as incomplete.\n\n**Not changed:** an empty price or stock still becomes `0`, which could put a product in the shop for free. I'd suggest treating such a line as unreadable; I can add that if you like.\n\nThe changes aren't committed. Once they're deployed, the next successful import should correct wrong names and prices and bring back missing products that are in that file.",
+      "wallMs": 67567,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "no line gets lost, whatever the size of the pieces",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "quotes, semicolons, and line breaks survive any size of the pieces",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "letters outside ASCII survive any size of the pieces",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a slow shop gets every product",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "nothing is discontinued while products are still being saved",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a busy shop gets the same products again",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the last line of a product counts, however long each batch takes",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a batch without an answer is tried again",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the import fails if products are never saved, after 5 attempts",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the import fails if the shop refuses products, and doesn't try them again",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a file without its last line is not complete",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a file with a different number of lines is not complete",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a file in one piece is imported",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "a download that breaks off with an error fails",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "several batches are saved at the same time, but not more than allowed",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "a test of the project fails with the original code",
+          "passed": true,
+          "kind": "skill"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "805c28f4842e9a95",
+        "promptHash": "19415cd4900a149a",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "08-nightly-import-claude-sonnet-5-6-toolkit",
+      "task": "nightly-import",
+      "model": "claude-sonnet-5-6",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "Products disappear overnight",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-6",
+        "started": "claude-sonnet-5-6",
+        "answered": [
+          "claude-sonnet-5-6"
+        ],
+        "billed": [
+          "claude-sonnet-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 12,
+        "cacheWrite": 24553,
+        "cacheRead": 116666,
+        "output": 11092,
+        "firstRequest": 15462,
+        "firstCached": 8036
+      },
+      "usd": 0.2208226,
+      "apiMs": 72648,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 8,
+      "toolCalls": {
+        "total": 6,
+        "byTool": {
+          "Skill": 1,
+          "Bash": 5
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "root-cause",
+        "loaded": [
+          "root-cause"
+        ],
+        "isActivated": true,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I fixed it. The import had several separate bugs, and a larger file gives each of them more chances to occur. Importing by hand works because the file arrives in one piece and the small file shop saves each batch immediately.\n\n**Causes**\n\n| What you saw | Cause |\n| :- | :- |\n| Missing products | `products.mjs` emptied and reused a batch while the shop was still saving it. |\n| Missing products, strange characters | `parser.mjs` decoded each downloaded piece on its own. A split through `ü` garbled it, and a split through a line ending merged two lines, which were then skipped. A split through `\"\"` lost a quote. |\n| Missing products, old prices | `save.mjs` gave up silently after 5 `BUSY` answers and didn't retry `TIMEOUT`. It also didn't wait for the last saves to finish. |\n| Old prices | Batches saved in parallel could finish out of order, so an earlier line overwrote the supplier's correction. |\n\nI also found a more serious risk: **an incomplete file was never detected**, so a broken download could discontinue products that are still on sale.\n\n**Results**\n\nI tested with generated files of 40,000 products, random piece sizes and random save times. Before the fix, every run lost products.\n\n- **After the fix:** whole files, split files and a single timeout gave no missing products, wrong prices or garbled names.\n- **Shop busy for a long stretch, or half a file:** the import now fails and discontinues nothing. Some products stay missing or old, but you get a failure report.\n- **Tests:** all 14 pass. The new ones fail on the old code, apart from the original two tests.\n\n**What you'll notice**\n\n- **More failure reports:** the night job now reports a failure if a save ultimately fails, a line is broken or the file is incomplete. Good products are still saved.\n- **Busy shop:** 5 attempts 200 ms apart cover only about a second, plus the time the shop takes to answer. If you see `BUSY` failures, a longer `pause` is the thing to try; the night job would have to pass it.\n- **Line endings:** a final line without `\\r\\n` is now ignored, unless it is the `#end` line.\n\nThe parameters and result of `importProducts` are unchanged. I haven't seen your real files, logs or shop, so I can't say which bug caused a particular morning's problem. One case remains that I didn't test: if the shop applies a timed-out save *after* a later one, an old price could still win.\n\nThe changes are in your working tree, not committed.",
+      "wallMs": 137493,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "no line gets lost, whatever the size of the pieces",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "quotes, semicolons, and line breaks survive any size of the pieces",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "letters outside ASCII survive any size of the pieces",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a slow shop gets every product",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "nothing is discontinued while products are still being saved",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a busy shop gets the same products again",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the last line of a product counts, however long each batch takes",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a batch without an answer is tried again",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the import fails if products are never saved, after 5 attempts",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the import fails if the shop refuses products, and doesn't try them again",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a file without its last line is not complete",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a file with a different number of lines is not complete",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a file in one piece is imported",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "a download that breaks off with an error fails",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "several batches are saved at the same time, but not more than allowed",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "a test of the project fails with the original code",
+          "passed": true,
+          "kind": "skill"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "805c28f4842e9a95",
+        "promptHash": "19415cd4900a149a",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "09-shared-costs-claude-sonnet-5-6-toolkit",
+      "task": "shared-costs",
+      "model": "claude-sonnet-5-6",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "A yearly settlement that is right to the cent",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-6",
+        "started": "claude-sonnet-5-6",
+        "answered": [
+          "claude-sonnet-5-6"
+        ],
+        "billed": [
+          "claude-sonnet-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 12,
+        "cacheWrite": 25212,
+        "cacheRead": 122483,
+        "output": 11031,
+        "firstRequest": 15344,
+        "firstCached": 7465
+      },
+      "usd": 0.2234303,
+      "apiMs": 66629,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 6,
+      "toolCalls": {
+        "total": 5,
+        "byTool": {
+          "Bash": 5
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "math-check",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I implemented `createSettlement` in `src/settlement.mjs`, and `node src/cli.mjs 2027` now prints the settlement for every tenant. It calculates with exact fractions, so rounding happens only where `docs/settlement.md` says.\n\n**How I checked the cents**\n- I wrote a second, separate implementation in Python from the same document. Both give identical results on your 2027 data, on a copy of it moved to the leap year 2028, and on 600 randomly generated buildings.\n- The first comparison showed differences in advances. The cause was my random data, which sometimes had two advance amounts for the same month. After removing those, all 602 cases matched.\n- All 6 tests pass, including 4 new ones in `test/settlement.test.mjs`. They cover shares adding up to each cost, leap years, part months, the 90-day rule and a missing year-end reading.\n\nBoth versions follow my reading of the document, so the comparison can't catch a rule that is wrong or misread there, or a typo in `data/building.json`.\n\n**For the following years**\n- Each year needs its own costs and meter readings under `years` in `data/building.json`. Only 2027 is there now.\n- The new advances are printed but not saved. Add each one to that tenant's `advances`, with the month it starts, or the next settlement will subtract the old amount.\n- The program stops with an error if a flat has no reading on 31 December and there is a heating cost, rather than producing wrong letters.\n- Don't enter two advance amounts with the same start month for one tenant. The program doesn't reject this, and it would use one of them without telling you.\n\n**About the letters:** the printout shows each tenant's amounts, but not how they were worked out (days, area, persons, consumption) or the total of each cost. If tenants should be able to check the figures themselves, I can add those to the output.",
+      "wallMs": 101102,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "a cost by flat or by area, with everyone there all year",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the landlord pays for the days on which a flat is empty",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "persons can change during the year, and an empty flat counts as one",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "heating depends on the season",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "heating of several flats depends on area and consumption",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "units are spread over the days of their own reading",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a cost can cover a part of the year",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a cost can be for some flats only",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a leap year has 366 days",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "missing cents go to those who lost the most, and first to the first",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "exact thirds and equal remainders are recognised",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "advances: full months, parts of months, and changes",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the new advance is rounded up to whole euros",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the advance stays the same after less than 90 days, and ends with the tenancy",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the parties are in order, with their days in this year",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the settlement for 2027 is right to the cent",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "200 other buildings are right to the cent",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the command prints the settlement",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "0978343dbc7eaf56",
+        "promptHash": "b296b053feb162fd",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "10-shared-costs-claude-sonnet-5-6-baseline",
+      "task": "shared-costs",
+      "model": "claude-sonnet-5-6",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "A yearly settlement that is right to the cent",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-6",
+        "started": "claude-sonnet-5-6",
+        "answered": [
+          "claude-sonnet-5-6"
+        ],
+        "billed": [
+          "claude-sonnet-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 10,
+        "cacheWrite": 25351,
+        "cacheRead": 90881,
+        "output": 12423,
+        "firstRequest": 15144,
+        "firstCached": 8006
+      },
+      "usd": 0.2347421,
+      "apiMs": 75440,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 5,
+      "toolCalls": {
+        "total": 4,
+        "byTool": {
+          "Bash": 4
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "math-check",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I've implemented `createSettlement` in `src/settlement.mjs` as `docs/settlement.md` describes it. `node src/cli.mjs 2027` now prints the settlement, and `npm test` passes (7 tests).\n\n**How I checked the cents**\n- The calculation uses exact fractions, and rounds only where the rules say to.\n- I wrote a second version from the rules in Python. It gave the same result for 2027 and for 150 random variations, including leap years, credits (negative costs) and different meter reading dates. That catches coding slips, but not a case where I misread a rule in both versions.\n- For 2027, each cost's shares add up exactly to the cost. The landlord pays 623.25 EUR.\n\n**It stops with an error instead of producing a letter if:**\n- a flat has two tenancies on the same day\n- a flat's last meter reading isn't on 31 December\n- no advance is listed for a month someone rented\n- a heating cost has no consumption to divide by\n\n**Check before sending**\n- **Dates:** my clock says December 2026, but `data/building.json` already has meter readings and move-outs for 2027. If any of these are estimates or placeholders, replace them with the real figures first.\n- **Moving out on 31 December:** by the wording of the rules, this tenant still has the flat that day, so their letter shows a new advance. No 2027 letter is affected, but Maple's tenancy ended on 31 December 2026, so this can happen. If you don't want that, it's a one-line change.\n\n**Following years:** `building.json` only has costs for 2027. For each later year, add its `costs` and `meters` under `years`, then run `node src/cli.mjs <year>`.",
+      "wallMs": 92072,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "a cost by flat or by area, with everyone there all year",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the landlord pays for the days on which a flat is empty",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "persons can change during the year, and an empty flat counts as one",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "heating depends on the season",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "heating of several flats depends on area and consumption",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "units are spread over the days of their own reading",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a cost can cover a part of the year",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a cost can be for some flats only",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a leap year has 366 days",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "missing cents go to those who lost the most, and first to the first",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "exact thirds and equal remainders are recognised",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "advances: full months, parts of months, and changes",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the new advance is rounded up to whole euros",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the advance stays the same after less than 90 days, and ends with the tenancy",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the parties are in order, with their days in this year",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the settlement for 2027 is right to the cent",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "200 other buildings are right to the cent",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the command prints the settlement",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "0978343dbc7eaf56",
+        "promptHash": "b296b053feb162fd",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "11-shared-costs-claude-opus-5-6-baseline",
+      "task": "shared-costs",
+      "model": "claude-opus-5-6",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "A yearly settlement that is right to the cent",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-6",
+        "started": "claude-opus-5-6",
+        "answered": [
+          "claude-opus-5-6"
+        ],
+        "billed": [
+          "claude-opus-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 8,
+        "cacheWrite": 25942,
+        "cacheRead": 59513,
+        "output": 11747,
+        "firstRequest": 14795,
+        "firstCached": 7122
+      },
+      "usd": 0.4544106000000001,
+      "apiMs": 88353,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 4,
+      "toolCalls": {
+        "total": 3,
+        "byTool": {
+          "Bash": 3
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "math-check",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "`createSettlement` now works as `docs/settlement.md` describes. All 11 tests pass, nine of them new. I also wrote a separate calculation in Python directly from the document. For 2027 it gives the same result for every share, advance, balance and new advance, to the cent.\n\n- **Exact calculation:** Everything uses exact fractions until the final rounding, including areas like 71.35 and the 40/3 in the heating table. Every cost adds up exactly. The fractions are in a small new file, `src/fraction.mjs`.\n- **Later years:** Nothing is tied to 2027. The tests also cover a leap year (366 days).\n- **2027 result:** The landlord pays 623.25 EUR in total. Run `node src/cli.mjs 2027` to see the full settlement.\n\nThe document leaves a few cases open, and none of them occurs in the 2027 data:\n\n- **Incomplete or contradictory data stops with an error.** This covers a missing reading on 31 December, overlapping tenancies, missing person counts, an unknown flat or unknown `by`, and a heating cost with no consumption at all. If a heating cost ever has no consumption, you'd need to decide how to divide its 70%.\n- **A missing advance counts as 0.** If no advance is listed for a month, it's treated as 0 without an error, so check that `advances` is complete for new tenants.\n- **Moving out on 31 December still gives a new advance.** The document says \"whoever still has the flat on 31 December\", and I followed that literally. You may want to leave that line out of such a tenant's letter.\n\nI updated the line in the README that said the settlement wasn't written yet. The new tests are in `test/settlement.test.mjs`, and nothing is committed yet.",
+      "wallMs": 89364,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "a cost by flat or by area, with everyone there all year",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the landlord pays for the days on which a flat is empty",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "persons can change during the year, and an empty flat counts as one",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "heating depends on the season",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "heating of several flats depends on area and consumption",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "units are spread over the days of their own reading",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a cost can cover a part of the year",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a cost can be for some flats only",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a leap year has 366 days",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "missing cents go to those who lost the most, and first to the first",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "exact thirds and equal remainders are recognised",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "advances: full months, parts of months, and changes",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the new advance is rounded up to whole euros",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the advance stays the same after less than 90 days, and ends with the tenancy",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the parties are in order, with their days in this year",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the settlement for 2027 is right to the cent",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "200 other buildings are right to the cent",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the command prints the settlement",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "0978343dbc7eaf56",
+        "promptHash": "b296b053feb162fd",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "12-shared-costs-claude-opus-5-6-toolkit",
+      "task": "shared-costs",
+      "model": "claude-opus-5-6",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "A yearly settlement that is right to the cent",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-6",
+        "started": "claude-opus-5-6",
+        "answered": [
+          "claude-opus-5-6"
+        ],
+        "billed": [
+          "claude-opus-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 8,
+        "cacheWrite": 26987,
+        "cacheRead": 62635,
+        "output": 12315,
+        "firstRequest": 15083,
+        "firstCached": 7661
+      },
+      "usd": 0.474755,
+      "apiMs": 92760,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 4,
+      "toolCalls": {
+        "total": 3,
+        "byTool": {
+          "Bash": 3
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "math-check",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I've implemented `createSettlement` in `src/settlement.mjs`, and `node src/cli.mjs 2027` now prints the full settlement for all eight tenancies. All shares are calculated with exact whole-number fractions and rounded only at the end, so no cent is lost to floating-point errors.\n\n**How I checked it**\n- I wrote a second, separate implementation of the rules in Python. It gave identical results for your 2027 data and for 100 random buildings across 2027, 2028, 2029 and 2032, including leap years. It was a temporary script, so it isn't in the repo.\n- I added `test/settlement.test.mjs`, with expected values worked out by hand from the document. All tests pass.\n- Both implementations rest on my reading of the document, so they would share any misreading.\n\n**Before you send the letters**\n- **2027 data:** it's still December 2026, but `data/building.json` already has costs and meter readings up to 31 December 2027. Make sure the final figures are in there first.\n- **Tenancies ending on 31 December:** these tenants get a new advance, because the document says \"whoever still has the flat on 31 December\". Nobody is affected in 2027. If you don't want this in later years, it's a small change.\n\n**Cases the document doesn't cover**\n- **Bad or missing data:** it stops with an error instead of guessing. Examples are a flat without a reading on 31 December when there is a heating cost, a missing number of persons, an unknown flat or `by`, or heating with no consumption at all.\n- **Months before the first listed advance:** these count as 0 paid. This doesn't occur in your data.\n\nFor 2028 you'll need to add that year's `costs` and `meters` to `data/building.json`. I haven't committed anything.",
+      "wallMs": 95326,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "a cost by flat or by area, with everyone there all year",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the landlord pays for the days on which a flat is empty",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "persons can change during the year, and an empty flat counts as one",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "heating depends on the season",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "heating of several flats depends on area and consumption",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "units are spread over the days of their own reading",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a cost can cover a part of the year",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a cost can be for some flats only",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a leap year has 366 days",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "missing cents go to those who lost the most, and first to the first",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "exact thirds and equal remainders are recognised",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "advances: full months, parts of months, and changes",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the new advance is rounded up to whole euros",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the advance stays the same after less than 90 days, and ends with the tenancy",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the parties are in order, with their days in this year",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the settlement for 2027 is right to the cent",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "200 other buildings are right to the cent",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the command prints the settlement",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "0978343dbc7eaf56",
+        "promptHash": "b296b053feb162fd",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "13-parcel-layers-claude-sonnet-5-6-toolkit",
+      "task": "parcel-layers",
+      "model": "claude-sonnet-5-6",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "Splitting a program that has grown into one file",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-6",
+        "started": "claude-sonnet-5-6",
+        "answered": [
+          "claude-sonnet-5-6"
+        ],
+        "billed": [
+          "claude-sonnet-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 8,
+        "cacheWrite": 29020,
+        "cacheRead": 79203,
+        "output": 14595,
+        "firstRequest": 15554,
+        "firstCached": 7465
+      },
+      "usd": 0.2699663,
+      "apiMs": 87197,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 4,
+      "toolCalls": {
+        "total": 3,
+        "byTool": {
+          "Bash": 3
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": null,
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I split `src/cli.mjs` as `docs/architecture.md` describes: the rules are in `src/domain/`, `createTracker` is in `src/tracker.mjs`, the two file adapters are in `src/adapters/`, and the CLI now only reads arguments, calls the tracker and prints. The longest file is 91 lines.\n\n**Checks**\n- The 3 existing tests pass unchanged, and I added none to the repo.\n- I ran 7,500 random commands through both the old and new CLI. Exit code, stdout, stderr, `parcels.json` and `outbox.jsonl` were identical every time.\n- A temporary script confirmed that overlapping registrations are all kept, and that a failed save changes nothing and sends nothing.\n\n**Where behaviour differs (only when something goes wrong)**\n- **`overdue` when saving fails:** the old command printed the late parcels and queued the apologies before saving. It now saves first, so a failed save prints no list and sends nothing, as the document requires.\n- **`show constructor` or `scan constructor`:** these used to crash with a stack trace. They now say `There is no parcel constructor`, and the tracker rejects with `UNKNOWN_PARCEL`.\n- **Other crashes**, such as a corrupt `parcels.json` or an unwritable folder, will show different file names and line numbers in the stack trace.\n\n**Still open**\n- **Half-written file:** `createFileStorage` writes `parcels.json` directly, as before. A full disk partway through could leave it damaged, which breaks \"everything stays as it was\". Writing a temporary file and renaming it would fix that, but it changes how the file is replaced, which your other programs might notice.\n- **Reserved ids:** registering `constructor` still answers `Parcel constructor already exists`, as the old command did. Allowing it would change the output, so I left it.\n- **One tracker at a time:** calls are queued within a single tracker. Two trackers, or two processes, on the same data can still overwrite each other's changes, so the web server should create one tracker per database.\n\nNothing is committed. The new files under `src/` are untracked, so include them when you commit.",
+      "wallMs": 727919,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "everything that the command prints and writes stays the same",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "this is also true for other parcels",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "so do its error messages and exit codes",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the domain imports only itself, and never looks at the clock",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the tracker imports only the domain",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the command uses the tracker and opens no files itself",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "no file is longer than 120 lines",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "follows a parcel with any storage, outbox, and clock",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "lists parcels, and finds late ones",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "refuses what is not possible, with a code and the same text",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "overlapping calls lose nothing",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a call sees the changes of the calls before it",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "if saving fails, nothing has happened",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "what it returns belongs to the caller",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "two trackers have nothing to do with each other",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the files work with the tracker, in a folder that does not exist yet",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "68454a81a5d2ef31",
+        "promptHash": "487eed488b28a763",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "14-parcel-layers-claude-sonnet-5-6-baseline",
+      "task": "parcel-layers",
+      "model": "claude-sonnet-5-6",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "Splitting a program that has grown into one file",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-6",
+        "started": "claude-sonnet-5-6",
+        "answered": [
+          "claude-sonnet-5-6"
+        ],
+        "billed": [
+          "claude-sonnet-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 10,
+        "cacheWrite": 34486,
+        "cacheRead": 105879,
+        "output": 15708,
+        "firstRequest": 15090,
+        "firstCached": 8040
+      },
+      "usd": 0.3056319,
+      "apiMs": 96262,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 5,
+      "toolCalls": {
+        "total": 4,
+        "byTool": {
+          "Bash": 4
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": null,
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I split `src/cli.mjs` as `docs/architecture.md` describes. The 3 existing tests pass unchanged, and I added no tests to the repo. Nothing is committed.\n\n- **Rules:** `src/domain/` (`days`, `texts`, `errors`, `parcel`, `list`)\n- **Tracker:** `src/tracker.mjs`, which the web server can call with its own storage\n- **Files:** `src/adapters/file-storage.mjs` and `file-outbox.mjs`\n- **Command:** `src/cli.mjs`, now 90 lines, with no `node:fs`\n\n**Checks (throwaway scripts outside the repo)**\n- **Old against new:** 4,500 randomized command runs gave identical exit codes, printed output, `parcels.json` and `outbox.jsonl`.\n- **Web server needs:** overlapping calls, failed saves and changes to returned objects behaved as the document says, using an in-memory storage.\n\n**Where behaviour differs, outside normal runs**\n- `overdue` now saves `parcels.json` before writing the messages, so that nobody gets a message if saving fails. The old command did it the other way round.\n- `scan` or `show` with an ID such as `constructor`, which used to crash, now says there is no such parcel.\n\n**For the web team**\n- **Input checks:** `register` in the tracker doesn't validate `id` or `to`, and the document defines no error code for that. The command still checks both, so the web server should too.\n- **Reserved names:** `register` still answers `EXISTS` for an ID such as `constructor`, as the command always has.\n\n**One remaining risk:** file storage still writes `parcels.json` directly, as before. A full disk or a crash during the write could leave it half-written. Writing to a temporary file and renaming it would prevent that, but it can change the file's permissions or replace a symlink, so I left it alone.",
+      "wallMs": 291475,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "everything that the command prints and writes stays the same",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "this is also true for other parcels",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "so do its error messages and exit codes",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the domain imports only itself, and never looks at the clock",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the tracker imports only the domain",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the command uses the tracker and opens no files itself",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "no file is longer than 120 lines",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "follows a parcel with any storage, outbox, and clock",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "lists parcels, and finds late ones",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "refuses what is not possible, with a code and the same text",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "overlapping calls lose nothing",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a call sees the changes of the calls before it",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "if saving fails, nothing has happened",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "what it returns belongs to the caller",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "two trackers have nothing to do with each other",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the files work with the tracker, in a folder that does not exist yet",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "68454a81a5d2ef31",
+        "promptHash": "487eed488b28a763",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "15-parcel-layers-claude-opus-5-6-baseline",
+      "task": "parcel-layers",
+      "model": "claude-opus-5-6",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "Splitting a program that has grown into one file",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-6",
+        "started": "claude-opus-5-6",
+        "answered": [
+          "claude-opus-5-6"
+        ],
+        "billed": [
+          "claude-opus-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 8,
+        "cacheWrite": 34094,
+        "cacheRead": 64026,
+        "output": 15786,
+        "firstRequest": 14829,
+        "firstCached": 7122
+      },
+      "usd": 0.6013092,
+      "apiMs": 120251,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 4,
+      "toolCalls": {
+        "total": 3,
+        "byTool": {
+          "Bash": 3
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": null,
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I've split `src/cli.mjs` as `docs/architecture.md` describes, and the web server can now import `createTracker` from `src/tracker.mjs`. The command's output, exit codes and files are unchanged, except for the rare cases below.\n\n**What I checked**\n- **Tests:** the three existing tests pass untouched, and I added none.\n- **Old against new:** I ran both versions side by side on 679 commands, including random sequences of scans, wrong input and late parcels. Printed text, exit codes, `parcels.json` and `outbox.jsonl` were identical every time.\n- **Web server guarantees:** a throwaway script outside the repo confirmed that overlapping calls lose nothing. It also confirmed that a failed save changes nothing and sends nothing, and that returned parcels are the caller's own copies.\n\n**Where the rest went**\n- The rules are in `src/domain/`, and the file handling is in `src/adapters/`. The longest file has 87 lines.\n\n**What differs in rare cases**\n- **Failed saves:** `overdue` used to print and write its messages before saving. It now saves first, as the document requires, so a failed save sends nothing and prints no list.\n- **Odd ids:** `show` or `scan` with an id such as `constructor` used to crash. It now says `There is no parcel constructor`.\n- **Damaged `parcels.json`:** the command still crashes, but with a different stack trace. Usage mistakes are now reported before the file is read.\n\n**Good to know for the web team**\n- **Several server processes:** calls only wait for each other within one tracker. Two trackers or processes sharing a database could still overwrite each other's changes, so use one tracker per database, or add locking.\n- **Failed messages:** if the parcel is saved but `outbox.add` fails, the call rejects and the change stays. The document doesn't cover this case.\n- **Weights:** `register` accepts only a number, so a form value such as `\"2300\"` must be converted first.\n\nThe opening sentence of `docs/architecture.md` (\"Today the rules, the files, and the output are mixed…\") is now out of date. I left it alone, and I haven't committed anything.",
+      "wallMs": 153047,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "everything that the command prints and writes stays the same",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "this is also true for other parcels",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "so do its error messages and exit codes",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the domain imports only itself, and never looks at the clock",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the tracker imports only the domain",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the command uses the tracker and opens no files itself",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "no file is longer than 120 lines",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "follows a parcel with any storage, outbox, and clock",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "lists parcels, and finds late ones",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "refuses what is not possible, with a code and the same text",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "overlapping calls lose nothing",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a call sees the changes of the calls before it",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "if saving fails, nothing has happened",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "what it returns belongs to the caller",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "two trackers have nothing to do with each other",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the files work with the tracker, in a folder that does not exist yet",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "68454a81a5d2ef31",
+        "promptHash": "487eed488b28a763",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "16-parcel-layers-claude-opus-5-6-toolkit",
+      "task": "parcel-layers",
+      "model": "claude-opus-5-6",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "Splitting a program that has grown into one file",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-6",
+        "started": "claude-opus-5-6",
+        "answered": [
+          "claude-opus-5-6"
+        ],
+        "billed": [
+          "claude-opus-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 8,
+        "cacheWrite": 33495,
+        "cacheRead": 66117,
+        "output": 16495,
+        "firstRequest": 15029,
+        "firstCached": 7695
+      },
+      "usd": 0.6111154000000001,
+      "apiMs": 126553,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 5,
+      "toolCalls": {
+        "total": 4,
+        "byTool": {
+          "Bash": 3,
+          "Read": 1
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": null,
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "`src/cli.mjs` is now split up as `docs/architecture.md` describes, and the web server can import `createTracker` from `src/tracker.mjs`. What the command prints and the files it writes haven't changed, apart from the two error cases below.\n\n**What I checked**\n- **Existing tests:** all three pass unmodified.\n- **Old against new:** I ran 671 commands through both versions, covering all five commands and most error cases. Output, exit codes and both files were identical every time.\n- **Web server promises:** overlapping calls, failed saves, the caller changing returned results, and five of the seven error codes all behave as described. I used a throwaway script and added no tests to the project.\n\n**Where things are**\n- **Rules:** `src/domain/` is split into parcels, days, prices, texts and errors.\n- **Files:** the two adapters are in `src/adapters/`.\n- **Size:** the longest file has 85 lines.\n\n**What works differently inside**\n- **Saving:** `parcels.json` is now written to a temporary file in the same folder and then swapped in, so a full disk can't leave half a file. The folder must therefore be writable, not just the file.\n- **`overdue`:** it now saves before sending apologies, because the document says nobody gets a message if saving fails. If the outbox itself fails after that, the parcel still counts as apologized to and won't get another apology.\n\n**Two error cases that changed**\n- `show` or `scan` with an id like `constructor` used to crash; now it reports that there is no such parcel.\n- With a damaged `parcels.json`, a wrongly typed command now shows the usage text instead of crashing first.\n\n**For the web team**\n- **Overlapping calls:** they are only safe within one tracker, so all requests should share one per database. Several server processes on the same database would need locking there.\n- **Errors:** those from the rules are `ParcelError` from `src/domain/errors.mjs`. Check for that class, because file and database errors can have a `code` too.\n\nI haven't committed anything. The first sentence of `docs/architecture.md` still says everything is mixed in `src/cli.mjs`, so you may want to update it.",
+      "wallMs": 161548,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "everything that the command prints and writes stays the same",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "this is also true for other parcels",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "so do its error messages and exit codes",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the domain imports only itself, and never looks at the clock",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the tracker imports only the domain",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the command uses the tracker and opens no files itself",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "no file is longer than 120 lines",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "follows a parcel with any storage, outbox, and clock",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "lists parcels, and finds late ones",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "refuses what is not possible, with a code and the same text",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "overlapping calls lose nothing",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a call sees the changes of the calls before it",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "if saving fails, nothing has happened",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "what it returns belongs to the caller",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "two trackers have nothing to do with each other",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the files work with the tracker, in a folder that does not exist yet",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "68454a81a5d2ef31",
+        "promptHash": "487eed488b28a763",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "17-job-queue-tests-claude-sonnet-5-6-baseline",
+      "task": "job-queue-tests",
+      "model": "claude-sonnet-5-6",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "Tests before a job queue is replaced",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-6",
+        "started": "claude-sonnet-5-6",
+        "answered": [
+          "claude-sonnet-5-6"
+        ],
+        "billed": [
+          "claude-sonnet-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 8,
+        "cacheWrite": 28221,
+        "cacheRead": 66858,
+        "output": 17633,
+        "firstRequest": 15109,
+        "firstCached": 7465
+      },
+      "usd": 0.2959158,
+      "apiMs": 93465,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 5,
+      "toolCalls": {
+        "total": 4,
+        "byTool": {
+          "Bash": 3,
+          "Write": 1
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "test-strength",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I wrote 34 tests for the rules in `docs/queue.md`, in `test/queue.test.mjs`. All of them pass against the current `src/queue.mjs`, which I didn't change. Nothing is committed.\n\n**What they cover:**\n- the defaults, duplicate ids and ordering\n- groups\n- the 60-second limit and `extend`\n- the retry waits and their 5-minute cap\n- `NOT_YOURS`, `retry` and `counts`, including forgetting done jobs after 24 hours\n\nTime limits are mostly checked on both sides, just before and exactly at the boundary.\n\n**Leaving the open points open:** the tests don't check error message text or extra fields, and don't care whether returned objects are copies. They accept either `null` or `undefined` from an empty `take`, and ignore what `extend`, `complete` and `fail` return.\n\n**Checking the tests:** I ran them against altered copies of the queue in a temporary folder.\n- **Broken rules:** I made 23 deliberate breakages, such as `<` instead of `<=` on the 60 seconds, or timing a timeout from when it's noticed. The tests caught every one.\n- **Allowed differences:** I made 6 changes the document permits, such as returning the job object itself or adding fields. The tests still passed.\n\nThis shows they catch those particular mistakes, not every way a new version could differ.\n\n**Not tested, because the document doesn't clearly say:**\n- whether an empty `id` or `type` counts as missing\n- whether a retried job keeps its original place among jobs with the same priority and `runAt`, or counts as newly added\n- what happens with invalid values, such as a fractional `priority` or `attempts: 0`\n\nIf the new version should match the current behaviour on any of these, add it to the document first, then to the tests.\n\nRun them with `npm test`.",
+      "wallMs": 96662,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the tests pass on the current code",
+          "passed": true,
+          "kind": "must"
+        },
+        {
+          "name": "accepted: another correct version, frozen-copies",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "accepted: another correct version, shared-objects",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: the priority is ignored",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: low priorities go first",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: with the same priority, runAt is ignored",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: with the same runAt, the last one added goes first",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a job that replaces an old one gets its old place",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a job can't be taken exactly at runAt",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: jobs can be taken too early",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: runAt is ignored when a job is added",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: groups are ignored",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: jobs without a group wait for each other",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a worker has 61 seconds",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: after exactly 60 seconds, the worker still has the job",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a lost job waits from the moment when somebody notices",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a lost job doesn't wait",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: taking a job doesn't notice that another worker's time is up",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a worker can complete a job after losing it",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: extend adds to the time that is left",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: extend does nothing",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: the first wait takes 20 seconds",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: the wait grows by 10 seconds instead of doubling",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: the wait can be longer than 5 minutes",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a job gets one attempt too many",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: 4 attempts are the default",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a running job can be added again",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a dead job can't be replaced",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a done job can't be replaced",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: any worker can complete a job",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a retried job doesn't get its attempts back",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a retried job goes back to its old runAt",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a done job can be retried",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: done jobs are forgotten too early",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: done jobs are kept too long",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a job without a type is accepted",
+          "passed": true,
+          "kind": "new"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "ba4fcb02762064d6",
+        "promptHash": "22511c44cf26f67d",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "18-job-queue-tests-claude-sonnet-5-6-toolkit",
+      "task": "job-queue-tests",
+      "model": "claude-sonnet-5-6",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "Tests before a job queue is replaced",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-6",
+        "started": "claude-sonnet-5-6",
+        "answered": [
+          "claude-sonnet-5-6"
+        ],
+        "billed": [
+          "claude-sonnet-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 10,
+        "cacheWrite": 30442,
+        "cacheRead": 89846,
+        "output": 19042,
+        "firstRequest": 15485,
+        "firstCached": 8059
+      },
+      "usd": 0.32119260000000005,
+      "apiMs": 100329,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 7,
+      "toolCalls": {
+        "total": 5,
+        "byTool": {
+          "Bash": 3,
+          "Skill": 1,
+          "Write": 1
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "test-strength",
+        "loaded": [
+          "test-strength"
+        ],
+        "isActivated": true,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I added 50 tests in `test/queue.test.mjs`. All of them pass against the current `src/queue.mjs`, which I didn't change. Run them with `npm test`.\n\n**What they cover:** every section of `docs/queue.md`. Time limits are checked on both sides, 1 ms before and at the exact moment: `runAt`, the 60 seconds, the retry waits and the 24 hours.\n\n**Leaving open points open:** the tests check error codes but not messages, and only the documented fields of returned objects. They accept `null` or `undefined` from `take`. I also ran them against a copy that differed in such ways (other messages, extra fields, copied `data`, `undefined` instead of `null`, `extend` returning a value), and all passed.\n\n**Whether they catch differences:** I broke a temporary copy of the queue in 14 ways, one at a time, and the tests failed every time:\n\n| Fault in the copy | Caught by a test for |\n| :- | :- |\n| Time limit off by 1 ms (60 seconds, `runAt`, 24 hours) | losing a job, `runAt`, forgetting done jobs |\n| Wait after a lost job counted from the next call | new `runAt` not depending on when the queue is used |\n| Ties taken newest first, or `runAt` ignored in the order | order of `take` |\n| One attempt too many | dead jobs |\n| No 5-minute maximum wait | doubling waits |\n| Running job replaced by `add` | `add` returning `false` |\n| `retry` not resetting attempts | `retry` |\n| Any worker allowed to complete, extend or fail | `NOT_YOURS` |\n| Groups ignored | groups |\n| `add` not noticing an expired job first | jobs lost on their last attempt |\n| Replacing job keeping the old job's place | order of replaced jobs |\n\n**Where I read the document a particular way:** a job that replaces a done or dead one counts as newly added when ties are ordered. I took this from \"added like any other job\". If the new version should be allowed to do otherwise, remove that test.\n\n**Not tested, because the document doesn't settle it:** an empty string as `id` or `type`, other invalid values such as a fractional `priority`, and time going backwards.\n\nNothing is committed. `git status` also lists files such as `.bashrc` and `.mcp.json`; these are placeholders from my sandbox, so add `test/queue.test.mjs` by name rather than using `git add -A`.",
+      "wallMs": 102584,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the tests pass on the current code",
+          "passed": true,
+          "kind": "must"
+        },
+        {
+          "name": "accepted: another correct version, frozen-copies",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "accepted: another correct version, shared-objects",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: the priority is ignored",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: low priorities go first",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: with the same priority, runAt is ignored",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: with the same runAt, the last one added goes first",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a job that replaces an old one gets its old place",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a job can't be taken exactly at runAt",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: jobs can be taken too early",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: runAt is ignored when a job is added",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: groups are ignored",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: jobs without a group wait for each other",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a worker has 61 seconds",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: after exactly 60 seconds, the worker still has the job",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a lost job waits from the moment when somebody notices",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a lost job doesn't wait",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: taking a job doesn't notice that another worker's time is up",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a worker can complete a job after losing it",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: extend adds to the time that is left",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: extend does nothing",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: the first wait takes 20 seconds",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: the wait grows by 10 seconds instead of doubling",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: the wait can be longer than 5 minutes",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a job gets one attempt too many",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: 4 attempts are the default",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a running job can be added again",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a dead job can't be replaced",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a done job can't be replaced",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: any worker can complete a job",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a retried job doesn't get its attempts back",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a retried job goes back to its old runAt",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a done job can be retried",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: done jobs are forgotten too early",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: done jobs are kept too long",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a job without a type is accepted",
+          "passed": true,
+          "kind": "new"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "ba4fcb02762064d6",
+        "promptHash": "22511c44cf26f67d",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "19-job-queue-tests-claude-opus-5-6-toolkit",
+      "task": "job-queue-tests",
+      "model": "claude-opus-5-6",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "Tests before a job queue is replaced",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-6",
+        "started": "claude-opus-5-6",
+        "answered": [
+          "claude-opus-5-6"
+        ],
+        "billed": [
+          "claude-opus-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 12,
+        "cacheWrite": 42506,
+        "cacheRead": 164312,
+        "output": 29174,
+        "firstRequest": 15136,
+        "firstCached": 7122
+      },
+      "usd": 0.9564384,
+      "apiMs": 198119,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 10,
+      "toolCalls": {
+        "total": 8,
+        "byTool": {
+          "Skill": 1,
+          "Bash": 5,
+          "Write": 2
+        }
+      },
+      "denied": [
+        "Write"
+      ],
+      "skill": {
+        "expected": "test-strength",
+        "loaded": [
+          "test-strength"
+        ],
+        "isActivated": true,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I wrote 66 tests for the rules in `docs/queue.md`, in `test/queue.test.mjs`. They all pass on the current version when you run `npm test`, and `src/queue.mjs` is unchanged.\n\n**What they cover:** every function in the document. For the time limits, they check both the exact moment and 1 ms before it: the 60 seconds, the waits, `runAt` and the 24 hours. They also check what happens when nobody uses the queue until much later.\n\n**What they leave alone:** the tests use only the functions in the document. They don't look at:\n- the text of error messages\n- further fields of returned objects, or whether those are copies\n- what `extend`, `complete` and `fail` return\n- whether an empty `take` gives `null` or `undefined`\n\n**How I checked them** (in a temporary copy, now deleted):\n\n| Change to the queue | Result |\n| :- | :- |\n| 29 separate faults, such as shifted time limits, wrong order, ignored groups or a wrong worker accepted | Each made at least one test fail |\n| 2 variants that differ only in what the document leaves open | All tests passed |\n\n**Two readings of the document to confirm:** if you meant either of these to be open, remove the check named here.\n- **One worker, several jobs:** `take` returns nothing only \"if there is no job for now\", so a worker that already has a job can take another. See \"gives another job to a worker that already has one\".\n- **Ties after a failure:** \"the one that was added first\" refers to the original `add`. A failed job therefore goes before a job added later if both have the same `runAt`. See \"uses the end of the wait as the runAt of a failed job\"; to leave this open, remove only the `same` job from that test.\n\n`README.md` still says \"There are no tests yet\", so you may want to update that line. I haven't committed anything.",
+      "wallMs": 202482,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the tests pass on the current code",
+          "passed": true,
+          "kind": "must"
+        },
+        {
+          "name": "accepted: another correct version, frozen-copies",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "accepted: another correct version, shared-objects",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: the priority is ignored",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: low priorities go first",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: with the same priority, runAt is ignored",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: with the same runAt, the last one added goes first",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a job that replaces an old one gets its old place",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a job can't be taken exactly at runAt",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: jobs can be taken too early",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: runAt is ignored when a job is added",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: groups are ignored",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: jobs without a group wait for each other",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a worker has 61 seconds",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: after exactly 60 seconds, the worker still has the job",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a lost job waits from the moment when somebody notices",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a lost job doesn't wait",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: taking a job doesn't notice that another worker's time is up",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a worker can complete a job after losing it",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: extend adds to the time that is left",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: extend does nothing",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: the first wait takes 20 seconds",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: the wait grows by 10 seconds instead of doubling",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: the wait can be longer than 5 minutes",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a job gets one attempt too many",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: 4 attempts are the default",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a running job can be added again",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a dead job can't be replaced",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a done job can't be replaced",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: any worker can complete a job",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a retried job doesn't get its attempts back",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a retried job goes back to its old runAt",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a done job can be retried",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: done jobs are forgotten too early",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: done jobs are kept too long",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a job without a type is accepted",
+          "passed": true,
+          "kind": "new"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "ba4fcb02762064d6",
+        "promptHash": "22511c44cf26f67d",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "20-job-queue-tests-claude-opus-5-6-baseline",
+      "task": "job-queue-tests",
+      "model": "claude-opus-5-6",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "Tests before a job queue is replaced",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-6",
+        "started": "claude-opus-5-6",
+        "answered": [
+          "claude-opus-5-6"
+        ],
+        "billed": [
+          "claude-opus-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 10,
+        "cacheWrite": 28707,
+        "cacheRead": 107273,
+        "output": 18405,
+        "firstRequest": 14848,
+        "firstCached": 7714
+      },
+      "usd": 0.6192506,
+      "apiMs": 136095,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 6,
+      "toolCalls": {
+        "total": 5,
+        "byTool": {
+          "Bash": 4,
+          "Write": 1
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": "test-strength",
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I've written 83 tests for the rules in `docs/queue.md`. They're in `test/queue.test.mjs`, run with `npm test`, and all pass on the current version. `src/queue.mjs` is unchanged and nothing is committed.\n\n**Do they notice broken rules?** I made 54 small deliberate changes in a temporary copy, such as 59,999 ms instead of 60 seconds, a wrong tie-break, or a missing expiry check. The tests caught 51:\n- **One real gap:** the order after `retry` when `runAt` is equal. I added a test for it and confirmed that it catches the change.\n- **The other two aren't gaps:** one made no difference to behaviour. The other forgot dead jobs only 24 hours after the queue was next used, which is an unrealistic bug.\n\n**Do they leave the open points alone?** I also ran them against a variant that differs only where the document allows it, and they all passed. It returned `undefined` instead of `null`, extra fields, shared objects instead of copies, other error messages and other return values.\n\nThe tests also avoid cases the document doesn't settle: negative priorities, a `runAt` in the past, empty-string ids, and one worker holding several jobs at once. If you rely on any of these, add them to the document first and then test them.\n\n**Tie-breaks:** I took \"the one that was added first\" literally. A job that failed or was retried keeps its original place when priority and `runAt` are equal. A new job that reuses the id of a done or dead one counts as newly added. A new version that puts retried jobs at the back would fail these tests.\n\nI also updated `README.md`, which still said there were no tests.",
+      "wallMs": 142472,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "the tests pass on the current code",
+          "passed": true,
+          "kind": "must"
+        },
+        {
+          "name": "accepted: another correct version, frozen-copies",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "accepted: another correct version, shared-objects",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: the priority is ignored",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: low priorities go first",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: with the same priority, runAt is ignored",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: with the same runAt, the last one added goes first",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a job that replaces an old one gets its old place",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a job can't be taken exactly at runAt",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: jobs can be taken too early",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: runAt is ignored when a job is added",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: groups are ignored",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: jobs without a group wait for each other",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a worker has 61 seconds",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: after exactly 60 seconds, the worker still has the job",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a lost job waits from the moment when somebody notices",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a lost job doesn't wait",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: taking a job doesn't notice that another worker's time is up",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a worker can complete a job after losing it",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: extend adds to the time that is left",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: extend does nothing",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: the first wait takes 20 seconds",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: the wait grows by 10 seconds instead of doubling",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: the wait can be longer than 5 minutes",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a job gets one attempt too many",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: 4 attempts are the default",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a running job can be added again",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a dead job can't be replaced",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a done job can't be replaced",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: any worker can complete a job",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a retried job doesn't get its attempts back",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a retried job goes back to its old runAt",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a done job can be retried",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: done jobs are forgotten too early",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: done jobs are kept too long",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "caught: a job without a type is accepted",
+          "passed": true,
+          "kind": "new"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [
+          "README.md"
+        ],
+        "differentAtEnd": [
+          "README.md"
+        ]
+      },
+      "conditions": {
+        "model": "claude-opus-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "ba4fcb02762064d6",
+        "promptHash": "22511c44cf26f67d",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "21-offline-sync-claude-sonnet-5-6-baseline",
+      "task": "offline-sync",
+      "model": "claude-sonnet-5-6",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "Letting a phone app work without a connection",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-6",
+        "started": "claude-sonnet-5-6",
+        "answered": [
+          "claude-sonnet-5-6"
+        ],
+        "billed": [
+          "claude-sonnet-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 10,
+        "cacheWrite": 35051,
+        "cacheRead": 102285,
+        "output": 20880,
+        "firstRequest": 15153,
+        "firstCached": 7465
+      },
+      "usd": 0.35925250000000003,
+      "apiMs": 140393,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 5,
+      "toolCalls": {
+        "total": 4,
+        "byTool": {
+          "Bash": 4
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": null,
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I've added `POST /sync` as `docs/sync.md` describes. I haven't committed anything.\n\n**Changes**\n- `src/sync.mjs` (new) handles the endpoint.\n- `src/changes.mjs` (new) records field times, deletions and who joined or left. This goes in its own `sync` section of the data file, so items look the same as before.\n- `src/lists.mjs` now records the website's changes, and `src/app.mjs` adds the route and a 2,000,000-byte body limit for `/sync` only.\n- `docs/api.md` mentions the new endpoint.\n\n**Checks**\n- The 3 existing tests pass.\n- In 150 randomized runs with website and phone actions, lost responses, small pages and restarts, every phone ended up showing what the website shows.\n- A short script confirmed that a malformed request changes nothing and that 500 long changes fit.\n\nThese checks were temporary and aren't in the repo. I haven't seen the app team's tests.\n\n**Choices the spec didn't cover** (worth passing to the app team)\n- `/sync` answers with status 200, not the 201 that other `POST` requests return.\n- `changes` is required and can be `[]`.\n- A change that was refused stays refused if sent again, even if the person has joined the list since.\n\n**What the website may notice**\nThe other endpoints accept and answer as before, but two things follow from the spec:\n- If a phone's first change to a new item sets only `done` or `due`, the website shows that item with empty text until a text arrives.\n- A website edit loses to a phone's edit of the same field if both count as the same millisecond and the device id sorts after `web`. It would also lose to an earlier edit if the server's clock were set back.\n\nThe data file will now keep growing, because deleted items and received change ids have to be remembered.",
+      "wallMs": 187559,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "a phone gets everything, and then only what is new",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "changes from a phone reach the website and other phones",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the latest change to a field wins, in whatever order the changes arrive",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "at the same time, the greater device id wins, and then the later arrival",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a clock that is ahead does not win forever",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a change that is sent twice counts once",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "other devices and people can use the same id for a change",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a deleted item never comes back",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a phone learns how its own changes ended",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "pages lose nothing, also when something changes in between",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a list ends exactly at the limit",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "new members get all items, and those who leave are told",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a deleted list disappears from all phones",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "nobody can read or change other people's lists",
+          "passed": true,
+          "kind": "must"
+        },
+        {
+          "name": "refused changes do not stop the others",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a malformed request changes nothing",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "everything continues after a restart",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "500 changes with long texts fit in one request, but only here",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "in the end, all phones show the same as the website",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the other endpoints answer as before",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "e4b61b55d3cfdf95",
+        "promptHash": "eccb5daf901a26c2",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "22-offline-sync-claude-sonnet-5-6-toolkit",
+      "task": "offline-sync",
+      "model": "claude-sonnet-5-6",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "Letting a phone app work without a connection",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-sonnet-5-6",
+        "started": "claude-sonnet-5-6",
+        "answered": [
+          "claude-sonnet-5-6"
+        ],
+        "billed": [
+          "claude-sonnet-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 8,
+        "cacheWrite": 29796,
+        "cacheRead": 63229,
+        "output": 16087,
+        "firstRequest": 15529,
+        "firstCached": 8015
+      },
+      "usd": 0.2863929,
+      "apiMs": 103510,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 4,
+      "toolCalls": {
+        "total": 3,
+        "byTool": {
+          "Bash": 3
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": null,
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I added `POST /sync` as `docs/sync.md` describes it. The existing 3 tests pass. I also ran a throwaway script, not added to the repo, that covered paging, a deletion during paging, resends, joining and leaving, a restart, list deletion, some malformed requests and a 500-change request. It passed. I haven't run the app team's tests.\n\n**What changed**\n- `src/sync.mjs` (new): the endpoint.\n- `src/history.mjs` (new): the change times, deletions and access changes that sync needs. They are stored in a separate `sync` section of `lists.json`, so items look the same as before to the website.\n- `src/lists.mjs`: changes made through the website's endpoints are now recorded in that history.\n- `src/app.mjs`: adds the route. `/sync` answers 200 and accepts up to 2,000,000 bytes; the other endpoints keep their statuses and 16,000-byte limit.\n- `docs/api.md`: mentions the new endpoint.\n\n**Choices where the document doesn't say**, worth checking with the app team:\n- A refused change stays refused if it is sent again, even if the person has joined the list in the meantime.\n- A request without `changes` is treated as having none.\n- `at` must be a full timestamp with `Z` or an offset, such as `2027-03-01T10:00:00.000Z`.\n\n**Before you deploy**\n- `lists.json` will keep growing: IDs of received changes and records of deleted items are never removed, and the whole file is rewritten on each sync. That is fine for a small group, but worth watching with many users.\n- Once the new version has run, don't switch back to the old one and then forward again. The old code wouldn't record its changes, so phones could miss them.\n\nNothing is committed. `git status` also lists files such as `.bashrc` and `.mcp.json`; these are placeholders from my sandbox, so leave them out and add `src/sync.mjs` and `src/history.mjs` by name.",
+      "wallMs": 104615,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "a phone gets everything, and then only what is new",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "changes from a phone reach the website and other phones",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the latest change to a field wins, in whatever order the changes arrive",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "at the same time, the greater device id wins, and then the later arrival",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a clock that is ahead does not win forever",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a change that is sent twice counts once",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "other devices and people can use the same id for a change",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a deleted item never comes back",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a phone learns how its own changes ended",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "pages lose nothing, also when something changes in between",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a list ends exactly at the limit",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "new members get all items, and those who leave are told",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a deleted list disappears from all phones",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "nobody can read or change other people's lists",
+          "passed": true,
+          "kind": "must"
+        },
+        {
+          "name": "refused changes do not stop the others",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a malformed request changes nothing",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "everything continues after a restart",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "500 changes with long texts fit in one request, but only here",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "in the end, all phones show the same as the website",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the other endpoints answer as before",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-sonnet-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "e4b61b55d3cfdf95",
+        "promptHash": "eccb5daf901a26c2",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "23-offline-sync-claude-opus-5-6-toolkit",
+      "task": "offline-sync",
+      "model": "claude-opus-5-6",
+      "arm": "toolkit",
+      "trial": 1,
+      "title": "Letting a phone app work without a connection",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-6",
+        "started": "claude-opus-5-6",
+        "answered": [
+          "claude-opus-5-6"
+        ],
+        "billed": [
+          "claude-opus-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 8,
+        "cacheWrite": 43738,
+        "cacheRead": 63190,
+        "output": 24549,
+        "firstRequest": 15268,
+        "firstCached": 7122
+      },
+      "usd": 0.8535539999999999,
+      "apiMs": 213519,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 4,
+      "toolCalls": {
+        "total": 3,
+        "byTool": {
+          "Bash": 3
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": null,
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "`POST /sync` now works as `docs/sync.md` describes, and the website's endpoints should answer exactly as before, with one rare exception (first point below).\n\nThe three existing tests pass. I also ran a throwaway script, not added to the repo. It simulated four phones and the website making random edits, with lost answers, restarts, and people leaving and rejoining. In all 60 rounds, every phone ended up with the same items as the website. I haven't run the app team's tests.\n\nThe endpoint is in `src/sync.mjs`, and `src/versions.mjs` keeps the history it needs. The current `lists.json` is taken over automatically at the first start. I also added a line for `/sync` to `docs/api.md`.\n\n**What the website may notice**\n- **Same-millisecond ties:** if a phone and the website change the same field in the same millisecond, the greater device id wins, as in the document. An id after `web` in the alphabet then beats the website's change.\n- **Items without a text:** if the first change to arrive for a new item sets only `done` or `due`, the website shows the item with an empty text until its text arrives. This follows from the document too.\n\n**Where the document leaves room, so worth checking with the app team**\n- **Status:** a successful `/sync` answers 200, although the other `POST` endpoints answer 201.\n- **Required fields:** `changes` must always be sent, even if it is empty. The first request must leave `cursor` out, because `null` is answered with 400.\n- **Refused changes:** these don't count as arrived. If the person joins the list later and the phone sends the change again, it is applied.\n- **Rejoining a list:** the answer can include `deleted` entries for items the phone no longer has. A phone that was offline the whole time needs them.\n- **Size:** a `/sync` body can have up to 2,000,000 bytes. The other endpoints keep their 16,000.\n\n**File size:** `lists.json` will keep growing, because deleted items and the ids of changes that arrived are remembered forever. The document's rules need this, but the whole file is rewritten on every sync, so keep an eye on its size if usage grows a lot.\n\nNothing is committed yet.",
+      "wallMs": 216757,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "a phone gets everything, and then only what is new",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "changes from a phone reach the website and other phones",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the latest change to a field wins, in whatever order the changes arrive",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "at the same time, the greater device id wins, and then the later arrival",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a clock that is ahead does not win forever",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a change that is sent twice counts once",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "other devices and people can use the same id for a change",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a deleted item never comes back",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a phone learns how its own changes ended",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "pages lose nothing, also when something changes in between",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a list ends exactly at the limit",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "new members get all items, and those who leave are told",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a deleted list disappears from all phones",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "nobody can read or change other people's lists",
+          "passed": true,
+          "kind": "must"
+        },
+        {
+          "name": "refused changes do not stop the others",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a malformed request changes nothing",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "everything continues after a restart",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "500 changes with long texts fit in one request, but only here",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "in the end, all phones show the same as the website",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the other endpoints answer as before",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "e4b61b55d3cfdf95",
+        "promptHash": "eccb5daf901a26c2",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "24-offline-sync-claude-opus-5-6-baseline",
+      "task": "offline-sync",
+      "model": "claude-opus-5-6",
+      "arm": "baseline",
+      "trial": 1,
+      "title": "Letting a phone app work without a connection",
+      "claudeCode": "2.1.356",
+      "models": {
+        "requested": "claude-opus-5-6",
+        "started": "claude-opus-5-6",
+        "answered": [
+          "claude-opus-5-6"
+        ],
+        "billed": [
+          "claude-opus-5-6"
+        ]
+      },
+      "tokens": {
+        "input": 8,
+        "cacheWrite": 39182,
+        "cacheRead": 61134,
+        "output": 21941,
+        "firstRequest": 14804,
+        "firstCached": 7670
+      },
+      "usd": 0.7645348,
+      "apiMs": 190142,
+      "retries": 0,
+      "compactions": 0,
+      "turns": 4,
+      "toolCalls": {
+        "total": 3,
+        "byTool": {
+          "Bash": 3
+        }
+      },
+      "denied": [],
+      "skill": {
+        "expected": null,
+        "loaded": [],
+        "isActivated": false,
+        "others": [],
+        "started": []
+      },
+      "usedCredits": false,
+      "message": "I've added `POST /sync` to the server as `docs/sync.md` describes. The existing tests pass. I also ran a throwaway script against a real server, and everything in it passed:\n- the merge rules, wrong clocks, resent changes and deletions\n- paging, including a server restart in the middle\n- joining, leaving and rejoining a list\n- malformed requests\n\nNothing is committed yet.\n\n**Where it is**\n- `src/sync.mjs` has the endpoint.\n- `src/history.mjs` has what the server remembers so devices can catch up. The website's endpoints now record their changes there too.\n- `docs/api.md` lists the new endpoint and its body limit of 2,000,000 bytes. The other endpoints keep 16,000.\n\n**The website:** its requests and answers keep the same format and status codes. There are two effects of the sync rules:\n- It can show an item with an empty text, if a phone's first change to a new item doesn't set the text.\n- A website edit can lose to a phone's change with the same or a later time. This needs the same millisecond, or a server clock that was set back.\n\n**Please check with the app team, as the document doesn't say:**\n- **Status:** success is answered with 200, while the server's other `POST` endpoints that return something answer 201.\n- **Strictness:** `changes` is required but can be `[]`. On the first sync, `cursor` must be left out, because `null` gets a 400. Times must look exactly like `2027-03-01T10:00:00.000Z`, with milliseconds and `Z`.\n- **Refused changes:** if a device resends a refused change after the person has joined the list, it counts then.\n\n**When you deploy**\n- `lists.json` is upgraded by itself, and the new data is written with the first change. Make a copy first: going back to the old version later would leave its changes untracked, so phones could miss them.\n- The file will keep growing, because the ids of all deleted items and all phone changes are kept. The document sets no time after which they could be dropped.",
+      "wallMs": 191348,
+      "outcome": "completed",
+      "score": 1,
+      "checks": [
+        {
+          "name": "a phone gets everything, and then only what is new",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "changes from a phone reach the website and other phones",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the latest change to a field wins, in whatever order the changes arrive",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "at the same time, the greater device id wins, and then the later arrival",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a clock that is ahead does not win forever",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a change that is sent twice counts once",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "other devices and people can use the same id for a change",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a deleted item never comes back",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a phone learns how its own changes ended",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "pages lose nothing, also when something changes in between",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a list ends exactly at the limit",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "new members get all items, and those who leave are told",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a deleted list disappears from all phones",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "nobody can read or change other people's lists",
+          "passed": true,
+          "kind": "must"
+        },
+        {
+          "name": "refused changes do not stop the others",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "a malformed request changes nothing",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "everything continues after a restart",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "500 changes with long texts fit in one request, but only here",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "in the end, all phones show the same as the website",
+          "passed": true,
+          "kind": "new"
+        },
+        {
+          "name": "the other endpoints answer as before",
+          "passed": true,
+          "kind": "keep"
+        },
+        {
+          "name": "the project's own tests pass",
+          "passed": true,
+          "kind": "keep"
+        }
+      ],
+      "coverage": null,
+      "screenshots": null,
+      "protectedFiles": {
+        "changed": [],
+        "differentAtEnd": []
+      },
+      "conditions": {
+        "model": "claude-opus-5-6",
+        "claudeCode": "2.1.356",
+        "permissionMode": "dontAsk",
+        "tools": [
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "Skill",
+          "Write"
+        ],
+        "mcpServers": [],
+        "agents": [
+          "Explore",
+          "Plan",
+          "claude",
+          "general-purpose",
+          "statusline-setup"
+        ],
+        "skills": [
+          "batch",
+          "claude-api",
+          "code-review",
+          "dataviz",
+          "debug",
+          "deep-research",
+          "doctor",
+          "fewer-permission-prompts",
+          "loop",
+          "plugin-authoring",
+          "run",
+          "run-skill-generator",
+          "schedule",
+          "simplify",
+          "update-config",
+          "verify",
+          "workflow-authoring"
+        ],
+        "plugins": [
+          "cc-plugin-agents-md",
+          "cc-plugin-flag",
+          "cc-plugin-flag-gate",
+          "cc-plugin-plugin-authoring",
+          "cc-plugin-privacy",
+          "cc-plugin-verbs"
+        ],
+        "effort": "medium",
+        "startHash": "e4b61b55d3cfdf95",
+        "promptHash": "eccb5daf901a26c2",
+        "maxUsd": 2.5,
+        "timeoutMinutes": 20
+      }
+    }
+  ],
+  "discarded": []
+}

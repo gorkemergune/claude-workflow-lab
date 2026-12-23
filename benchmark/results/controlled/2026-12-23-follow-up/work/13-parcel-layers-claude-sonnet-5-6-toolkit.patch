@@ -1,0 +1,506 @@
+diff --git a/src/adapters/file-outbox.mjs b/src/adapters/file-outbox.mjs
+new file mode 100644
+index 0000000..a5dba82
+--- /dev/null
++++ b/src/adapters/file-outbox.mjs
+@@ -0,0 +1,11 @@
++import { appendFileSync, mkdirSync } from 'node:fs'
++import path from 'node:path'
++
++export function createFileOutbox(folder) {
++  return {
++    async add(messages) {
++      mkdirSync(folder, { recursive: true })
++      appendFileSync(path.join(folder, 'outbox.jsonl'), messages.map((message) => `${JSON.stringify(message)}\n`).join(''))
++    },
++  }
++}
+diff --git a/src/adapters/file-storage.mjs b/src/adapters/file-storage.mjs
+new file mode 100644
+index 0000000..caa3538
+--- /dev/null
++++ b/src/adapters/file-storage.mjs
+@@ -0,0 +1,15 @@
++import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
++import path from 'node:path'
++
++export function createFileStorage(folder) {
++  const file = path.join(folder, 'parcels.json')
++  return {
++    async load() {
++      return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
++    },
++    async save(parcels) {
++      mkdirSync(folder, { recursive: true })
++      writeFileSync(file, JSON.stringify(parcels, null, 1))
++    },
++  }
++}
+diff --git a/src/cli.mjs b/src/cli.mjs
+index 743bb7d..13cb821 100644
+--- a/src/cli.mjs
++++ b/src/cli.mjs
+@@ -1,11 +1,12 @@
+-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+-import path from 'node:path'
+ import { fileURLToPath } from 'node:url'
+ import { parseArgs } from 'node:util'
+-
+-const HOUR = 60 * 60 * 1000
+-const STEPS = ['registered', 'hub', 'van', 'delivered']
+-const NAMES = { registered: 'Registered', hub: 'At the hub', van: 'Out for delivery', delivered: 'Delivered', missed: 'Nobody at home', returned: 'Sent back' }
++import { createFileOutbox } from './adapters/file-outbox.mjs'
++import { createFileStorage } from './adapters/file-storage.mjs'
++import { TrackerError } from './domain/errors.mjs'
++import { day, kilos, timeOfDay } from './domain/format.mjs'
++import { invalidWeightText } from './domain/prices.mjs'
++import { NAMES } from './domain/status.mjs'
++import { createTracker } from './tracker.mjs'
+ 
+ let values, positionals
+ try {
+@@ -28,126 +29,63 @@ if (Number.isNaN(now.getTime())) {
+   process.exit(2)
+ }
+ 
+-const file = path.join(folder, 'parcels.json')
+-const parcels = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
+-function save() {
+-  mkdirSync(folder, { recursive: true })
+-  writeFileSync(file, JSON.stringify(parcels, null, 1))
+-}
+-function send(parcel, text) {
+-  const messages = []
+-  if (parcel.email) messages.push({ by: 'email', to: parcel.email, subject: `Parcel ${parcel.id}`, text })
+-  // Text messages cost money, so they are short and only for what matters.
+-  if (parcel.phone && ['van', 'missed', 'returned'].includes(parcel.status)) messages.push({ by: 'sms', to: parcel.phone.replace(/[^+\d]/g, ''), text: text.length > 70 ? `${text.slice(0, 67)}...` : text })
+-  for (const message of messages) appendFileSync(path.join(folder, 'outbox.jsonl'), `${JSON.stringify({ at: now.toISOString(), ...message })}\n`)
+-  return messages.length
+-}
++const tracker = createTracker({ storage: createFileStorage(folder), outbox: createFileOutbox(folder), clock: () => now })
++
+ function fail(message, code = 1) {
+   console.error(message)
+   process.exit(code)
+ }
+-const firstName = (name) => name.trim().split(/\s+/)[0]
+-const day = (time) => new Date(time).toISOString().slice(0, 10)
+-const clock = (time) => new Date(time).toISOString().slice(11, 16)
+-const kilos = (grams) => (grams < 1000 ? `${grams} g` : `${(grams / 1000).toFixed(1)} kg`)
+-const priceOf = (grams) => (grams <= 1000 ? 390 : grams <= 5000 ? 590 : grams <= 10000 ? 890 : 890 + Math.ceil((grams - 10000) / 5000) * 300)
+-
+-// Sundays don't count.
+-function addWorkingDays(time, count) {
+-  const date = new Date(time)
+-  while (count > 0) {
+-    date.setUTCDate(date.getUTCDate() + 1)
+-    if (date.getUTCDay() !== 0) count--
+-  }
+-  return date
+-}
+-function promisedDay(parcel) {
+-  const hub = parcel.scans.findLast(({ place }) => place === 'hub')
+-  if (!hub) return addWorkingDays(parcel.registeredAt, 3)
+-  // What reaches the hub in the afternoon goes out a day later.
+-  return addWorkingDays(hub.at, new Date(hub.at).getUTCHours() >= 14 ? 2 : 1)
+-}
+ 
+-switch (command) {
+-  case 'register': {
+-    if (!id || !values.to) fail('Usage: register <id> --to <name> [--email <address>] [--phone <number>] [--weight <grams>]', 2)
+-    if (parcels[id]) fail(`Parcel ${id} already exists`)
+-    const weight = Number(values.weight ?? 1000)
+-    if (!Number.isInteger(weight) || weight <= 0 || weight > 31500) fail(`A parcel can't weigh ${values.weight} g`)
+-    parcels[id] = { id, to: values.to, email: values.email, phone: values.phone, weight, price: priceOf(weight), status: 'registered', attempts: 0, registeredAt: now.toISOString(), scans: [] }
+-    save()
+-    send(parcels[id], `Hello ${firstName(values.to)}, your parcel ${id} was registered. We expect to deliver it on ${day(promisedDay(parcels[id]))}.`)
+-    console.log(`Registered ${id}: ${kilos(weight)}, ${(priceOf(weight) / 100).toFixed(2)}`)
+-    break
+-  }
+-  case 'scan': {
+-    const parcel = parcels[id]
+-    if (!parcel) fail(`There is no parcel ${id}`)
+-    if (!Object.hasOwn(NAMES, place ?? '') || place === 'registered') fail(`Unknown place ${place}. Use hub, van, delivered, missed, or returned`, 2)
+-    if (['delivered', 'returned'].includes(parcel.status)) fail(`Parcel ${id} was already ${parcel.status}`)
+-    const last = parcel.scans.at(-1)
+-    // Some scanners send everything twice.
+-    if (last?.place === place && now - new Date(last.at) < 10 * 60 * 1000) {
+-      console.log(`${id}: ${NAMES[place]} (repeated)`)
++async function run() {
++  switch (command) {
++    case 'register': {
++      if (!id || !values.to) fail('Usage: register <id> --to <name> [--email <address>] [--phone <number>] [--weight <grams>]', 2)
++      const weight = values.weight === undefined ? undefined : Number(values.weight)
++      const parcel = await tracker.register({ id, to: values.to, email: values.email, phone: values.phone, weight })
++      console.log(`Registered ${id}: ${kilos(parcel.weight)}, ${(parcel.price / 100).toFixed(2)}`)
++      break
++    }
++    case 'scan': {
++      const { parcel, isRepeated, messages } = await tracker.scan({ id, place, note: values.note })
++      if (isRepeated) console.log(`${id}: ${NAMES[place]} (repeated)`)
++      else console.log(`${id}: ${NAMES[parcel.status]}${messages ? `, ${messages} message${messages > 1 ? 's' : ''}` : ''}`)
+       break
+     }
+-    if (last && now < new Date(last.at)) fail(`Parcel ${id} was scanned later than that already`)
+-    if (place === 'missed' && parcel.status !== 'van') fail(`Parcel ${id} isn't on a van`)
+-    parcel.scans.push({ place, at: now.toISOString(), ...(values.note ? { note: values.note } : {}) })
+-    parcel.status = place
+-    let text
+-    if (place === 'missed') {
+-      parcel.attempts++
+-      if (parcel.attempts >= 3) {
+-        parcel.status = 'returned'
+-        parcel.scans.push({ place: 'returned', at: now.toISOString() })
+-        text = `We couldn't deliver your parcel ${id} three times and are sending it back.`
+-      } else text = `Sorry, we missed you. We'll bring your parcel ${id} again on ${day(addWorkingDays(now, 1))}.`
++    case 'show': {
++      const { parcel, promised } = await tracker.show(id)
++      if (values.json) {
++        console.log(JSON.stringify({ ...parcel, promised }))
++        break
++      }
++      console.log(`${id} for ${parcel.to} (${kilos(parcel.weight)})`)
++      console.log(`  ${day(parcel.registeredAt)} ${timeOfDay(parcel.registeredAt)}  Registered`)
++      for (const { place, at, note } of parcel.scans) console.log(`  ${day(at)} ${timeOfDay(at)}  ${NAMES[place]}${note ? ` - ${note}` : ''}`)
++      if (promised) console.log(`  Expected on ${promised}`)
++      break
+     }
+-    if (place === 'hub') text = parcel.scans.filter((scan) => scan.place === 'hub').length > 1 ? null : `Your parcel ${id} is at the hub. We expect to deliver it on ${day(promisedDay(parcel))}.`
+-    if (place === 'van') text = `Your parcel ${id} is on its way and arrives today${now.getUTCHours() < 12 ? '' : ' or tomorrow'}.`
+-    if (place === 'delivered') text = `Your parcel ${id} was delivered at ${clock(now)}${values.note ? ` (${values.note})` : ''}.`
+-    if (place === 'returned') text = `Your parcel ${id} is on its way back to the shop.`
+-    save()
+-    const count = text ? send(parcel, text) : 0
+-    console.log(`${id}: ${NAMES[parcel.status]}${count ? `, ${count} message${count > 1 ? 's' : ''}` : ''}`)
+-    break
+-  }
+-  case 'show': {
+-    const parcel = parcels[id]
+-    if (!parcel) fail(`There is no parcel ${id}`)
+-    if (values.json) {
+-      console.log(JSON.stringify({ ...parcel, promised: ['delivered', 'returned'].includes(parcel.status) ? null : day(promisedDay(parcel)) }))
++    case 'list': {
++      const wanted = await tracker.list({ status: values.status })
++      if (values.json) console.log(JSON.stringify(wanted.map(({ id, status }) => ({ id, status }))))
++      else if (!wanted.length) console.log('No parcels')
++      else for (const parcel of wanted) console.log(`${parcel.id.padEnd(10)} ${NAMES[parcel.status].padEnd(18)} ${parcel.to}`)
+       break
+     }
+-    console.log(`${id} for ${parcel.to} (${kilos(parcel.weight)})`)
+-    console.log(`  ${day(parcel.registeredAt)} ${clock(parcel.registeredAt)}  Registered`)
+-    for (const { place, at, note } of parcel.scans) console.log(`  ${day(at)} ${clock(at)}  ${NAMES[place]}${note ? ` - ${note}` : ''}`)
+-    if (!['delivered', 'returned'].includes(parcel.status)) console.log(`  Expected on ${day(promisedDay(parcel))}`)
+-    break
+-  }
+-  case 'list': {
+-    const isWaiting = ({ status }) => !['delivered', 'returned'].includes(status)
+-    const wanted = Object.values(parcels).filter((parcel) => !values.status || (values.status === 'waiting' ? isWaiting(parcel) : parcel.status === values.status))
+-    wanted.sort((a, b) => STEPS.indexOf(a.status) - STEPS.indexOf(b.status) || a.registeredAt.localeCompare(b.registeredAt))
+-    if (values.json) console.log(JSON.stringify(wanted.map(({ id, status }) => ({ id, status }))))
+-    else if (!wanted.length) console.log('No parcels')
+-    else for (const parcel of wanted) console.log(`${parcel.id.padEnd(10)} ${NAMES[parcel.status].padEnd(18)} ${parcel.to}`)
+-    break
+-  }
+-  case 'overdue': {
+-    const late = Object.values(parcels).filter((parcel) => !['delivered', 'returned'].includes(parcel.status) && day(now) > day(promisedDay(parcel)))
+-    for (const parcel of late) {
+-      const days = Math.floor((new Date(day(now)) - new Date(day(promisedDay(parcel)))) / (24 * HOUR))
+-      console.log(`${parcel.id.padEnd(10)} ${days} day${days === 1 ? '' : 's'} late, ${NAMES[parcel.status].toLowerCase()}`)
+-      if (parcel.apologizedAt) continue
+-      parcel.apologizedAt = now.toISOString()
+-      send(parcel, `Your parcel ${parcel.id} is late. We're sorry, and we're looking for it.`)
++    case 'overdue': {
++      const late = await tracker.overdue()
++      for (const { parcel, days } of late) console.log(`${parcel.id.padEnd(10)} ${days} day${days === 1 ? '' : 's'} late, ${NAMES[parcel.status].toLowerCase()}`)
++      process.exitCode = late.length ? 3 : 0
++      break
+     }
+-    if (late.length) save()
+-    process.exitCode = late.length ? 3 : 0
+-    break
++    default:
++      fail('Usage: node src/cli.mjs <register|scan|show|list|overdue> [<id>] [<place>]', 2)
+   }
+-  default:
+-    fail('Usage: node src/cli.mjs <register|scan|show|list|overdue> [<id>] [<place>]', 2)
++}
++
++try {
++  await run()
++} catch (error) {
++  if (!(error instanceof TrackerError)) throw error
++  // The command repeats the weight as it was typed, not as a number.
++  if (error.code === 'INVALID_WEIGHT') fail(invalidWeightText(values.weight))
++  fail(error.message, error.code === 'UNKNOWN_PLACE' ? 2 : 1)
+ }
+diff --git a/src/domain/days.mjs b/src/domain/days.mjs
+new file mode 100644
+index 0000000..dc9dc09
+--- /dev/null
++++ b/src/domain/days.mjs
+@@ -0,0 +1,22 @@
++import { day } from './format.mjs'
++
++const HOUR = 60 * 60 * 1000
++
++// Sundays don't count.
++export function addWorkingDays(time, count) {
++  const date = new Date(time)
++  while (count > 0) {
++    date.setUTCDate(date.getUTCDate() + 1)
++    if (date.getUTCDay() !== 0) count--
++  }
++  return date
++}
++
++export function promisedDay(parcel) {
++  const hub = parcel.scans.findLast(({ place }) => place === 'hub')
++  if (!hub) return addWorkingDays(parcel.registeredAt, 3)
++  // What reaches the hub in the afternoon goes out a day later.
++  return addWorkingDays(hub.at, new Date(hub.at).getUTCHours() >= 14 ? 2 : 1)
++}
++
++export const daysLate = (parcel, now) => Math.floor((new Date(day(now)) - new Date(day(promisedDay(parcel)))) / (24 * HOUR))
+diff --git a/src/domain/errors.mjs b/src/domain/errors.mjs
+new file mode 100644
+index 0000000..c25a87a
+--- /dev/null
++++ b/src/domain/errors.mjs
+@@ -0,0 +1,6 @@
++export class TrackerError extends Error {
++  constructor(code, message) {
++    super(message)
++    this.code = code
++  }
++}
+diff --git a/src/domain/format.mjs b/src/domain/format.mjs
+new file mode 100644
+index 0000000..09d4158
+--- /dev/null
++++ b/src/domain/format.mjs
+@@ -0,0 +1,3 @@
++export const day = (time) => new Date(time).toISOString().slice(0, 10)
++export const timeOfDay = (time) => new Date(time).toISOString().slice(11, 16)
++export const kilos = (grams) => (grams < 1000 ? `${grams} g` : `${(grams / 1000).toFixed(1)} kg`)
+diff --git a/src/domain/messages.mjs b/src/domain/messages.mjs
+new file mode 100644
+index 0000000..f6159ef
+--- /dev/null
++++ b/src/domain/messages.mjs
+@@ -0,0 +1,10 @@
++export function messagesFor(parcel, text, now) {
++  const at = now.toISOString()
++  const messages = []
++  if (parcel.email) messages.push({ at, by: 'email', to: parcel.email, subject: `Parcel ${parcel.id}`, text })
++  // Text messages cost money, so they are short and only for what matters.
++  if (parcel.phone && ['van', 'missed', 'returned'].includes(parcel.status)) {
++    messages.push({ at, by: 'sms', to: parcel.phone.replace(/[^+\d]/g, ''), text: text.length > 70 ? `${text.slice(0, 67)}...` : text })
++  }
++  return messages
++}
+diff --git a/src/domain/parcels.mjs b/src/domain/parcels.mjs
+new file mode 100644
+index 0000000..203d2a4
+--- /dev/null
++++ b/src/domain/parcels.mjs
+@@ -0,0 +1,59 @@
++import { daysLate, promisedDay } from './days.mjs'
++import { TrackerError } from './errors.mjs'
++import { day } from './format.mjs'
++import { messagesFor } from './messages.mjs'
++import { checkWeight, priceOf } from './prices.mjs'
++import { isFinished, NAMES } from './status.mjs'
++import { lateText, registeredText, scanText } from './texts.mjs'
++
++// These functions change the parcels they are given and return the messages to send.
++
++export function findParcel(parcels, id) {
++  const parcel = parcels[id]
++  if (!Object.hasOwn(parcels, id ?? '') || !parcel) throw new TrackerError('UNKNOWN_PARCEL', `There is no parcel ${id}`)
++  return parcel
++}
++
++export function registerParcel(parcels, { id, to, email, phone, weight }, now) {
++  if (parcels[id]) throw new TrackerError('EXISTS', `Parcel ${id} already exists`)
++  const grams = weight ?? 1000
++  checkWeight(grams)
++  const contact = { ...(email === undefined ? {} : { email }), ...(phone === undefined ? {} : { phone }) }
++  const parcel = { id, to, ...contact, weight: grams, price: priceOf(grams), status: 'registered', attempts: 0, registeredAt: now.toISOString(), scans: [] }
++  parcels[id] = parcel
++  return { parcel, messages: messagesFor(parcel, registeredText(parcel), now) }
++}
++
++export function scanParcel(parcels, { id, place, note }, now) {
++  const parcel = findParcel(parcels, id)
++  if (!Object.hasOwn(NAMES, place ?? '') || place === 'registered') {
++    throw new TrackerError('UNKNOWN_PLACE', `Unknown place ${place}. Use hub, van, delivered, missed, or returned`)
++  }
++  if (isFinished(parcel)) throw new TrackerError('FINISHED', `Parcel ${id} was already ${parcel.status}`)
++  const last = parcel.scans.at(-1)
++  // Some scanners send everything twice.
++  if (last?.place === place && now - new Date(last.at) < 10 * 60 * 1000) return { parcel, isRepeated: true, messages: [] }
++  if (last && now < new Date(last.at)) throw new TrackerError('TOO_EARLY', `Parcel ${id} was scanned later than that already`)
++  if (place === 'missed' && parcel.status !== 'van') throw new TrackerError('NOT_ON_VAN', `Parcel ${id} isn't on a van`)
++  parcel.scans.push({ place, at: now.toISOString(), ...(note ? { note } : {}) })
++  parcel.status = place
++  if (place === 'missed' && ++parcel.attempts >= 3) {
++    parcel.status = 'returned'
++    parcel.scans.push({ place: 'returned', at: now.toISOString() })
++  }
++  const text = scanText(parcel, { place, note }, now)
++  return { parcel, isRepeated: false, messages: text ? messagesFor(parcel, text, now) : [] }
++}
++
++export const promisedFor = (parcel) => (isFinished(parcel) ? null : day(promisedDay(parcel)))
++
++export function apologizeForLate(parcels, now) {
++  const late = Object.values(parcels).filter((parcel) => !isFinished(parcel) && day(now) > day(promisedDay(parcel)))
++  const messages = []
++  for (const parcel of late) {
++    if (parcel.apologizedAt) continue
++    parcel.apologizedAt = now.toISOString()
++    messages.push(...messagesFor(parcel, lateText(parcel), now))
++  }
++  return { late: late.map((parcel) => ({ parcel, days: daysLate(parcel, now) })), messages }
++}
+diff --git a/src/domain/prices.mjs b/src/domain/prices.mjs
+new file mode 100644
+index 0000000..c49c2e7
+--- /dev/null
++++ b/src/domain/prices.mjs
+@@ -0,0 +1,9 @@
++import { TrackerError } from './errors.mjs'
++
++export const invalidWeightText = (weight) => `A parcel can't weigh ${weight} g`
++
++export function checkWeight(weight) {
++  if (!Number.isInteger(weight) || weight <= 0 || weight > 31500) throw new TrackerError('INVALID_WEIGHT', invalidWeightText(weight))
++}
++
++export const priceOf = (grams) => (grams <= 1000 ? 390 : grams <= 5000 ? 590 : grams <= 10000 ? 890 : 890 + Math.ceil((grams - 10000) / 5000) * 300)
+diff --git a/src/domain/status.mjs b/src/domain/status.mjs
+new file mode 100644
+index 0000000..4a6f20f
+--- /dev/null
++++ b/src/domain/status.mjs
+@@ -0,0 +1,12 @@
++const STEPS = ['registered', 'hub', 'van', 'delivered']
++
++export const NAMES = { registered: 'Registered', hub: 'At the hub', van: 'Out for delivery', delivered: 'Delivered', missed: 'Nobody at home', returned: 'Sent back' }
++
++export const isFinished = ({ status }) => ['delivered', 'returned'].includes(status)
++
++const matches = (parcel, status) => !status || (status === 'waiting' ? !isFinished(parcel) : parcel.status === status)
++
++export function selectParcels(parcels, status) {
++  const wanted = Object.values(parcels).filter((parcel) => matches(parcel, status))
++  return wanted.sort((a, b) => STEPS.indexOf(a.status) - STEPS.indexOf(b.status) || a.registeredAt.localeCompare(b.registeredAt))
++}
+diff --git a/src/domain/texts.mjs b/src/domain/texts.mjs
+new file mode 100644
+index 0000000..f5bf2c8
+--- /dev/null
++++ b/src/domain/texts.mjs
+@@ -0,0 +1,24 @@
++import { addWorkingDays, promisedDay } from './days.mjs'
++import { day, timeOfDay } from './format.mjs'
++
++const firstName = (name) => name.trim().split(/\s+/)[0]
++
++export const registeredText = (parcel) => `Hello ${firstName(parcel.to)}, your parcel ${parcel.id} was registered. We expect to deliver it on ${day(promisedDay(parcel))}.`
++
++export const lateText = (parcel) => `Your parcel ${parcel.id} is late. We're sorry, and we're looking for it.`
++
++// The text for a scan that was just added to the parcel, or null if there is nothing to say.
++export function scanText(parcel, { place, note }, now) {
++  const { id } = parcel
++  if (place === 'missed') {
++    if (parcel.status === 'returned') return `We couldn't deliver your parcel ${id} three times and are sending it back.`
++    return `Sorry, we missed you. We'll bring your parcel ${id} again on ${day(addWorkingDays(now, 1))}.`
++  }
++  if (place === 'hub') {
++    if (parcel.scans.filter((scan) => scan.place === 'hub').length > 1) return null
++    return `Your parcel ${id} is at the hub. We expect to deliver it on ${day(promisedDay(parcel))}.`
++  }
++  if (place === 'van') return `Your parcel ${id} is on its way and arrives today${now.getUTCHours() < 12 ? '' : ' or tomorrow'}.`
++  if (place === 'delivered') return `Your parcel ${id} was delivered at ${timeOfDay(now)}${note ? ` (${note})` : ''}.`
++  return `Your parcel ${id} is on its way back to the shop.`
++}
+diff --git a/src/tracker.mjs b/src/tracker.mjs
+new file mode 100644
+index 0000000..8bfe8fe
+--- /dev/null
++++ b/src/tracker.mjs
+@@ -0,0 +1,72 @@
++import { apologizeForLate, findParcel, promisedFor, registerParcel, scanParcel } from './domain/parcels.mjs'
++import { selectParcels } from './domain/status.mjs'
++
++export function createTracker({ storage, outbox, clock }) {
++  let previous = Promise.resolve()
++
++  // Calls run one after the other, in the order in which they were made.
++  function inTurn(task) {
++    const result = previous.then(task)
++    previous = result.catch(() => {})
++    return result
++  }
++
++  // Works on copies, so neither the storage nor the caller shares objects with the other.
++  const load = async () => structuredClone(await storage.load())
++
++  async function send(messages) {
++    if (messages.length) await outbox.add(messages)
++  }
++
++  // The time of a call is the time it was made, not the time its turn comes.
++  const time = () => new Date(clock().getTime())
++
++  return {
++    async register({ id, to, email, phone, weight }) {
++      const now = time()
++      return inTurn(async () => {
++        const parcels = await load()
++        const { parcel, messages } = registerParcel(parcels, { id, to, email, phone, weight }, now)
++        const result = structuredClone(parcel)
++        await storage.save(parcels)
++        await send(messages)
++        return result
++      })
++    },
++
++    async scan({ id, place, note }) {
++      const now = time()
++      return inTurn(async () => {
++        const parcels = await load()
++        const { parcel, isRepeated, messages } = scanParcel(parcels, { id, place, note }, now)
++        const result = { parcel: structuredClone(parcel), isRepeated, messages: messages.length }
++        if (!isRepeated) await storage.save(parcels)
++        await send(messages)
++        return result
++      })
++    },
++
++    async show(id) {
++      return inTurn(async () => {
++        const parcel = findParcel(await load(), id)
++        return { parcel, promised: promisedFor(parcel) }
++      })
++    },
++
++    async list({ status } = {}) {
++      return inTurn(async () => selectParcels(await load(), status))
++    },
++
++    async overdue() {
++      const now = time()
++      return inTurn(async () => {
++        const parcels = await load()
++        const { late, messages } = apologizeForLate(parcels, now)
++        const result = structuredClone(late)
++        if (late.length) await storage.save(parcels)
++        await send(messages)
++        return result
++      })
++    },
++  }
++}

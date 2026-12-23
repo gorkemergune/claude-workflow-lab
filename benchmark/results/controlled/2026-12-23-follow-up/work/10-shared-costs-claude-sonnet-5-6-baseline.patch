@@ -1,0 +1,263 @@
+diff --git a/src/settlement.mjs b/src/settlement.mjs
+index b62cd71..23c83ef 100644
+--- a/src/settlement.mjs
++++ b/src/settlement.mjs
+@@ -1,4 +1,199 @@
++import { addDays, daysInMonth, isLeapYear } from './dates.mjs'
++
+ // See docs/settlement.md.
++// Nothing may be rounded before the end, so all shares are calculated with BigInt fractions.
++
++// The table of the heating units per month, times 3 so that all numbers are whole.
++const HEATING = [510, 450, 390, 240, 120, 40, 40, 40, 90, 240, 360, 480]
++// Divisible by every length of a month, so that the part of a single day is whole, too.
++const MONTH_LCM = 377580 // the least common multiple of 28, 29, 30 and 31
++
++const sum = (values) => values.reduce((a, b) => a + b, 0n)
++const gcd = (a, b) => (b === 0n ? a : gcd(b, a % b))
++const lcm = (a, b) => (a / gcd(a, b)) * b
++
++const later = (a, b) => (a > b ? a : b)
++const earlier = (a, b) => (a < b ? a : b)
++
++function daysBetween(from, to) {
++  const days = []
++  for (let day = from; day <= to; day = addDays(day, 1)) days.push(day)
++  return days
++}
++
++// The entry of a list such as `persons` or `advances` which applies at a date or month.
++const applying = (entries, at) =>
++  entries.filter((entry) => entry.from <= at).sort((a, b) => (a.from < b.from ? -1 : 1)).at(-1)
++
++const dayWeight = (day) => {
++  const month = Number(day.slice(5, 7))
++  return BigInt((HEATING[month - 1] * MONTH_LCM) / daysInMonth(Number(day.slice(0, 4)), month))
++}
++
++// The consumption of every flat on every day. All values are multiplied by the same factor,
++// which keeps them whole and does not change any share.
++function dailyConsumption(meters, year) {
++  const readings = Object.entries(meters).flatMap(([flat, list]) => {
++    const sorted = [...list].sort((a, b) => (a.date < b.date ? -1 : 1))
++    if (sorted.at(-1)?.date !== `${year}-12-31`) throw new Error(`Flat ${flat} has no reading on ${year}-12-31`)
++    return sorted.map(({ date, units }, i) => {
++      const days = daysBetween(i === 0 ? `${year}-01-01` : addDays(sorted[i - 1].date, 1), date)
++      return { flat, units: BigInt(units), days, weight: sum(days.map(dayWeight)) }
++    })
++  })
++  const factor = readings.reduce((result, { weight }) => lcm(result, weight), 1n)
++  const consumption = new Map()
++  for (const { flat, units, days, weight } of readings) {
++    if (!consumption.has(flat)) consumption.set(flat, new Map())
++    for (const day of days) consumption.get(flat).set(day, units * dayWeight(day) * (factor / weight))
++  }
++  return consumption
++}
++
++// Divides the cents in proportion to the parts `numerators[i] / denominator`, which add up to 1.
++function divide(cents, numerators, denominator) {
++  const exact = numerators.map((numerator) => BigInt(cents) * numerator)
++  // % can be negative for a credit, the rest of a share rounded down never is.
++  const rests = exact.map((value) => ((value % denominator) + denominator) % denominator)
++  const shares = exact.map((value, i) => (value - rests[i]) / denominator)
++  const missing = Number(BigInt(cents) - sum(shares))
++  // The sort is stable, so of two equal rests the earlier one stays first.
++  const order = shares.map((_, i) => i).sort((a, b) => (rests[a] > rests[b] ? -1 : rests[a] < rests[b] ? 1 : 0))
++  for (const i of order.slice(0, missing)) shares[i] += 1n
++  return shares.map(Number)
++}
++
++// The exact share of every occupant in one cost, then rounded to cents.
++function divideCost(cost, occupants, tenantCount, consumption, year) {
++  const from = later(cost.from ?? `${year}-01-01`, `${year}-01-01`)
++  const to = earlier(cost.to ?? `${year}-12-31`, `${year}-12-31`)
++  const days = daysBetween(from, to)
++
++  // Adds up `value(occupant, day)` for the days of the cost which each occupant has.
++  // The first `tenantCount` occupants are tenants. The rest are the empty flats, which are
++  // added up to the landlord's part before anything is rounded.
++  const measure = (value) => {
++    const values = occupants.map((occupant) => {
++      if (cost.flats && !cost.flats.includes(occupant.flat.id)) return 0n
++      return sum(days.filter((day) => occupant.has(day)).map((day) => value(occupant, day)))
++    })
++    return [...values.slice(0, tenantCount), sum(values.slice(tenantCount))]
++  }
++
++  const area = ({ flat }) => BigInt(Math.round(flat.area * 100))
++  const measures = {
++    flat: () => measure(() => 1n),
++    area: () => measure(area),
++    person: () => measure((occupant, day) => BigInt(occupant.persons(day))),
++    heating: () => measure(area),
++  }
++  if (!Object.hasOwn(measures, cost.by)) throw new Error(`${cost.name}: unknown way to divide: ${cost.by}`)
++  const parts = measures[cost.by]()
++  const whole = sum(parts)
++  if (whole === 0n) throw new Error(`${cost.name}: there is nothing to divide it by in ${year}`)
++  if (cost.by !== 'heating') return divide(cost.cents, parts, whole)
++
++  const used = measure(({ flat }, day) => {
++    const units = consumption.get(flat.id)?.get(day)
++    if (units === undefined) throw new Error(`${cost.name}: flat ${flat.id} has no meter readings`)
++    return units
++  })
++  const allUsed = sum(used)
++  if (allUsed === 0n) throw new Error(`${cost.name}: no consumption was counted from ${from} to ${to}`)
++  // 30% like the area and 70% by consumption, over one denominator.
++  return divide(cost.cents, parts.map((part, i) => 3n * part * allUsed + 7n * used[i] * whole), 10n * whole * allUsed)
++}
++
++function advanceFor(advances, month) {
++  const advance = applying(advances, month)
++  if (!advance) throw new Error(`There is no advance for ${month}`)
++  return advance.cents
++}
++
++function advancesPaid({ advances }, from, to) {
++  const year = Number(from.slice(0, 4))
++  let paid = 0
++  for (let month = Number(from.slice(5, 7)); month <= Number(to.slice(5, 7)); month++) {
++    const key = `${year}-${String(month).padStart(2, '0')}`
++    const length = daysInMonth(year, month)
++    const days = daysBetween(later(from, `${key}-01`), earlier(to, `${key}-${length}`)).length
++    const cents = advanceFor(advances, key)
++    // Half a cent is rounded up. For a full month this is just the amount.
++    paid += Math.floor((2 * cents * days + length) / (2 * length))
++  }
++  return paid
++}
++
++function newAdvance(tenancy, total, days, year) {
++  const end = `${year}-12-31`
++  if (tenancy.to !== null && tenancy.to < end) return null
++  if (days < 90) return advanceFor(tenancy.advances, `${year}-12`)
++  const yearDays = isLeapYear(year) ? 366 : 365
++  // total × yearDays ÷ days ÷ 12, rounded up to whole euros. Math.ceil is exact for whole numbers of this size.
++  return Math.ceil((total * yearDays) / (days * 12 * 100)) * 100
++}
++
+ export function createSettlement(building, year) {
+-  throw new Error('Not implemented yet')
++  const data = building.years[year]
++  if (!data) throw new Error(`There are no costs for ${year}`)
++  const start = `${year}-01-01`
++  const end = `${year}-12-31`
++
++  const tenants = building.flats.flatMap((flat) =>
++    flat.tenancies
++      .filter((tenancy) => tenancy.from <= end && (tenancy.to === null || tenancy.to >= start))
++      .sort((a, b) => (a.from < b.from ? -1 : 1))
++      .map((tenancy) => {
++        const from = later(tenancy.from, start)
++        const to = earlier(tenancy.to ?? end, end)
++        return {
++          flat,
++          tenancy,
++          from,
++          to,
++          has: (day) => day >= from && day <= to,
++          persons: (day) => applying(tenancy.persons, day).count,
++        }
++      }),
++  )
++  tenants.forEach((tenant, i) => {
++    const before = tenants[i - 1]
++    if (before?.flat === tenant.flat && before.to >= tenant.from) {
++      throw new Error(`Flat ${tenant.flat.id} has two tenancies on ${tenant.from}`)
++    }
++  })
++  // The landlord has each flat on its empty days, and is one party for all of them.
++  const vacancies = building.flats.map((flat) => ({
++    flat,
++    has: (day) => !tenants.some((tenant) => tenant.flat === flat && tenant.has(day)),
++    persons: () => 1,
++  }))
++  const occupants = [...tenants, ...vacancies]
++  const consumption = dailyConsumption(data.meters ?? {}, year)
++
++  // For every cost: the share of every tenant, followed by the share of the landlord.
++  const divided = data.costs.map((cost) => divideCost(cost, occupants, tenants.length, consumption, year))
++  const sharesOf = (i) => data.costs.map((cost, c) => ({ name: cost.name, cents: divided[c][i] }))
++  const totalOf = (shares) => shares.reduce((total, { cents }) => total + cents, 0)
++
++  const parties = tenants.map(({ flat, tenancy, from, to }, i) => {
++    const days = daysBetween(from, to).length
++    const shares = sharesOf(i)
++    const total = totalOf(shares)
++    const advances = advancesPaid(tenancy, from, to)
++    return {
++      flat: flat.id,
++      tenant: tenancy.tenant,
++      from,
++      to,
++      days,
++      shares,
++      total,
++      advances,
++      balance: total - advances,
++      newAdvance: newAdvance(tenancy, total, days, year),
++    }
++  })
++  const shares = sharesOf(tenants.length)
++  return { year, parties, landlord: { shares, total: totalOf(shares) } }
+ }
+diff --git a/test/settlement.test.mjs b/test/settlement.test.mjs
+new file mode 100644
+index 0000000..97c0f7e
+--- /dev/null
++++ b/test/settlement.test.mjs
+@@ -0,0 +1,52 @@
++import assert from 'node:assert/strict'
++import { readFileSync } from 'node:fs'
++import { test } from 'node:test'
++import { createSettlement } from '../src/settlement.mjs'
++
++const building = JSON.parse(readFileSync(new URL('../data/building.json', import.meta.url), 'utf8'))
++const tenancy = (tenant, from, to = null) => ({
++  tenant, from, to, persons: [{ from, count: 1 }], advances: [{ from: from.slice(0, 7), cents: 1000 }],
++})
++const house = (year, flats, costs, meters = {}) => ({
++  flats: flats.map((tenancies, i) => ({ id: String(i + 1), area: 50, tenancies })),
++  years: { [year]: { costs, meters } },
++})
++
++test('the shares of every cost of 2027 add up to the cost', () => {
++  const { parties, landlord } = createSettlement(building, 2027)
++  building.years[2027].costs.forEach((cost, i) => {
++    const shared = [...parties, landlord].reduce((total, party) => total + party.shares[i].cents, 0)
++    assert.equal(shared, cost.cents, cost.name)
++  })
++})
++
++test('missing cents go to the earlier party first and to the landlord last', () => {
++  const flats = [[tenancy('A', '2027-01-01')], [tenancy('B', '2027-01-01')], []]
++  const { parties, landlord } = createSettlement(house(2027, flats, [{ name: 'x', cents: 101, by: 'flat' }]), 2027)
++  assert.deepEqual([...parties, landlord].map((party) => party.total), [34, 34, 33])
++})
++
++test('counts 366 days in a leap year and rounds half a cent of an advance up', () => {
++  const flats = [[tenancy('A', '2028-01-01')], [{ ...tenancy('B', '2028-02-15'), advances: [{ from: '2028-02', cents: 29 }] }]]
++  const { parties } = createSettlement(house(2028, flats, [{ name: 'x', cents: 68700, by: 'flat' }]), 2028)
++  assert.deepEqual(parties.map((party) => party.days), [366, 321])
++  assert.equal(parties[1].advances, 15 + 29 * 10) // 29 × 15 ÷ 29 = 15, then 10 full months
++})
++
++test('spreads the consumption of a reading with the table', () => {
++  // January has 170 and February 150 of the table, so 320 units are 170 and 150.
++  const flats = [[tenancy('A', '2027-01-01', '2027-01-31'), tenancy('B', '2027-02-01', '2027-02-28')]]
++  const costs = [{ name: 'Heating', cents: 100000, by: 'heating', to: '2027-02-28' }]
++  const meters = { 1: [{ date: '2027-02-28', units: 320 }, { date: '2027-12-31', units: 5 }] }
++  const { parties } = createSettlement(house(2027, flats, costs, meters), 2027)
++  // 30% by days (31 and 28 of 59) and 70% by consumption (17 and 15 of 32)
++  assert.deepEqual(parties.map((party) => party.total), [52950, 47050])
++})
++
++test('stops at data which would give a wrong letter', () => {
++  const costs = [{ name: 'x', cents: 100, by: 'flat' }]
++  const overlap = [[tenancy('A', '2027-01-01', '2027-03-01'), tenancy('B', '2027-03-01')]]
++  assert.throws(() => createSettlement(house(2027, overlap, costs), 2027), /two tenancies/)
++  const meters = { 1: [{ date: '2027-06-30', units: 1 }] }
++  assert.throws(() => createSettlement(house(2027, [[]], costs, meters), 2027), /no reading/)
++})

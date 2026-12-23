@@ -8,7 +8,7 @@ The skills have run with real models only in a [24-run pilot](docs/BENCHMARK.md#
 
 ### Added
 
-- A [follow-up to the pilot](docs/FOLLOW_UP.md) with six harder tasks, two of which fit none of our skills. It is rehearsed and not approved to run
+- A [follow-up to the pilot](docs/FOLLOW_UP.md) with six harder tasks, two of which fit none of our skills. All 24 runs scored 1.00, so these tasks were too easy as well
 - Separate sections on the results page for each set of controlled runs
 - Results of the 24-run pilot, with a table of every run and a chart of the cost
 - Skills that Claude can start: `visual-polish`, `test-strength`, `root-cause`, and `math-check`

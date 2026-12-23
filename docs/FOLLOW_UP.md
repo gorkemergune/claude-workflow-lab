@@ -1,6 +1,35 @@
 # Follow-up to the pilot
 
-**Status: approved by the maintainer on 2026-12-23, with a limit of $19.90 in estimated cost.** Everything on this page was written before the first run. The method, isolation, and measurements are those of the [controlled track](BENCHMARK.md).
+**Status: finished on 2026-12-23.** The maintainer had approved it with a limit of $19.90 in estimated cost. Everything below [What it showed](#what-it-showed) was written before the first run. The method, isolation, and measurements are those of the [controlled track](BENCHMARK.md).
+
+## What it showed
+
+[Every run](RESULTS.md#controlled-follow-up-every-run) · [Data](../benchmark/results/controlled/2026-12-23-follow-up/results.json)
+
+**The set has a ceiling effect again.** All 24 runs scored 1.00, so plain Claude Code solved 6 of 6 tasks on both models. By [rule 3](#rules), these tasks can't show a benefit. The difficulty expected below was wrong.
+
+**Supported by statistics:** nothing. There is no evidence that the toolkit improves results, or that it does no harm.
+
+**Only observed in these runs:**
+
+| | Opus 5.6 | Sonnet 5.6 |
+| :- | -: | -: |
+| Solved completely, A / B | 6 of 6 / 6 of 6 | 6 of 6 / 6 of 6 |
+| Expected skill loaded | 3 of 4 | 3 of 4 |
+| A skill loaded in a control | 0 of 2 | 0 of 2 |
+| Fitting tasks, B divided by A: cost, time, output | 1.14, 1.13, 1.14 | 1.02, 1.20, 0.99 |
+| Controls, B divided by A: cost, time, output | 1.06, 1.09, 1.08 | 0.85, 1.18, 0.85 |
+
+The ratios are geometric means of 4 or 2 pairs, with costs as if the cache had been empty. Single pairs range from 0.56 to 2.50 for time, so none of them shows real overhead or savings.
+
+- **`math-check` never loaded** in its 2 sessions. `root-cause` loaded in 4 of 4, and `test-strength` in 2 of 2.
+- **Overhead before any work:** the first request was 112 to 464 tokens longer with the toolkit.
+- **The largest time difference,** 728 and 291 seconds for `parcel-layers` on Sonnet 5.6, came mostly from comparisons that the sessions wrote and ran themselves. The time spent on the API was 87 and 96 seconds.
+- **Cost:** $10.44 as recorded, and 61 minutes. No run failed, was repeated, or was billed as extra usage.
+
+**Checked afterwards:** all 24 runs got the same scores when they were graded again from the saved work. No line of the hidden checks appears in what the sessions saw.
+
+**A mistake in the setup:** three runs are marked as changing a protected file. They updated `docs/events.md` or `README.md`, which no request had forbidden. Those files shouldn't have been on the list. No score depends on it.
 
 ## Why the pilot can't be read
 

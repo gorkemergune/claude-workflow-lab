@@ -1,0 +1,409 @@
+diff --git a/docs/api.md b/docs/api.md
+index 823ab5f..c5fbc1c 100644
+--- a/docs/api.md
++++ b/docs/api.md
+@@ -1,6 +1,6 @@
+ # Endpoints
+ 
+-Every request needs `Authorization: Bearer <token>`. Bodies and answers are JSON. A body can have up to 16,000 bytes, and a longer one is answered with 413. After an error, the answer is `{ "error": "…" }`.
++Every request needs `Authorization: Bearer <token>`. Bodies and answers are JSON. A body can have up to 16,000 bytes, or 2,000,000 for `/sync`, and a longer one is answered with 413. After an error, the answer is `{ "error": "…" }`.
+ 
+ | Request | What it does |
+ | :- | :- |
+@@ -13,5 +13,6 @@ Every request needs `Authorization: Bearer <token>`. Bodies and answers are JSON
+ | `POST /lists/<list>/items` | Adds an item from `{ text, done, due }`. Only `text` is needed |
+ | `PATCH /lists/<list>/items/<item>` | Changes the given fields |
+ | `DELETE /lists/<list>/items/<item>` | Deletes an item |
++| `POST /sync` | Exchanges changes with the phone app, as described in [sync.md](sync.md) |
+ 
+ An item has a `text` with 1 to 200 characters, `done`, which is `true` or `false`, and `due`, which is a day such as `2027-03-01` or `null`. A list that you can't see answers like one that doesn't exist.
+diff --git a/src/app.mjs b/src/app.mjs
+index da610b6..367bbb0 100644
+--- a/src/app.mjs
++++ b/src/app.mjs
+@@ -2,11 +2,13 @@ import { createServer } from 'node:http'
+ import { HttpError } from './errors.mjs'
+ import * as lists from './lists.mjs'
+ import { openStore } from './store.mjs'
++import { sync } from './sync.mjs'
+ 
+ const MOST_BYTES = 16_000
++const MOST_BYTES_SYNC = 2_000_000
+ 
+-// Each handler gets { data, user, body } and the parts of the path. What it returns is the
+-// answer. Without one, the answer is 204.
++// Each handler gets { data, user, body, now } and the parts of the path. What it returns is the
++// answer. Without one, the answer is 204. The options are "status" and "mostBytes".
+ const routes = [
+   ['GET', '/lists', ({ data, user }) => lists.listsOf(data, user)],
+   ['POST', '/lists', ({ data, user, body }) => lists.addList(data, user, body)],
+@@ -14,10 +16,11 @@ const routes = [
+   ['POST', '/lists/:list/members', ({ data, user, body }, list) => lists.addMember(data, user, list, body)],
+   ['DELETE', '/lists/:list/members/:name', ({ data, user }, list, name) => lists.removeMember(data, user, list, name)],
+   ['GET', '/lists/:list/items', ({ data, user }, list) => lists.itemsOf(data, user, list)],
+-  ['POST', '/lists/:list/items', ({ data, user, body }, list) => lists.addItem(data, user, list, body)],
+-  ['PATCH', '/lists/:list/items/:item', ({ data, user, body }, list, item) => lists.changeItem(data, user, list, item, body)],
++  ['POST', '/lists/:list/items', ({ data, user, body, now }, list) => lists.addItem(data, user, list, body, now)],
++  ['PATCH', '/lists/:list/items/:item', ({ data, user, body, now }, list, item) => lists.changeItem(data, user, list, item, body, now)],
+   ['DELETE', '/lists/:list/items/:item', ({ data, user }, list, item) => lists.removeItem(data, user, list, item)],
+-].map(([method, path, handle]) => ({ method, pattern: new RegExp(`^${path.replace(/:\w+/g, '([^/]+)')}$`), handle }))
++  ['POST', '/sync', ({ data, user, body, now }) => sync(data, user, body, now), { status: 200, mostBytes: MOST_BYTES_SYNC }],
++].map(([method, path, handle, options]) => ({ method, pattern: new RegExp(`^${path.replace(/:\w+/g, '([^/]+)')}$`), handle, ...options }))
+ 
+ // "clock" returns the current time in milliseconds.
+ export function createApp({ file, clock = Date.now }) {
+@@ -31,16 +34,16 @@ export function createApp({ file, clock = Date.now }) {
+     const matching = routes.filter(({ pattern }) => pattern.test(pathname))
+     const route = matching.find(({ method }) => method === request.method)
+     if (!route) throw matching.length ? new HttpError(405, 'This is not possible here') : new HttpError(404, 'There is nothing here')
+-    const body = ['POST', 'PATCH'].includes(request.method) ? await readBody(request) : undefined
++    const body = ['POST', 'PATCH'].includes(request.method) ? await readBody(request, route.mostBytes) : undefined
+     const result = route.handle({ data: store.data, user, body, now: clock() }, ...route.pattern.exec(pathname).slice(1).map(decodeURIComponent))
+     if (request.method !== 'GET') store.save()
+-    return result
++    return { result, status: result === undefined ? 204 : route.status ?? (request.method === 'POST' ? 201 : 200) }
+   }
+ 
+   return createServer(async (request, response) => {
+     try {
+-      const result = await answer(request)
+-      send(response, result === undefined ? 204 : request.method === 'POST' ? 201 : 200, result)
++      const { status, result } = await answer(request)
++      send(response, status, result)
+     } catch (error) {
+       if (!(error instanceof HttpError)) console.error(error)
+       send(response, error.status ?? 500, { error: error instanceof HttpError ? error.message : 'Something went wrong' })
+@@ -48,12 +51,12 @@ export function createApp({ file, clock = Date.now }) {
+   })
+ }
+ 
+-async function readBody(request) {
++async function readBody(request, mostBytes = MOST_BYTES) {
+   const parts = []
+   let size = 0
+   for await (const part of request) {
+     size += part.length
+-    if (size > MOST_BYTES) throw new HttpError(413, 'This is too long')
++    if (size > mostBytes) throw new HttpError(413, 'This is too long')
+     parts.push(part)
+   }
+   try {
+diff --git a/src/history.mjs b/src/history.mjs
+new file mode 100644
+index 0000000..9f99200
+--- /dev/null
++++ b/src/history.mjs
+@@ -0,0 +1,74 @@
++// What the server remembers so that devices can catch up. In the file, this is:
++//
++// data.seq       Counts up with every change that devices need to hear about.
++// data.access    For each person and list: { user, list, first, joined, left }, where the last three
++//                are the seq of the first joining, the latest joining, and, if they are out, the leaving.
++// data.devices   { user, device, seen }, with the ids of all changes that have arrived from the device.
++// list.deleted   { id, seq } for each deleted item.
++// item.seq       The seq of its latest change. No two items, deleted or not, have the same.
++// item.stamps    For each field that was set: { at, device } of the change that won.
++
++const canSee = (list, user) => list.owner === user || list.members.includes(user)
++
++// Adds what is missing, for files from before there was /sync and for changes made by hand.
++export function prepare(data) {
++  data.seq ??= 0
++  data.access ??= []
++  data.devices ??= []
++  trackAccess(data)
++  for (const list of data.lists) {
++    list.deleted ??= []
++    for (const item of list.items) {
++      item.seq ??= ++data.seq
++      item.stamps ??= {}
++    }
++  }
++}
++
++// Must be called whenever a list or its members have changed.
++export function trackAccess(data) {
++  for (const list of data.lists) {
++    for (const user of [list.owner, ...list.members]) {
++      const access = data.access.find((each) => each.list === list.id && each.user === user)
++      if (!access) {
++        const seq = ++data.seq
++        data.access.push({ user, list: list.id, first: seq, joined: seq })
++      } else if (access.left) {
++        access.joined = ++data.seq
++        delete access.left
++      }
++    }
++  }
++  for (const access of data.access) {
++    if (!access.left && !data.lists.some((list) => list.id === access.list && canSee(list, access.user))) access.left = ++data.seq
++  }
++}
++
++// Sets those of the fields that have no later change, and creates the item if the list never had it.
++export function setFields(data, list, id, fields, { at, device }) {
++  if (list.deleted.some((each) => each.id === id)) return undefined
++  let item = list.items.find((each) => each.id === id)
++  let changed = false
++  if (!item) {
++    item = { id, text: '', done: false, due: null, stamps: {} }
++    list.items.push(item)
++    changed = true
++  }
++  for (const [field, value] of Object.entries(fields)) {
++    const last = item.stamps[field]
++    if (last && (at < last.at || (at === last.at && device < last.device))) continue
++    item.stamps[field] = { at, device }
++    if (item[field] !== value) changed = true
++    item[field] = value
++  }
++  if (changed) item.seq = ++data.seq
++  return item
++}
++
++// This also works for an item that the list doesn't have yet, which then can't be created anymore.
++export function deleteItem(data, list, id) {
++  if (list.deleted.some((each) => each.id === id)) return
++  const index = list.items.findIndex((each) => each.id === id)
++  if (index !== -1) list.items.splice(index, 1)
++  list.deleted.push({ id, seq: ++data.seq })
++}
+diff --git a/src/lists.mjs b/src/lists.mjs
+index 66dbc4b..95ec35c 100644
+--- a/src/lists.mjs
++++ b/src/lists.mjs
+@@ -1,5 +1,6 @@
+ import { randomUUID } from 'node:crypto'
+ import { HttpError } from './errors.mjs'
++import { deleteItem, setFields, trackAccess } from './history.mjs'
+ 
+ const canSee = (list, user) => list.owner === user || list.members.includes(user)
+ 
+@@ -7,8 +8,12 @@ export function listsOf(data, user) {
+   return data.lists.filter((list) => canSee(list, user)).map(({ id, name, owner, members }) => ({ id, name, owner, members }))
+ }
+ 
++export function visibleList(data, user, id) {
++  return data.lists.find((each) => each.id === id && canSee(each, user))
++}
++
+ export function findList(data, user, id) {
+-  const list = data.lists.find((each) => each.id === id && canSee(each, user))
++  const list = visibleList(data, user, id)
+   if (!list) throw new HttpError(404, 'There is no such list')
+   return list
+ }
+@@ -21,20 +26,23 @@ function findOwnList(data, user, id) {
+ 
+ export function addList(data, user, { name }) {
+   if (typeof name !== 'string' || !name.trim() || name.trim().length > 80) throw new HttpError(400, 'A list needs a name with 1 to 80 characters')
+-  const list = { id: randomUUID(), name: name.trim(), owner: user, members: [], items: [] }
++  const list = { id: randomUUID(), name: name.trim(), owner: user, members: [], items: [], deleted: [] }
+   data.lists.push(list)
++  trackAccess(data)
+   return { id: list.id, name: list.name, owner: user, members: [] }
+ }
+ 
+ export function removeList(data, user, id) {
+   const list = findOwnList(data, user, id)
+   data.lists.splice(data.lists.indexOf(list), 1)
++  trackAccess(data)
+ }
+ 
+ export function addMember(data, user, id, { name }) {
+   const list = findOwnList(data, user, id)
+   if (!data.users.some((each) => each.name === name)) throw new HttpError(400, `There is nobody called ${name}`)
+   if (!canSee(list, name)) list.members.push(name)
++  trackAccess(data)
+   return { members: list.members }
+ }
+ 
+@@ -43,9 +51,10 @@ export function removeMember(data, user, id, name) {
+   if (list.owner !== user && name !== user) throw new HttpError(403, 'Only the owner can do this')
+   if (!list.members.includes(name)) throw new HttpError(404, `${name} isn't a member`)
+   list.members.splice(list.members.indexOf(name), 1)
++  trackAccess(data)
+ }
+ 
+-function readFields(body) {
++export function readFields(body) {
+   const fields = {}
+   if (body.text !== undefined) {
+     if (typeof body.text !== 'string' || !body.text.trim() || body.text.trim().length > 200) throw new HttpError(400, 'A text needs 1 to 200 characters')
+@@ -69,17 +78,18 @@ function isDay(text) {
+   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text)
+ }
+ 
++// What the website gets, without what is only there for /sync.
++const showItem = ({ id, text, done, due }) => ({ id, text, done, due })
++
+ export function itemsOf(data, user, id) {
+-  return findList(data, user, id).items
++  return findList(data, user, id).items.map(showItem)
+ }
+ 
+-export function addItem(data, user, id, body) {
++export function addItem(data, user, id, body, now) {
+   const list = findList(data, user, id)
+   const fields = readFields(body)
+   if (!fields.text) throw new HttpError(400, 'An item needs a text')
+-  const item = { id: randomUUID(), text: fields.text, done: fields.done ?? false, due: fields.due ?? null }
+-  list.items.push(item)
+-  return item
++  return showItem(setFields(data, list, randomUUID(), fields, { at: now, device: 'web' }))
+ }
+ 
+ function findItem(list, id) {
+@@ -88,11 +98,14 @@ function findItem(list, id) {
+   return item
+ }
+ 
+-export function changeItem(data, user, id, itemId, body) {
+-  return Object.assign(findItem(findList(data, user, id), itemId), readFields(body))
++export function changeItem(data, user, id, itemId, body, now) {
++  const list = findList(data, user, id)
++  findItem(list, itemId)
++  return showItem(setFields(data, list, itemId, readFields(body), { at: now, device: 'web' }))
+ }
+ 
+ export function removeItem(data, user, id, itemId) {
+   const list = findList(data, user, id)
+-  list.items.splice(list.items.indexOf(findItem(list, itemId)), 1)
++  findItem(list, itemId)
++  deleteItem(data, list, itemId)
+ }
+diff --git a/src/store.mjs b/src/store.mjs
+index 23a0002..81695a3 100644
+--- a/src/store.mjs
++++ b/src/store.mjs
+@@ -1,7 +1,9 @@
+ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
++import { prepare } from './history.mjs'
+ 
+ export function openStore(file) {
+   const data = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { users: [], lists: [] }
++  prepare(data)
+   return {
+     data,
+     save() {
+diff --git a/src/sync.mjs b/src/sync.mjs
+new file mode 100644
+index 0000000..a50c952
+--- /dev/null
++++ b/src/sync.mjs
+@@ -0,0 +1,115 @@
++import { HttpError } from './errors.mjs'
++import { deleteItem, setFields } from './history.mjs'
++import { readFields, visibleList } from './lists.mjs'
++
++const MOST_CHANGES = 500
++const MOST_ENTRIES = 100
++
++export function sync(data, user, body, now) {
++  // Everything is checked before anything is changed.
++  const { device, limit = MOST_ENTRIES } = body
++  if (!isId(device)) throw new HttpError(400, 'device must be an id')
++  if (!Number.isInteger(limit) || limit < 1 || limit > MOST_ENTRIES) throw new HttpError(400, `limit must be from 1 to ${MOST_ENTRIES}`)
++  if (!Array.isArray(body.changes) || body.changes.length > MOST_CHANGES) throw new HttpError(400, `changes must be an array with at most ${MOST_CHANGES} changes`)
++  const cursor = readCursor(data, body.cursor)
++  const changes = body.changes.map(readChange)
++
++  const { refused, named } = applyChanges(data, user, device, changes, now)
++  return { ...collect(data, user, cursor, named, limit), refused }
++}
++
++const isId = (value) => typeof value === 'string' && /^[a-z0-9-]{1,40}$/.test(value)
++const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
++
++function readChange(change) {
++  if (!isObject(change)) throw new HttpError(400, 'A change must be an object')
++  const { id, list, item } = change
++  if (!isId(id) || !isId(item)) throw new HttpError(400, 'A change needs an id and the id of an item')
++  if (typeof list !== 'string') throw new HttpError(400, 'A change needs the id of a list')
++  const at = typeof change.at === 'string' ? Date.parse(change.at) : NaN
++  if (Number.isNaN(at) || new Date(at).toISOString() !== change.at) throw new HttpError(400, 'at must be a time such as 2027-03-01T10:00:00.000Z')
++  if (('set' in change) === ('delete' in change)) throw new HttpError(400, 'A change needs either set or delete')
++  if ('delete' in change) {
++    if (change.delete !== true) throw new HttpError(400, 'delete must be true')
++    return { id, list, item, at }
++  }
++  if (!isObject(change.set)) throw new HttpError(400, 'set must be an object')
++  return { id, list, item, at, fields: readFields(change.set) }
++}
++
++// "named" has the seq of each item that an accepted change is about.
++function applyChanges(data, user, device, changes, now) {
++  let known = data.devices.find((each) => each.user === user && each.device === device)
++  if (!known) data.devices.push((known = { user, device, seen: [] }))
++  const seen = new Set(known.seen)
++  const refused = []
++  const accepted = []
++  for (const { id, list: listId, item, at, fields } of changes) {
++    const list = visibleList(data, user, listId)
++    if (!list) {
++      // This isn't remembered as seen, so that it is refused again if the device gets no answer.
++      refused.push({ id, reason: 'NO_ACCESS' })
++      continue
++    }
++    accepted.push({ list, item })
++    // Comparing the times isn't enough to recognize a repeated change: a time in the future would
++    // count as a later one now, and of two changes with the same time, the first would win.
++    if (seen.has(id)) continue
++    seen.add(id)
++    known.seen.push(id)
++    if (fields) setFields(data, list, item, fields, { at: Math.min(at, now), device })
++    else deleteItem(data, list, item)
++  }
++  const named = accepted.map(({ list, item }) => [...list.items, ...list.deleted].find((each) => each.id === item)?.seq)
++  return { refused, named: named.filter((seq) => seq !== undefined) }
++}
++
++// All entries for a person have a position [major, minor], and a device has got everything up to
++// the one in its cursor. An item is at [its seq, 0], but if it is older than the person's joining,
++// it is at [seq of the joining, its seq], so that it comes after what the devices already have.
++//
++// A cursor also has the data.seq from when the device started without one, because it can't know
++// anything that was gone by then, and the seqs of named items that didn't fit into the answer. If
++// such an item changes, it gets a new seq, and comes because of its new position.
++function readCursor(data, text) {
++  if (text === undefined) return { major: 0, minor: 0, start: data.seq, waiting: [] }
++  const numbers = typeof text === 'string' ? text.split('.').map(Number) : []
++  const [major, minor, start, ...waiting] = numbers
++  const valid = numbers.length >= 3 && numbers.every((each) => Number.isSafeInteger(each) && each >= 0 && each <= data.seq)
++  if (!valid || minor > major || numbers.join('.') !== text) throw new HttpError(400, 'This is not a cursor')
++  return { major, minor, start, waiting }
++}
++
++function collect(data, user, { major, minor, start, waiting }, named, limit) {
++  const wanted = new Set([...waiting, ...named])
++  const extra = []
++  const fresh = []
++  const isAfter = (position) => position[0] > major || (position[0] === major && position[1] > minor)
++
++  for (const { user: person, list: listId, first, joined, left } of data.access) {
++    if (person !== user) continue
++    const list = visibleList(data, user, listId)
++    if (!list) {
++      if (left > start && isAfter([left, 0])) fresh.push({ position: [left, 0], entry: { list: listId, removed: true } })
++      continue
++    }
++    const add = (seq, entry, isKnowable = true) => {
++      const position = seq > joined ? [seq, 0] : [joined, seq]
++      if (isKnowable && isAfter(position)) fresh.push({ position, entry })
++      else if (wanted.has(seq)) extra.push({ seq, entry })
++    }
++    for (const { id, text, done, due, seq } of list.items) add(seq, { list: listId, item: id, text, done, due })
++    for (const { id, seq } of list.deleted) add(seq, { list: listId, item: id, deleted: true }, seq > start && seq > first)
++  }
++
++  fresh.sort((a, b) => a.position[0] - b.position[0] || a.position[1] - b.position[1])
++  const sentExtra = extra.slice(0, limit)
++  const sentFresh = fresh.slice(0, limit - sentExtra.length)
++  const hasMore = sentExtra.length + sentFresh.length < extra.length + fresh.length
++  const position = hasMore ? (sentFresh.at(-1)?.position ?? [major, minor]) : [data.seq, data.seq]
++  return {
++    cursor: [...position, start, ...extra.slice(limit).map(({ seq }) => seq)].join('.'),
++    hasMore,
++    changes: [...sentExtra, ...sentFresh].map(({ entry }) => entry),
++  }
++}

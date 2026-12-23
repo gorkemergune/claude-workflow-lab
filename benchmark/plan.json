@@ -49,7 +49,7 @@
         "offline-sync": { "turns": 22, "tokensPerTurn": 1800, "output": 18000 }
       }
     },
-    "approvedToRun": true
+    "approvedToRun": false
   },
   "full": {
     "skills": ["visual-polish", "test-strength", "root-cause", "math-check"],
