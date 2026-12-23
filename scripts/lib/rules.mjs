@@ -3,6 +3,7 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
+import { skillVersion } from '../../benchmark/lib/conditions.mjs'
 import { checkCommunity } from './community.mjs'
 import { parseFrontmatter } from './frontmatter.mjs'
 import * as limits from './limits.mjs'
@@ -16,6 +17,8 @@ export function checkRepository(root) {
   return [
     ...checkMarketplace(root),
     ...checkPlugins(root),
+    ...checkSkillVersions(root),
+    ...checkLoadingTest(root),
     ...checkLinks(root),
     ...checkPrivateData(root),
     ...checkDependencies(root),
@@ -146,6 +149,55 @@ export function checkSkill(root, folder, name) {
   return { problems, discoveryTokens: startedByUser ? 0 : limits.estimateTokens(`${name}: ${data.description ?? ''}`) }
 }
 
+// Published results belong to exact skills. Changes to them are developed as a release
+// candidate outside the plugin, which holds only the skills that differ.
+export function checkSkillVersions(root) {
+  const file = 'benchmark/skill-versions.json'
+  const { data, problems } = readJson(root, file)
+  if (!data || !readJson(root, `plugins/${data.plugin}/.claude-plugin/plugin.json`).data) return problems
+  const { version, changed } = skillVersion(root)
+  for (const name of changed) {
+    problems.push({ file: `plugins/${data.plugin}/skills/${name}`, message: `differs from version ${version}, which has published results. Put changes in skill-candidates/, or give the plugin a new version` })
+  }
+
+  const own = `plugins/${data.plugin}/skills`
+  for (const candidate of folders(root, 'skill-candidates')) {
+    const base = `skill-candidates/${candidate}`
+    const skills = folders(root, `${base}/skills`)
+    if (!/^\d+\.\d+\.\d+-rc\.\d+$/.test(candidate)) problems.push({ file: base, message: 'needs a name like 1.2.3-rc.1' })
+    if (!existsSync(path.join(root, base, 'README.md'))) problems.push({ file: base, message: 'needs a README.md' })
+    let tokens = 0
+    for (const name of new Set([...folders(root, own), ...skills])) {
+      const isNew = skills.includes(name)
+      const result = checkSkill(root, `${isNew ? base : 'plugins/' + data.plugin}/skills/${name}`, name)
+      if (isNew) problems.push(...result.problems)
+      tokens += result.discoveryTokens
+    }
+    if (skills.length && tokens > limits.DISCOVERY_TOKENS) problems.push({ file: `${base}/skills`, message: `together with the other skills, names and descriptions use about ${tokens} tokens; the limit is ${limits.DISCOVERY_TOKENS}` })
+  }
+  return problems
+}
+
+// The loading test can say something about a description only if nobody tuned it with these
+// requests, so they must not be among the practice prompts.
+export function checkLoadingTest(root) {
+  const file = 'benchmark/loading-test.json'
+  const { data, problems } = readJson(root, file)
+  if (!data) return problems
+  const report = (message) => problems.push({ file, message })
+  const { data: practice } = readJson(root, 'benchmark/loading-prompts.json')
+  const known = new Set(Object.values(practice?.skills ?? {}).flatMap(({ load = [], skip = [] }) => [...load, ...skip]))
+  if (!folders(root, 'skill-candidates').includes(data.candidate)) report(`has the candidate ${data.candidate}, which doesn't exist`)
+  if (typeof data.approvedToRun !== 'boolean') report('needs "approvedToRun"')
+  const skills = folders(root, 'plugins').flatMap((plugin) => folders(root, `plugins/${plugin}/skills`))
+  for (const [name, { skill, expect, prompt }] of Object.entries(data.cases)) {
+    if (!skills.includes(skill) || !['load', 'skip'].includes(expect) || !prompt) report(`${name} needs a "skill", a "prompt", and "expect" with load or skip`)
+    else if (prompt.toLowerCase().includes(skill)) report(`${name} names the skill`)
+    if (known.has(prompt)) report(`${name} is a practice prompt`)
+  }
+  return problems
+}
+
 export function checkLinks(root) {
   const problems = []
   for (const { file } of walk(root)) {
@@ -264,8 +316,18 @@ export function checkBenchmarkPlan(root) {
     expect([...everywhere].sort().join() === folders(root, 'benchmark/tasks').sort().join(), 'should use every folder in benchmark/tasks exactly once')
 
     const long = folders(root, 'benchmark/long-horizon')
-    expect([...longHorizon.tasks].sort().join() === long.sort().join(), 'longHorizon.tasks should name every folder in benchmark/long-horizon')
+    const phases = longHorizon.phases.map(({ task }) => task)
+    expect([...phases].sort().join() === long.sort().join(), 'longHorizon.phases should name every folder in benchmark/long-horizon')
+    expect(longHorizon.phases.every(({ approvedToRun }) => typeof approvedToRun === 'boolean'), 'needs "approvedToRun" for every long-horizon phase')
     expect(longHorizon.arms.includes('baseline'), 'longHorizon.arms needs the baseline')
+    expect(Object.hasOwn(readJson(root, 'benchmark/skill-versions.json').data?.evaluated ?? {}, longHorizon.skillVersion), 'longHorizon.skillVersion should be an evaluated version')
+    expect(longHorizon.models.every((id) => ids.includes(id)), 'has a long-horizon model that is not in the list of models')
+    const longRuns = phases.length * longHorizon.models.length * longHorizon.arms.length
+    expect(longHorizon.runs === longRuns, `longHorizon.runs should be ${longRuns}`)
+    for (const id of phases) {
+      const { stages = [] } = readJson(root, `benchmark/long-horizon/${id}/task.json`).data ?? {}
+      expect(longHorizon.estimate.sizes[id]?.length === stages.length, `needs an estimate for every stage of ${id}`)
+    }
 
     // Compatibility tasks run only with the toolkit, because they test the skills.
     const paired = full.skills.length * full.tasksPerSkill * full.trials + full.unrelated.tasks * full.unrelated.trials

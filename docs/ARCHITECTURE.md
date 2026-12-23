@@ -32,12 +32,13 @@ claude-workflow-lab/
 ├── plugins/workflow-lab/
 │   ├── .claude-plugin/plugin.json
 │   ├── README.md
-│   ├── skills/<name>/SKILL.md
-│   └── evals/                      * loading tests for `claude plugin eval`
+│   └── skills/<name>/SKILL.md
 ├── benchmark/
 │   ├── plan.json                   # models, arms, run counts, and approvals
 │   ├── third-party.json            # fixed versions of other authors' skills
 │   ├── loading-prompts.json        # practice requests for each automatic skill
+│   ├── loading-test.json, .mjs     # prepares the loading test of a release candidate
+│   ├── skill-versions.json         # hashes of the skills behind the published results
 │   ├── run.mjs                     # controlled track
 │   ├── long-horizon.mjs            # long-horizon track
 │   ├── community.mjs               # community track, for contributors
@@ -45,6 +46,7 @@ claude-workflow-lab/
 │   ├── tasks/<task-id>/            # prompt, starting files, and hidden checks
 │   ├── long-horizon/<task-id>/     # the same, with six stages
 │   └── results/<track>/            * published runs of the two tracks above
+├── skill-candidates/<version>/     # changed skills that nobody has tested yet
 ├── community-benchmarks/
 │   ├── topics/<topic-id>/          # brief, prompt, starting files, and hidden checks
 │   ├── results/                    # one folder for each submission
@@ -170,11 +172,13 @@ Each decision can be reversed. The last column says what would make us reconside
 | D3 | The plugin may contain only Markdown | Users can review it quickly, and it can't change their setup | A skill needs a script to work |
 | D4 | `visual-polish` is about rendering and checking, not style advice | Style advice already exists in an official plugin | The benchmark shows that rendering adds nothing |
 | D5 | Use `claude plugin eval` for loading tests, and our own runner for outcomes | The built-in tool can't run hidden tests or fix the effort level | It gains custom graders |
-| D6 | Checks and runner are plain Node.js with no packages | Contributors get one tool to install, and users get none. The runner has grown to about 2,500 lines, far more than the 600 first planned, mostly for isolation, grading, and three tracks | The full evaluation needs much more code, or a package would replace most of it |
+| D6 | Checks and runner are plain Node.js with no packages | Contributors get one tool to install, and users get none. The runner has grown to about 3,100 lines, far more than the 600 first planned, mostly for isolation, grading, and three tracks | The full evaluation needs much more code, or a package would replace most of it |
 | D11 | Rehearse with the real Claude Code and a simulated API | Mock data alone would miss how Claude Code really behaves. Rehearsals already found a shared temporary folder, a blocked plugin file, and a setting that changed the permission mode | Claude Code offers its own offline mode |
 | D12 | Three tracks share one runner but never their results | Isolation and equal conditions are written and tested once. Mixing runs from different settings would produce numbers that mean nothing | A track needs a different kind of session |
 | D13 | Third-party skills are downloaded at a [fixed commit](THIRD_PARTY.md), without hooks | Nothing foreign is stored here, and everyone compares the same version | The comparison should cover complete plugins |
 | D14 | `task-brief` and `handoff` are compared with the same request in plain words | Asking only one side for a brief or a note would test the request, not the skill | Claude Code gets its own command for either |
+| D15 | Changes to an evaluated skill go to `skill-candidates/`, outside the plugin | Results stay tied to the exact text that produced them, and nobody installs an untested version by accident | Skills change so often that branches are simpler |
+| D16 | A long run can go on only where a new session starts | That session gets nothing but the project, so a break changes nothing. Anywhere else, a part of the conversation would be lost | Claude Code can restore a conversation in another folder |
 | D7 | CI has no credentials and can't call a model | Nobody can spend money through a pull request | A free way to test skills appears |
 | D8 | The minimum Claude Code version is 2.1.352 | It is the stable release and the oldest version tested | Someone tests an older one |
 | D9 | No skills for coding or code review | The built-in features cover them | A measured gap appears |
@@ -187,7 +191,7 @@ Each decision can be reversed. The last column says what would make us reconside
 | Repository rules | Token limits, banned fields, loading prompts, links, private data, packages, CI safety, run counts, tasks, and that the published figures match the data | `npm run check` | No |
 | Unit tests | Each rule catches the mistake it is meant to catch | `npm test` | No |
 | Plugin | Validation, install, uninstall, unchanged settings, and that every skill is found | `npm run check:claude` | No |
-| Skill loading | Right prompts load the skill, near misses don't | `claude plugin eval` | Yes |
+| Skill loading | Right prompts load the skill, near misses don't | `claude plugin eval`, with the files from `node benchmark/loading-test.mjs --prepare` | Yes |
 | Benchmark rehearsal | Isolation, equal conditions, measurements, and grading, with a simulated API | `npm run check:benchmark` for the controlled track, `npm run check:tracks` for the other two | No |
 | Outcome | Hidden checks, tokens, latency, and cost against plain Claude Code | `node benchmark/run.mjs --paid` | Yes |
 

@@ -5,7 +5,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { hashResult } from '../scripts/lib/community.mjs'
-import { buildResults, checkResults, readTracks, summarize } from '../scripts/lib/results.mjs'
+import { buildResults, checkResults, coldCost, readTracks, summarize } from '../scripts/lib/results.mjs'
 import { ownRuns, submission, writeRuns, writeSubmission } from './samples.mjs'
 
 const repository = fileURLToPath(new URL('..', import.meta.url))
@@ -39,6 +39,42 @@ describe('published results', () => {
     runs[1].regressions = [{ stage: 3, name: '1: x' }]
     publish('long-horizon', 'one', { runs })
     assert.deepEqual(figures('long-horizon'), [['Sonnet 5.6, medium effort', 'A 2/3', 'B 2/3']])
+  })
+  test('show every stage and measure of a long run', () => {
+    const runs = ownRuns('a', MODEL, { baseline: [1, 0.5, 1], toolkit: [1, 1] })
+    const rule = (stage, name, passed) => ({ name: `${stage}: ${name}`, kind: name.startsWith('standing') ? 'new' : 'skill', isRule: name.startsWith('rule') || undefined, passed })
+    for (const run of runs) {
+      run.usd = 1
+      run.plannedStages = 3
+      run.stages.forEach((stage, index) => {
+        stage.isNewSession = index !== 1
+        stage.wallMs = 30_000
+        stage.tokens = { output: 1500, firstCached: index * 10_000 }
+        stage.checks = [rule(index + 1, 'standing rule: cents', true), rule(index + 1, 'rule: notes', index === 0), { name: '1: standing rule: cents', kind: index ? 'earlier' : 'new', passed: true }]
+        stage.structure = { files: 4, lines: 1200, longest: { file: 'a', lines: 300 }, circular: [], repeated: 0.051 }
+        if (index === 2) stage.beforeChange = { addedTokens: 12_345, hasReadNote: true }
+      })
+    }
+    runs[0].regressions = [{ stage: 3, name: '1: x' }]
+    runs[0].pauses = [{ stage: 3 }]
+    publish('long-horizon', 'one', { runs, review: { points: { 'a-baseline': { code: 7, visual: null, architecture: 6, handoff: 5 } } } })
+    const page = buildResults(root)['docs/RESULTS.md']
+    assert.match(page, /\| 2-stage \| 0\.50 \/ 1\.00 \| 0 \/ 0 \| 30 s \/ 30 s \| 1,500 \/ 1,500 \|/)
+    assert.match(page, /\| 3-stage \| 1\.00 \/ not reached \| 1 \/ not reached \|/)
+    assert.match(page, /kept, same session \| 4 of 5 \/ 4 of 5 \|[\s\S]*after a new session \| 1 of 2 \/ 0 of 0 \|/)
+    assert.match(page, /read the notes before their first change \| 1 of 1 \/ 0 of 0 \|[\s\S]*by each new session \| 12,345 \/ — \|/)
+    assert.match(page, /longest file \| 4, 1,200, 300 \/ 4, 1,200, 300 \|[\s\S]*repeated lines \| 0, 5% \/ 0, 5% \|/)
+    assert.match(page, /architecture, 0 to 8 points \| 6 \/ — \|/)
+    assert.match(page, /Stopped, and continued later with a new session: A\./)
+    assert.match(page, /There is one run for each/)
+  })
+  test('count what every new session found in the cache', () => {
+    const tokens = (firstCached) => ({ tokens: { firstCached } })
+    const run = { model: MODEL, usd: 1, tokens: { firstCached: 10_000 } }
+    const stages = [{ isNewSession: true, ...tokens(10_000) }, { isNewSession: false, ...tokens(99_000) }, { isNewSession: true, ...tokens(5_000) }]
+    const [short, all] = [coldCost(run), coldCost({ ...run, stages })]
+    assert.ok(Math.abs((all - 1) / (short - 1) - 1.5) < 1e-9)
+    assert.equal(coldCost({ ...run, stages: [...stages, { isNewSession: true, tokens: {} }] }), coldCost({ ...run, tokens: {} }), 'not known')
   })
   test('show only confirmed community results, in their own section', () => {
     writeSubmission(root, '2030-01-15-one', submission(MODEL))

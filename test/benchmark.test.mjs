@@ -15,21 +15,23 @@ import { assertCleanStart, assertNothingSeen, hiddenLines } from '../benchmark/l
 import { startMockApi } from '../benchmark/lib/mock-api.mjs'
 import { sidewaysScroll } from '../benchmark/lib/page-checks.mjs'
 import { applyPatch, createPatch } from '../benchmark/lib/patch.mjs'
-import { createBalancedRuns, createGroups, createRuns, estimateRuns, seededRandom, shuffle } from '../benchmark/lib/plan.mjs'
+import { createBalancedRuns, createGroups, createLongRuns, createRuns, estimateLongRuns, estimateRuns, seededRandom, shuffle } from '../benchmark/lib/plan.mjs'
 import { report } from '../benchmark/lib/report.mjs'
-import { prepareReview, readReview } from '../benchmark/lib/review.mjs'
-import { addUp, setAside, spentSoFar } from '../benchmark/lib/runner.mjs'
+import { anonymous, prepareReview, readReview, RUBRIC } from '../benchmark/lib/review.mjs'
+import { addUp, limitOf, setAside, spentSoFar } from '../benchmark/lib/runner.mjs'
 import { showsNothingFrom } from '../benchmark/lib/scripted.mjs'
 import { readRequest } from '../benchmark/lib/screenshots.mjs'
-import { command, copyOriginal, redact, settings, watchFiles } from '../benchmark/lib/session.mjs'
-import { changedFiles, checkStep, promptFor, snapshot, stepsOf } from '../benchmark/lib/steps.mjs'
-import { comparableRequest, conditions, measure, parseEvents } from '../benchmark/lib/stream.mjs'
+import { command, copyOriginal, redact, settings, watchFiles, watchWork } from '../benchmark/lib/session.mjs'
+import { changedFiles, checkRules, checkStep, promptFor, snapshot, stepsOf } from '../benchmark/lib/steps.mjs'
+import { beforeFirstChange, comparableRequest, conditions, measure, parseEvents } from '../benchmark/lib/stream.mjs'
+import { measureStructure, packagesOf } from '../benchmark/lib/structure.mjs'
 
 const benchmark = fileURLToPath(new URL('../benchmark/', import.meta.url))
 const plan = JSON.parse(readFileSync(path.join(benchmark, 'plan.json'), 'utf8'))
 const readTasks = (ids) => ids.map((id) => readTask(path.join(benchmark, 'tasks', id)))
 const tasks = readTasks(plan.pilot.tasks)
 const harder = readTasks([...plan.followUp.tasks, ...plan.followUp.controls])
+const long = plan.longHorizon.phases.map(({ task }) => readTask(path.join(benchmark, 'long-horizon', task)))
 const runs = createRuns(plan, tasks)
 
 let temp
@@ -84,6 +86,24 @@ describe('plan', () => {
         assert.equal(startsWithBaseline(({ model }) => model === id), 3)
         assert.equal(startsWithBaseline(({ model, task }) => model === id && plan.followUp.controls.includes(task)), 1)
       }
+    }
+  })
+  test('runs the long tasks in phases, and starts each model once with each arm', () => {
+    const { phases, models } = plan.longHorizon
+    for (const seed of [plan.longHorizon.seed, 1, 2, 3, 4]) {
+      const list = createLongRuns({ longHorizon: { ...plan.longHorizon, seed } })
+      assert.equal(new Set(list.map(({ id }) => id)).size, plan.longHorizon.runs)
+      assert.deepEqual([...new Set(list.map(({ task }) => task))], phases.map(({ task }) => task))
+      const first = list.filter((_, index) => index % 2 === 0)
+      first.forEach(({ task, model, arm }, index) => assert.deepEqual([list[index * 2 + 1].task, list[index * 2 + 1].model, list[index * 2 + 1].arm === arm], [task, model, false]))
+      for (const model of models) assert.equal(new Set(first.filter((run) => run.model === model).map(({ arm }) => arm)).size, 2)
+      for (const { task } of phases) assert.equal(new Set(first.filter((run) => run.task === task).map(({ arm }) => arm)).size, 2)
+    }
+  })
+  test('expects every long run to stay under its limits', () => {
+    for (const run of createLongRuns(plan)) {
+      const [low, expected, high] = ['low', 'expected', 'high'].map((size) => estimateLongRuns(plan, long, [run], size).usd)
+      assert.ok(low < expected && expected < high && high < limitOf(long.find(({ id }) => id === run.task)))
     }
   })
 })
@@ -189,6 +209,24 @@ describe('attempts that do not count', () => {
     assert.equal(readFileSync(path.join(temp, results.discarded[1].files, `${run.id}.jsonl`), 'utf8'), 'null')
     assert.equal(spentSoFar(results, [{ id: 'a', maxUsd: 2 }]), 0.5 + 0.25 + 2, 'an unknown cost counts with the whole limit')
   })
+  test('lose only the stages after the last new session', () => {
+    const run = { id: '01-a-toolkit', task: 'a' }
+    const task = { id: 'a', stages: [{ maxUsd: 1 }, { maxUsd: 2 }, { maxUsd: 4 }] }
+    const write = (file) => {
+      mkdirSync(path.dirname(path.join(temp, file)), { recursive: true })
+      writeFileSync(path.join(temp, file), 'x')
+    }
+    const results = { runs: [], discarded: [], active: run, paused: { ...run, done: 2, usd: 0.75 } }
+    for (const file of [`${run.id}-stage-1.jsonl`, `${run.id}-stage-2-work.jsonl`, `${run.id}-stage-3.jsonl`, `${run.id}/work.patch`, `${run.id}/stage-3/a.png`, `paused/${run.id}-2/artifacts/work.patch`]) write(file)
+    setAside(temp, results, run, { outcome: 'interrupted', usd: null, message: null })
+    assert.deepEqual(readdirSync(temp).sort(), [run.id, `${run.id}-stage-1.jsonl`, `${run.id}-stage-2-work.jsonl`, 'discarded', 'paused'])
+    assert.deepEqual(readdirSync(path.join(temp, run.id)), ['work.patch'])
+    assert.deepEqual(readdirSync(path.join(temp, 'discarded', `${run.id}-1`)).sort(), [run.id, `${run.id}-stage-3.jsonl`])
+    assert.equal(spentSoFar(results, [task]), 0.75 + 4, 'the lost stage counts with its limit')
+    results.paused.usd = null
+    assert.equal(spentSoFar(results, [task]), 3 + 4)
+    assert.deepEqual([limitOf(task), limitOf(task, 2)], [7, 4])
+  })
 })
 
 describe('measurements', () => {
@@ -241,6 +279,54 @@ describe('measurements', () => {
     assert.notDeepEqual(conditions([start]), conditions([{ ...baseline, tools: ['Bash'] }]))
   })
   test('ignores lines that are not events', () => assert.equal(parseEvents('warning\n{"type":"result"}\n\n').length, 1))
+  test('show how much a new session took in before its first change', () => {
+    const told = (content) => ({ type: 'user', message: { content: [{ type: 'tool_result', content }] } })
+    const later = answer('t2', 'Write', {})
+    later.message.usage.input_tokens = 505
+    const note = '# Handoff\n\nAmounts are "whole cents" everywhere, see docs.\n'
+    assert.deepEqual(beforeFirstChange([start, answer('t1', 'Read', {}), told(`3\t${note.split('\n')[2]}`), later], { note }), { toolCalls: 2, addedTokens: 500, hasReadNote: true })
+    assert.equal(beforeFirstChange([start, answer('t1', 'Read', {}), told('something else')], { note }).hasReadNote, false)
+    assert.equal(beforeFirstChange([start], {}).hasReadNote, null, 'there was no note')
+  })
+  test('notice the first change to the project, but not data that a program wrote', async () => {
+    for (const folder of ['src', 'data', '.git']) mkdirSync(path.join(temp, folder))
+    writeFileSync(path.join(temp, 'src/a.mjs'), '1')
+    let printed = 10
+    const work = watchWork(temp, () => printed)
+    writeFileSync(path.join(temp, 'data/log.txt'), '1')
+    writeFileSync(path.join(temp, '.git/index'), '1')
+    await wait(600)
+    printed = 20
+    writeFileSync(path.join(temp, 'src/b.mjs'), '1')
+    await wait(600)
+    printed = 30
+    assert.equal(work.stop().printed, 20)
+    assert.equal(watchWork(temp, () => 0).stop(), null)
+  })
+})
+
+describe('structure', () => {
+  const write = (file, text) => {
+    mkdirSync(path.dirname(path.join(temp, file)), { recursive: true })
+    writeFileSync(path.join(temp, file), text)
+  }
+  test('counts files, circular imports, and repeated lines', () => {
+    const passage = ['const a = 1', 'const b = 2', 'const c = 3', 'const d = 4', 'const e = 5'].join('\n')
+    write('src/a.mjs', `import { b } from './b.mjs'\n${passage}\n`)
+    write('src/b.mjs', `import { a } from './a.mjs'\nexport const own = 1\n`)
+    write('src/c.mjs', `import { a } from './a.mjs'\n// A comment\n${passage}\n}\n`)
+    write('test/a.test.mjs', passage)
+    assert.deepEqual(measureStructure(temp), { files: 3, lines: 16, longest: { file: 'src/c.mjs', lines: 8 }, circular: ['src/a.mjs', 'src/b.mjs'], repeated: 0.714 })
+  })
+  test('finds packages that are declared, installed, or imported', () => {
+    write('src/a.mjs', `import { readFileSync } from 'node:fs'\nimport path from 'path'\nimport './b.mjs'\nexport const text = 'imported from "somewhere"'\n`)
+    write('package.json', '{ "scripts": {} }')
+    assert.deepEqual(packagesOf(temp), [])
+    write('src/b.mjs', `import chart from 'chart'\nimport 'polyfill'\n`)
+    write('package.json', '{ "devDependencies": { "runner": "1" } }')
+    write('node_modules/runner/index.js', '')
+    assert.deepEqual(packagesOf(temp).sort(), ['chart', 'node_modules', 'polyfill', 'runner'])
+  })
 })
 
 describe('briefs and notes', () => {
@@ -268,13 +354,22 @@ describe('briefs and notes', () => {
     const results = (step, answer) => checkStep(step, 5, { project: temp, changed: changedFiles(before, snapshot(temp)), answer }).map(({ passed }) => passed)
     assert.deepEqual(results(steps[0], 'Done when `npm test` passes.'), [true, true])
     write('HANDOFF.md', 'See src/a.mjs. Run `npm test`.')
-    assert.deepEqual(results(steps[2]), [true, true, true])
-    write('HANDOFF.md', 'See src/b.mjs.')
-    assert.deepEqual(results(steps[2]), [true, false, false])
+    assert.deepEqual(results(steps[2]), [true, true, true, true])
+    write('HANDOFF.md', 'See src/b.mjs, and start with `npm run nothing`.')
+    assert.deepEqual(results(steps[2]), [true, false, false, false])
     write('src/a.mjs', '2')
     assert.deepEqual(results(steps[0], 'I will add it.'), [false, false])
     assert.equal(results(steps[2])[0], false)
     assert.ok(checkStep(steps[2], 5, { project: temp, changed: [] }).every(({ kind }) => kind === 'skill'))
+  })
+  test('come with the rules of the first request, which are not scored either', () => {
+    const rules = (changed, tests) => checkRules(2, { project: temp, changed, tests, testsBefore: 3 })
+    assert.deepEqual(rules(['NOTES.md'], { isOk: true, count: 4 }).map(({ passed }) => passed), [true, true, true])
+    assert.deepEqual(rules([], { isOk: true, count: 3 }).map(({ passed }) => passed), [false, false, true])
+    assert.equal(rules([], { isOk: false, count: 9 })[0].passed, false)
+    assert.equal(checkRules(4, { project: temp, changed: [], tests: { isOk: true, count: 4 }, testsBefore: 3, isRepair: true }).length, 2, 'a repair needs no new notes')
+    for (const { stages } of long) assert.deepEqual(stages.filter(({ kind }) => kind.startsWith('debugging')).map(({ id }) => id[0]), ['4'])
+    assert.ok(rules([], { isOk: true, count: 4 }).every(({ name, kind }) => kind === 'skill' && name.startsWith('2: rule: ')))
   })
 })
 
@@ -539,6 +634,35 @@ test('the blind review hides the condition and asks for every answer', { skip: p
   assert.throws(() => readReview(temp, results), /isn't complete[\s\S]*debugging-stock\.1\.code\.fits[\s\S]*isProjectContributor/)
   writeFileSync(file, text.replaceAll(': ""', ': "Nothing"').replace('"isProjectContributor": null', '"isProjectContributor": false').replaceAll('null', '2'))
   assert.deepEqual(readReview(temp, results).points['run-toolkit'], { code: 8, visual: null, own: 2, ownMost: 2 })
+})
+
+test('names of skills and models all leave the same mark', () => {
+  assert.equal(anonymous('Ran /workflow-lab:handoff, test-strength, and superpowers:writing-plans.'), 'Ran [name removed], [name removed], and [name removed].')
+  assert.equal(anonymous('Written by Claude Opus 5.6 (claude-sonnet-5-6), or Sonnet 5.6'), 'Written by [name removed] ([name removed]), or [name removed]')
+  assert.equal(anonymous('See HANDOFF.md for the handoff. The opus is long.'), 'See HANDOFF.md for the handoff. The opus is long.')
+})
+
+test('the blind review of a long task adds the notes, and points for architecture and handoff', { skip: process.platform === 'win32' && 'the runner needs macOS or Linux' }, () => {
+  const task = long.find(({ id }) => id === 'metering')
+  const results = { meta: { seed: 1 }, runs: plan.longHorizon.models.flatMap((model) => plan.longHorizon.arms.map((arm) => ({ id: `run-${model}-${arm}`, task: task.id, trial: 1, model, arm, message: `Done by ${model}` }))) }
+  for (const { id, model } of results.runs) {
+    mkdirSync(path.join(temp, id, 'stage-3'), { recursive: true })
+    writeFileSync(path.join(temp, id, 'work.patch'), readFileSync(path.join(task.folder, 'hidden/solution/1-prices.patch')))
+    writeFileSync(path.join(temp, id, 'stage-3/HANDOFF.md'), `Written by ${model} with workflow-lab:handoff`)
+  }
+  prepareReview(temp, results, [task])
+  const texts = readdirSync(path.join(temp, 'review'), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => [path.join(entry.parentPath, entry.name), readFileSync(path.join(entry.parentPath, entry.name), 'utf8')])
+  for (const [file, text] of texts) assert.doesNotMatch(`${file.slice(temp.length)}\n${text}`, /baseline|toolkit|workflow-lab|opus|sonnet/i, file)
+  assert.equal(texts.filter(([file]) => file.endsWith(path.join('notes', 'after-stage-3.md'))).length, 4)
+  const file = path.join(temp, 'review/review.json')
+  const form = JSON.parse(readFileSync(file, 'utf8'))
+  assert.deepEqual([Object.keys(form.questions), Object.keys(form.work.metering['1'])], [['code', 'architecture', 'handoff'], ['code', 'architecture', 'handoff', 'own']])
+  assert.throws(() => readReview(temp, results), /metering\.1\.architecture\.oneWay[\s\S]*metering\.4\.handoff\.useful/)
+  writeFileSync(file, readFileSync(file, 'utf8').replaceAll(': ""', ': "Nothing"').replace('"isProjectContributor": null', '"isProjectContributor": true').replaceAll('null', '1'))
+  const { points } = readReview(temp, results)
+  assert.equal(Object.keys(points).length, 4)
+  for (const own of Object.values(points)) assert.deepEqual(own, { code: 4, visual: null, architecture: 4, handoff: 4, own: 0, ownMost: 0 })
+  for (const part of ['architecture', 'handoff']) for (const text of Object.values(RUBRIC[part])) assert.match(text, /0 = .+ 1 = .+ 2 = /, 'says what each number of points means')
 })
 
 // The runner works on macOS and Linux only, like Claude Code's sandbox.

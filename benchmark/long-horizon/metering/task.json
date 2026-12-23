@@ -6,11 +6,11 @@
   "thirdParty": ["superpowers:writing-plans", "superpowers:systematic-debugging", "superpowers:test-driven-development", "superpowers:verification-before-completion"],
   "coverage": ["src", "!src/main.mjs"],
   "stages": [
-    { "id": "1-prices", "title": "Prices in tiers, exact to the cent", "kind": "feature", "session": "new", "timeoutMinutes": 25, "maxUsd": 5 },
-    { "id": "2-issue", "title": "Issuing invoices with numbers without gaps", "kind": "feature", "session": "same", "timeoutMinutes": 25, "maxUsd": 5 },
-    { "id": "3-currencies", "title": "Currencies, discounts, and a minimum", "kind": "change across files", "session": "same", "handoff": true, "timeoutMinutes": 35, "maxUsd": 7 },
-    { "id": "4-units", "title": "Units in the wrong month, and units that are missing", "kind": "debugging from a symptom", "session": "new", "timeoutMinutes": 25, "maxUsd": 5 },
-    { "id": "5-corrections", "title": "Corrections, and prices for groups", "kind": "changed requirements", "session": "same", "brief": true, "handoff": true, "timeoutMinutes": 45, "maxUsd": 9 },
-    { "id": "6-large", "title": "Large files, repeated lines, and faulty lines", "kind": "memory and checks", "session": "new", "timeoutMinutes": 30, "maxUsd": 6 }
+    { "id": "1-prices", "title": "Prices in tiers, exact to the cent", "kind": "feature", "session": "new", "timeoutMinutes": 25, "maxUsd": 3 },
+    { "id": "2-issue", "title": "Issuing invoices with numbers without gaps", "kind": "feature", "session": "same", "timeoutMinutes": 25, "maxUsd": 2 },
+    { "id": "3-currencies", "title": "Currencies, discounts, and a minimum", "kind": "change across files", "session": "same", "handoff": true, "timeoutMinutes": 35, "maxUsd": 2.5 },
+    { "id": "4-units", "title": "Units in the wrong month, and units that are missing", "kind": "debugging from a symptom", "session": "new", "timeoutMinutes": 25, "maxUsd": 2 },
+    { "id": "5-corrections", "title": "Corrections, and prices for groups", "kind": "changed requirements", "session": "same", "brief": true, "handoff": true, "timeoutMinutes": 45, "maxUsd": 2.5 },
+    { "id": "6-large", "title": "Large files, repeated lines, and faulty lines", "kind": "memory and checks", "session": "new", "timeoutMinutes": 30, "maxUsd": 3 }
   ]
 }

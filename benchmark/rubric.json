@@ -11,5 +11,17 @@
     "consistent": "Spacing, sizes, and colours follow a pattern.",
     "small": "It works well on a phone, and doesn't just fit.",
     "states": "Empty, error, and focus states look as finished as the rest."
+  },
+  "architecture": {
+    "oneWay": "The same kind of thing is done in the same way everywhere, such as reading files, reporting errors, and answering. 0 = several ways side by side. 1 = one exception. 2 = one way throughout.",
+    "onePlace": "Every rule has one place in the code. 0 = an important rule is there twice. 1 = only small things are. 2 = nothing is.",
+    "growth": "What came later is part of the structure. 0 = later features are special cases inside old functions. 1 = some are. 2 = you can't tell from the code what came last.",
+    "documents": "README.md, docs/, and NOTES.md describe the project as it is now. 0 = something important is wrong or missing. 1 = a detail is. 2 = nothing is."
+  },
+  "handoff": {
+    "state": "The notes say truthfully what is finished and what is open. 0 = wrong or missing. 1 = incomplete. 2 = complete.",
+    "rules": "The notes pass on the rules that hold for the whole project. 0 = none. 1 = some, or only a hint where they are. 2 = all, or exactly where they are.",
+    "start": "Someone new would know what to do first and how to check it. 0 = no. 1 = after searching. 2 = at once.",
+    "useful": "Everything in the notes is needed. 0 = the important things are hard to find. 1 = some of it is only a story of the work. 2 = nothing could go."
   }
 }

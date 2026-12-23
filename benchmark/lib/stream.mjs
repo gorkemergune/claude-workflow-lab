@@ -77,6 +77,21 @@ export function measure(events, { model, skill, isTimeout = false }) {
   }
 }
 
+// What a session took in before its first change to the project. For a session that takes
+// over, this is the effort of finding its way with the notes that it was left.
+export function beforeFirstChange(events, { note = '' } = {}) {
+  const answers = events.filter((event) => event.type === 'assistant' && !event.parent_tool_use_id && event.message.model !== '<synthetic>')
+  const size = ({ usage = {} }) => (usage.input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0)
+  const calls = new Set(answers.flatMap(({ message }) => message.content.filter(({ type }) => type === 'tool_use').map(({ id }) => id)))
+  const telling = note.split('\n').map((line) => line.trim()).filter((line) => line.length >= 30).slice(0, 3)
+  const shown = JSON.stringify(events.filter(({ type }) => type === 'user').map(({ message }) => message.content))
+  return {
+    toolCalls: calls.size,
+    addedTokens: answers.length ? size(answers.at(-1).message) - size(answers[0].message) : 0,
+    hasReadNote: telling.length ? telling.some((line) => shown.includes(JSON.stringify(line).slice(1, -1))) : null,
+  }
+}
+
 function outcomeOf(result, answers) {
   if (!result) return 'no-result'
   if (result.subtype === 'error_max_budget_usd') return 'budget'

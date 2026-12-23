@@ -62,9 +62,10 @@ cd claude-workflow-lab
 These commands need no sign-in. They use the real Claude Code with a simulated API, so they cost nothing.
 
 ```bash
-npm run check:benchmark                                           # controlled: 48 sessions
-npm run check:tracks                                              # community and long-horizon: a sample
-node benchmark/long-horizon.mjs --model claude-opus-5-6 --mock    # long-horizon: both projects
+npm run check:benchmark                                    # controlled: 48 sessions
+npm run check:tracks                                       # community and long-horizon: a sample
+node benchmark/long-horizon.mjs --phase metering --mock    # long-horizon: the 4 runs of phase 1
+node benchmark/long-horizon.mjs --phase helpdesk --mock    # long-horizon: the 4 runs of phase 2
 ```
 
 Everything is ready if every line under **Isolation** shows `[✓]` and every score is 1.00. Otherwise nothing starts, and the output says why.
@@ -85,14 +86,16 @@ Then choose **one** track. Without `--paid`, these commands show the plan and it
 
 | Track | Command | Limit |
 | :- | :- | :- |
-| Long-horizon, one project | `node benchmark/long-horizon.mjs --model claude-opus-5-6 --tasks metering --paid --max-total-usd 74` | $74 and 6.2 hours |
+| Long-horizon, phase 1 | `node benchmark/long-horizon.mjs --phase metering --paid --max-total-usd <n>` | $15 and 3.1 hours for each of the 4 runs. [We expect](LONG_HORIZON.md#the-comparison) much less |
 | Community, two topics | `node benchmark/community.mjs --topics debugging-stock,testing-shipping --model claude-sonnet-5-6 --paid --max-total-usd 18` | $18 |
 
 The runner never starts a session that could pass the limit. The costs that it counts are Claude Code's own estimates, not the bill.
 
-While it runs, turn off sleep in Windows and keep the Ubuntu window open. If it stops, finished runs are kept, and it prints the command that continues.
+While it runs, turn off sleep in Windows and keep the Ubuntu window open. If it stops, finished runs are kept, and it prints the command that continues. A long-horizon run [goes on with stage 4 or 6](LONG_HORIZON.md#run-it) if it got that far.
 
 ## 6. Look at the results
+
+After a long-horizon phase, do the [blind review](LONG_HORIZON.md#blind-review) before you open anything else.
 
 The last lines name a folder in `benchmark/.runs/`. To open its `report.html`, type `\\wsl$` in the address bar of Windows Explorer and go to `Ubuntu`, `home`, your name, `claude-workflow-lab`.
 

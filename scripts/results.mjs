@@ -45,10 +45,11 @@ function checkPatch(file, task) {
 }
 
 function publish(folder, name) {
-  const { meta, runs } = JSON.parse(readFileSync(path.join(folder, 'results.json'), 'utf8'))
+  const { meta, runs, review } = JSON.parse(readFileSync(path.join(folder, 'results.json'), 'utf8'))
   if (meta.mode !== 'paid') throw new Error('this is a rehearsal and not a result')
   if (!['controlled', 'long-horizon'].includes(meta.track)) throw new Error('community results come in through pull requests')
   if (runs.length !== meta.plannedRuns) throw new Error(`only ${runs.length} of ${meta.plannedRuns} runs are finished`)
+  if (meta.track === 'long-horizon' && !review?.points) throw new Error('finish the blind review first, before anybody sees the results')
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name ?? '')) throw new Error('choose a short name with --name, in lowercase letters, numbers, and hyphens')
   const target = path.join(root, 'benchmark/results', meta.track, `${meta.startedAt.slice(0, 10)}-${name}`)
   if (existsSync(target)) throw new Error(`${path.relative(root, target)} already exists`)

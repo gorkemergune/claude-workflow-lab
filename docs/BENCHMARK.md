@@ -96,6 +96,7 @@ Rules for tasks:
 - Prompts are written the way a user would write them, and never mention a skill.
 - A reference solution must pass the hidden checks, and the starting files must fail them.
 - Tasks are fixed before the first scored run. A broken task is removed for every arm and model, and the removal is published.
+- Published results belong to an exact [version of the skills](SKILL_VERSIONS.md). Changes wait in a release candidate and don't touch the evaluated version.
 - Skills are tuned on separate practice tasks, never on the scored ones. The prompts in [`benchmark/loading-prompts.json`](../benchmark/loading-prompts.json) are for practice only.
 
 ### Grading visual work
@@ -155,7 +156,7 @@ After each pair, the runner compares the start-up events, tools, permissions, st
 
 ### Isolation
 
-Each run gets its own folder, which is deleted afterwards. Only long-horizon tasks continue a session, and their conversation is stored in that folder too. The folder that holds all sessions is closed, except for the parts that belong to the session itself.
+Each run gets its own folder, which is deleted afterwards. Only long-horizon tasks continue a session, and their conversation is stored in that folder too. When such a task starts a new session, everything in the folder except the project is emptied first. The folder that holds all sessions is closed, except for the parts that belong to the session itself.
 
 - **File tools** can't read or write outside the workspace. Claude Code makes one exception, for the files of its own plugins.
 - **Shell commands** run in Claude Code's sandbox. They have no network and can't see the credential, this repository, the home folder, shared temporary folders, other programs, graded copies, or an earlier conversation.

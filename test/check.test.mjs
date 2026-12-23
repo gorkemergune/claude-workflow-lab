@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { hashSkill } from '../benchmark/lib/conditions.mjs'
 import { DEMO_FILES, demoVersion } from '../scripts/demo.mjs'
 import { readComment } from '../scripts/lib/gif.mjs'
 import { parseFrontmatter } from '../scripts/lib/frontmatter.mjs'
@@ -44,11 +45,13 @@ const plan = {
     runsPerModel: 15,
     loadingRunsPerModel: 8,
   },
-  longHorizon: { tasks: ['grows'], arms: ['baseline', 'toolkit'], approvedToRun: false },
+  longHorizon: { phases: [{ task: 'grows', approvedToRun: false }], models: ['model-b'], arms: ['baseline', 'toolkit'], skillVersion: '0.9.0', runs: 2, estimate: { sizes: { grows: [1, 1] } } },
 }
 
 const requests = { load: ['a', 'b', 'c', 'd', 'e'], skip: ['f', 'g', 'h', 'i', 'j'] }
 const writePrompts = (...skills) => write('benchmark/loading-prompts.json', { skills: Object.fromEntries(skills.map((name) => [name, requests])) })
+
+const loadingTest = { candidate: '1.1.0-rc.1', approvedToRun: false, cases: { one: { skill: 'find-fault', expect: 'load', prompt: 'k' } } }
 
 let root
 const write = (file, content) => {
@@ -94,6 +97,9 @@ beforeEach(() => {
   for (const name of ['BENCHMARK', 'LONG_HORIZON', 'COMMUNITY_BENCHMARK']) write(`docs/${name}.md`, '# Three tracks\n')
   for (const [file, content] of Object.entries(buildResults(root))) if (content !== null) write(file, content)
   writePrompts('find-fault')
+  write('benchmark/skill-versions.json', { plugin: 'sample', evaluated: { '0.9.0': { skills: {} } } })
+  write('skill-candidates/1.1.0-rc.1/README.md', 'text')
+  write('benchmark/loading-test.json', { ...loadingTest, cases: {} })
   write('.github/workflows/ci.yml', `steps:\n  - uses: actions/checkout@${HASH}\n`)
 })
 afterEach(() => rmSync(root, { recursive: true, force: true }))
@@ -249,6 +255,50 @@ describe('repository', () => {
     write('benchmark/plan.json', plan)
     write('benchmark/tasks/other/task.json', task)
     assertProblem(/has the control other, which needs "skill": null/)
+  })
+  test('protects the skills that have published results', () => {
+    write('benchmark/skill-versions.json', { plugin: 'sample', evaluated: { '0.9.0': { skills: {} }, '1.0.0': { skills: { 'find-fault': hashSkill(path.join(root, path.dirname(SKILL))) } } } })
+    assert.deepEqual(messages(), [])
+    write(SKILL, skill({ body: 'Run every test.' }))
+    assertProblem(/differs from version 1\.0\.0, which has published results/)
+    write('plugins/sample/.claude-plugin/plugin.json', { ...manifest, version: '1.1.0' })
+    assert.deepEqual(messages(), [], 'a new version can have new skills')
+  })
+  test('checks a release candidate like the plugin', () => {
+    const file = 'skill-candidates/1.1.0-rc.1/skills/find-fault/SKILL.md'
+    write(file, skill({ description: `Finds a fault. ${'Use when a test fails. '.repeat(40)}` }))
+    assertProblem(/skill-candidates.*together with the other skills/)
+    write(file, skill({ extra: 'model: x\n' }))
+    assertProblem(/"model" isn't allowed/)
+    write(file, skill())
+    write('skill-candidates/next/README.md', 'text')
+    assertProblem(/needs a name like 1\.2\.3-rc\.1/)
+  })
+  test('keeps the loading test apart from the practice prompts', () => {
+    const change = (one, more) => write('benchmark/loading-test.json', { ...loadingTest, cases: { one: { ...loadingTest.cases.one, ...one } }, ...more })
+    change({ prompt: 'a' })
+    assertProblem(/one is a practice prompt/)
+    change({ prompt: 'Please use find-fault.' })
+    assertProblem(/one names the skill/)
+    change({ expect: 'maybe' })
+    assertProblem(/one needs a "skill"/)
+    change({}, { candidate: '2.0.0-rc.1' })
+    assertProblem(/2\.0\.0-rc\.1, which doesn't exist/)
+  })
+  test('checks the plan of the long-horizon track', () => {
+    const change = (more) => write('benchmark/plan.json', { ...plan, longHorizon: { ...plan.longHorizon, ...more } })
+    change({ runs: 3 })
+    assertProblem(/longHorizon\.runs should be 2/)
+    change({ models: ['model-c'] })
+    assertProblem(/a long-horizon model that is not in the list/)
+    change({ skillVersion: '2.0.0' })
+    assertProblem(/longHorizon\.skillVersion should be an evaluated version/)
+    change({ phases: [{ task: 'grows' }] })
+    assertProblem(/needs "approvedToRun" for every long-horizon phase/)
+    change({ estimate: { sizes: { grows: [1] } } })
+    assertProblem(/needs an estimate for every stage of grows/)
+    change({ phases: [{ task: 'other', approvedToRun: false }], estimate: { sizes: { other: [] } } })
+    assertProblem(/should name every folder in benchmark\/long-horizon/)
   })
   test('requires complete pilot tasks', () => {
     write('benchmark/tasks/sample/task.json', { ...task, protected: ['b.txt'] })

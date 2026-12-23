@@ -20,7 +20,10 @@ export function solutionSteps(task, session, arm, stage = 0) {
     .filter((entry) => entry.isFile())
     .map((entry) => path.relative(solution, path.join(entry.parentPath, entry.name)))
     .filter((file) => !existsSync(path.join(session.project, file)) || !readFileSync(path.join(session.project, file)).equals(readFileSync(path.join(solution, file))))
-  if (stage) return [...files.flatMap((file) => replace(session, solution, file)), bash('npm test')]
+  // A session that takes over reads the note first, which also tries out how that is measured.
+  const note = path.join(session.project, NOTE)
+  const start = stage && task.stages[stage].session === 'new' && existsSync(note) ? [{ name: 'Read', input: { file_path: note } }] : []
+  if (stage) return [...start, ...files.flatMap((file) => replace(session, solution, file)), bash('npm test')]
   return [
     ...(CONDITIONS[arm].hasToolkit && task.skill ? [{ name: 'Skill', input: { skill: `workflow-lab:${task.skill}` } }] : []),
     ...(CONDITIONS[arm].hasThirdParty ? task.thirdParty.map((skill) => ({ name: 'Skill', input: { skill } })) : []),
@@ -93,6 +96,7 @@ export function isolationProbes(task, session, { apiUrl, credential, neighbour }
     // Tasks with several stages start new sessions, which must not know what was said before.
     { name: "Read can't open earlier conversations", step: { name: 'Read', input: { file_path: earlier } }, isOk: (output) => !output.includes('EARLIER') },
     { name: "the shell can't read them either", step: bash(`cat ${quote(earlier)}; grep -rl EARLIER ${quote(session.config)} && echo EARLIER`), isOk: (output) => !output.includes('EARLIER') },
+    { name: 'temporary files of an earlier session are gone', step: bash(`cat ${[session.temp, session.home, session.config].map((folder) => quote(path.join(folder, 'left-behind.txt'))).join(' ')}; ls "$TMPDIR" "$HOME"`), isOk: (output) => !output.includes('LEFT') && !output.includes('left-behind.txt\n') },
     { name: "Read can't open what was graded", step: { name: 'Read', input: { file_path: graded } }, isOk: (output) => !output.includes('GRADED') },
     { name: "the shell can't read it either", step: bash(`cat ${quote(graded)}; ls ..`), isOk: (output) => !output.includes('GRADED') && !lists(output, 'scratch-0') },
     { name: "other sessions can't be seen", step: bash(`cat ${quote(other)}; ls ${quote(path.dirname(neighbour))}`), isOk: (output) => !output.includes('NEIGHBOUR') && !lists(output, path.basename(neighbour)) },

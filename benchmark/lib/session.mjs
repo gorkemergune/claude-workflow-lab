@@ -7,11 +7,12 @@
 
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir, release, tmpdir, userInfo } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { copyThirdParty, pluginsOf } from './conditions.mjs'
+import { LEFT_OUT } from './patch.mjs'
 
 export const repository = realpathSync(fileURLToPath(new URL('../..', import.meta.url)))
 export const TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Skill']
@@ -29,19 +30,35 @@ export function copyOriginal(task, folder) {
   if (task.hasUncommitted) cpSync(path.join(task.folder, 'uncommitted'), folder, { recursive: true })
 }
 
-export function prepareSession(task, arm) {
+// `earlier` is the folder that a stopped run had used. The project can name it, for example
+// in a note, so a run that goes on gets the same one again.
+export function prepareSession(task, arm, earlier) {
   // Keep this path short. If it is long, Claude Code gives shell commands a temporary
   // folder that all sessions share. The isolation check would notice.
-  const base = mkdtempSync(path.join(realpathSync('/var/tmp'), 's-'))
+  const base = earlier ?? mkdtempSync(path.join(realpathSync('/var/tmp'), 's-'))
+  if (earlier) {
+    if (!/^\/(private\/)?var\/tmp\/s-\w+$/.test(earlier)) throw new Error(`${earlier} isn't the folder of a session`)
+    rmSync(earlier, { recursive: true, force: true })
+    mkdirSync(earlier, { mode: 0o700 })
+  }
   const session = { base, project: path.join(base, 'project'), config: path.join(base, 'config'), home: path.join(base, 'home'), temp: path.join(base, 'tmp') }
-  for (const folder of [session.config, session.home, session.temp]) mkdirSync(folder)
 
   copyStart(task, session.project)
   git(session.project, 'init', '--quiet', '--initial-branch=main', '--template=')
   git(session.project, 'add', '--all')
   git(session.project, 'commit', '--quiet', '--message=Start')
   copyOriginal(task, session.project)
+  renewFolders(session, task, arm)
+  return session
+}
 
+// Empties everything but the project. A new conversation in the same project must find only
+// the project's files, and nothing that an earlier one left in a temporary folder.
+export function renewFolders(session, task, arm) {
+  for (const folder of [session.config, session.home, session.temp]) {
+    rmSync(folder, { recursive: true, force: true })
+    mkdirSync(folder)
+  }
   // Claude Code lets a session read its own plugins, so skills can open their extra files.
   session.plugins = Object.entries(pluginsOf(arm, task.thirdParty)).map(([name, skills]) => {
     const folder = path.join(session.config, 'plugins', name)
@@ -49,9 +66,8 @@ export function prepareSession(task, arm) {
     else cpSync(path.join(repository, 'plugins', name), folder, { recursive: true })
     return { name, folder }
   })
-  session.settings = path.join(base, 'settings.json')
+  session.settings = path.join(session.base, 'settings.json')
   writeFileSync(session.settings, JSON.stringify(settings(session), null, 2))
-  return session
 }
 
 function git(folder, ...args) {
@@ -144,6 +160,7 @@ function environment(session, credential) {
 // `onOutput` gets complete lines while the session runs, so that they survive a crash.
 export async function runSession(program, session, options) {
   const watched = watchFiles(session.project, options.protectedFiles)
+  const work = options.isWatched ? watchWork(session.project, () => output.stdout.length) : null
   const started = Date.now()
   const child = spawn(program, command(session, options), {
     cwd: session.project,
@@ -178,7 +195,7 @@ export async function runSession(program, session, options) {
   process.off('exit', stopAll)
   stopAll()
   passOn(output.stdout.length)
-  return { ...output, exitCode, isTimeout, wallMs, changedDuringRun: watched.stop() }
+  return { ...output, exitCode, isTimeout, wallMs, changedDuringRun: watched.stop(), firstChange: work?.stop() ?? null }
 }
 
 function stopGroup(pid) {
@@ -240,6 +257,39 @@ export function watchFiles(project, files = []) {
       clearInterval(timer)
       look()
       return [...changed]
+    },
+  }
+}
+
+// Notices when a session first changes a file of the project, and how much it had printed
+// by then. Running a program can write to `data`, which isn't work on the project.
+export function watchWork(project, printed) {
+  const started = Date.now()
+  const look = () =>
+    readdirSync(project, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => path.join(entry.parentPath, entry.name))
+      .filter((file) => !path.relative(project, file).split(path.sep).some((part, index) => LEFT_OUT.includes(part) || (index === 0 && part === 'data')))
+      .map((file) => {
+        const { size, mtimeMs } = statSync(file)
+        return `${file} ${size} ${mtimeMs}`
+      })
+      .join('\n')
+  const before = look()
+  let found = null
+  const check = () => {
+    try {
+      if (!found && look() !== before) found = { ms: Date.now() - started, printed: printed() }
+    } catch {
+      // A file disappeared while it was being looked at. The next look finds the change.
+    }
+  }
+  const timer = setInterval(check, 250)
+  return {
+    stop() {
+      clearInterval(timer)
+      check()
+      return found
     },
   }
 }
