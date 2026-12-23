@@ -1,0 +1,7 @@
+{
+  "skill": "root-cause",
+  "title": "Products disappear overnight",
+  "timeoutMinutes": 20,
+  "maxUsd": 2.5,
+  "protected": ["docs/feed.md", "docs/shop.md"]
+}

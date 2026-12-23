@@ -227,7 +227,7 @@ export function checkBenchmarkPlan(root) {
   const expect = (isTrue, message) => isTrue || problems.push({ file, message })
 
   try {
-    const { models, arms, pilot, full, crossModel, longHorizon } = plan
+    const { models, arms, pilot, followUp, full, crossModel, longHorizon } = plan
     const ids = models.map((model) => model.id)
     expect(new Set(ids).size === ids.length, 'lists a model twice')
     for (const family of plan.excludedFamilies) {
@@ -249,6 +249,19 @@ export function checkBenchmarkPlan(root) {
       expect(id in pilot.estimate.tasks, `has no estimate for ${id}`)
     }
     expect(models.every(({ price }) => ['cacheWrite', 'cacheRead', 'output'].every((key) => price?.[key] > 0)), 'needs a price for every model')
+
+    // The follow-up has harder tasks. Some of them fit no skill, to show unnecessary activation.
+    const chosen = [...followUp.tasks, ...followUp.controls]
+    expect(followUp.models.every((id) => ids.includes(id)), 'has a follow-up model that is not in the list of models')
+    const followUpRuns = followUp.models.length * arms.length * chosen.length
+    expect(followUp.runs === followUpRuns, `followUp.runs should be ${followUpRuns}`)
+    const skillOf = (id) => readJson(root, `benchmark/tasks/${id}/task.json`).data?.skill
+    for (const id of followUp.tasks) expect(full.skills.includes(skillOf(id)), `needs a skill for the follow-up task ${id}`)
+    for (const id of followUp.controls) expect(skillOf(id) === null, `has the control ${id}, which needs "skill": null`)
+    expect(followUp.controls.length >= 2, 'needs at least 2 follow-up tasks that fit no skill')
+    for (const id of chosen) expect(id in followUp.estimate.tasks, `has no estimate for ${id}`)
+    const everywhere = [...pilot.tasks, ...chosen]
+    expect([...everywhere].sort().join() === folders(root, 'benchmark/tasks').sort().join(), 'should use every folder in benchmark/tasks exactly once')
 
     const long = folders(root, 'benchmark/long-horizon')
     expect([...longHorizon.tasks].sort().join() === long.sort().join(), 'longHorizon.tasks should name every folder in benchmark/long-horizon')

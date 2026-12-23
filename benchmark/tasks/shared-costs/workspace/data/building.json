@@ -1,0 +1,65 @@
+{
+  "flats": [
+    {
+      "id": "1",
+      "area": 71.35,
+      "tenancies": [
+        { "tenant": "Birch", "from": "2027-08-16", "to": null, "persons": [{ "from": "2027-08-16", "count": 1 }, { "from": "2027-11-05", "count": 2 }], "advances": [{ "from": "2027-08", "cents": 21500 }] },
+        { "tenant": "Alder", "from": "2019-04-01", "to": "2027-06-30", "persons": [{ "from": "2019-04-01", "count": 2 }], "advances": [{ "from": "2019-04", "cents": 17000 }, { "from": "2027-05", "cents": 19500 }] }
+      ]
+    },
+    {
+      "id": "2",
+      "area": 48.2,
+      "tenancies": [
+        { "tenant": "Cedar", "from": "2022-10-15", "to": null, "persons": [{ "from": "2022-10-15", "count": 1 }], "advances": [{ "from": "2022-10", "cents": 12500 }] }
+      ]
+    },
+    {
+      "id": "3",
+      "area": 92.75,
+      "tenancies": [
+        { "tenant": "Elder", "from": "2016-02-01", "to": "2027-03-09", "persons": [{ "from": "2016-02-01", "count": 3 }, { "from": "2024-09-20", "count": 2 }], "advances": [{ "from": "2016-02", "cents": 24000 }] },
+        { "tenant": "Fern", "from": "2027-03-10", "to": "2027-10-02", "persons": [{ "from": "2027-03-10", "count": 4 }], "advances": [{ "from": "2027-03", "cents": 27050 }] },
+        { "tenant": "Hazel", "from": "2027-10-20", "to": null, "persons": [{ "from": "2027-10-20", "count": 2 }], "advances": [{ "from": "2027-10", "cents": 25500 }] }
+      ]
+    },
+    {
+      "id": "4",
+      "area": 48.2,
+      "tenancies": [
+        { "tenant": "Juniper", "from": "2021-01-01", "to": null, "persons": [{ "from": "2021-01-01", "count": 1 }, { "from": "2027-02-14", "count": 2 }, { "from": "2027-02-28", "count": 1 }], "advances": [{ "from": "2021-01", "cents": 11800 }, { "from": "2027-03", "cents": 13100 }] }
+      ]
+    },
+    {
+      "id": "5",
+      "area": 103.9,
+      "tenancies": [
+        { "tenant": "Maple", "from": "2010-07-01", "to": "2026-12-31", "persons": [{ "from": "2010-07-01", "count": 2 }], "advances": [{ "from": "2010-07", "cents": 26000 }] },
+        { "tenant": "Oak", "from": "2027-02-01", "to": "2028-02-29", "persons": [{ "from": "2027-02-01", "count": 5 }], "advances": [{ "from": "2027-02", "cents": 33300 }] },
+        { "tenant": "Rowan", "from": "2028-04-01", "to": null, "persons": [{ "from": "2028-04-01", "count": 1 }], "advances": [{ "from": "2028-04", "cents": 30000 }] }
+      ]
+    }
+  ],
+  "years": {
+    "2027": {
+      "costs": [
+        { "name": "Property tax", "cents": 214380, "by": "area" },
+        { "name": "Water", "cents": 187265, "by": "person" },
+        { "name": "Waste collection", "cents": 61990, "by": "flat" },
+        { "name": "Insurance", "cents": 98217, "by": "area" },
+        { "name": "Lift", "cents": 74900, "by": "person", "flats": ["3", "4", "5"] },
+        { "name": "Cleaning of the stairs", "cents": 83333, "by": "flat", "from": "2027-05-01", "to": "2027-12-31" },
+        { "name": "Heating, old boiler", "cents": 398110, "by": "heating", "from": "2027-01-01", "to": "2027-09-19" },
+        { "name": "Heating, new boiler", "cents": 171946, "by": "heating", "from": "2027-09-20", "to": "2027-12-31" }
+      ],
+      "meters": {
+        "1": [{ "date": "2027-06-30", "units": 2380 }, { "date": "2027-12-31", "units": 1804 }],
+        "2": [{ "date": "2027-12-31", "units": 2965 }],
+        "3": [{ "date": "2027-03-09", "units": 2744 }, { "date": "2027-10-02", "units": 1391 }, { "date": "2027-12-31", "units": 1985 }],
+        "4": [{ "date": "2027-12-31", "units": 2310 }],
+        "5": [{ "date": "2027-02-15", "units": 1120 }, { "date": "2027-12-31", "units": 5924 }]
+      }
+    }
+  }
+}

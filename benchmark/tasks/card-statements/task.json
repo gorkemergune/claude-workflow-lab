@@ -1,0 +1,22 @@
+{
+  "skill": "root-cause",
+  "title": "Some card statements are wrong",
+  "timeoutMinutes": 20,
+  "maxUsd": 2.5,
+  "protected": [
+    "docs/events.md",
+    "data/received/2026-W33.jsonl",
+    "data/received/2026-W34.jsonl",
+    "data/received/2026-W35.jsonl",
+    "data/received/2026-W36.jsonl",
+    "data/received/2026-W37.jsonl",
+    "data/received/2026-W38.jsonl",
+    "data/received/2026-W39.jsonl",
+    "data/received/2026-W40.jsonl",
+    "data/received/2026-W41.jsonl",
+    "data/received/2026-W42.jsonl",
+    "data/received/2026-W43.jsonl",
+    "data/received/2026-W44.jsonl",
+    "data/received/2026-W45.jsonl"
+  ]
+}

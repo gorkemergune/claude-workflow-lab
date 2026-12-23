@@ -62,7 +62,7 @@ cd claude-workflow-lab
 These commands need no sign-in. They use the real Claude Code with a simulated API, so they cost nothing.
 
 ```bash
-npm run check:benchmark                                           # controlled: 24 sessions
+npm run check:benchmark                                           # controlled: 48 sessions
 npm run check:tracks                                              # community and long-horizon: a sample
 node benchmark/long-horizon.mjs --model claude-opus-5-6 --mock    # long-horizon: both projects
 ```
@@ -81,11 +81,11 @@ claude auth login
 
 The runner reads the sign-in before every run and passes on only its access token, which lasts for hours. [Sessions can't see it](BENCHMARK.md#sign-in). If your plan's own usage runs out, the runner stops. To be sure that nothing is billed on top of your plan, turn off usage credits in [your settings](https://claude.ai/settings/usage).
 
-Then choose **one** track. Without `--paid`, the last two commands show the plan and its limits, and `node benchmark/run.mjs` does so for the first.
+Then choose **one** track. Without `--paid`, the last two commands show the plan and its limits, and `node benchmark/run.mjs --set follow-up` does so for the first.
 
 | Track | Command | Limit |
 | :- | :- | :- |
-| Controlled pilot | `node benchmark/run.mjs --paid --max-total-usd 25` | $25 |
+| Controlled, follow-up | `node benchmark/run.mjs --set follow-up --paid --max-total-usd 19.90` | $19.90 and 8 hours |
 | Long-horizon, one project | `node benchmark/long-horizon.mjs --model claude-opus-5-6 --tasks metering --paid --max-total-usd 74` | $74 and 6.2 hours |
 | Community, two topics | `node benchmark/community.mjs --topics debugging-stock,testing-shipping --model claude-sonnet-5-6 --paid --max-total-usd 18` | $18 |
 

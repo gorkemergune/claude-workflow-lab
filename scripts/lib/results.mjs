@@ -42,6 +42,7 @@ export function readTracks(root) {
       if (runs.length !== meta.plannedRuns) throw new Error(`${source} isn't finished`)
       return runs.map((run) => ({
         source,
+        set: meta.set ?? 'pilot', // The pilot ran before sets had names.
         date: meta.startedAt.slice(0, 10),
         model: run.model,
         effort: meta.effort,
@@ -189,15 +190,15 @@ export function drawCosts(all, theme) {
 }
 
 // Every run of a small benchmark, so that nobody has to trust a summary.
-function everyRun(runs, id) {
+function everyRun(runs, id, name) {
   const all = pairs(runs)
   if (!all.length) return []
   const both = (read) => ({ a, b }) => `${read(a)} / ${read(b)}`
-  const cells = [({ task }) => `\`${task}\``, ({ name }) => name, both(({ score }) => score.toFixed(2)), both(({ seconds }) => `${Math.round(seconds)} s`), both(({ output }) => Math.round(output).toLocaleString('en-US')), both(({ cold }) => `$${cold.toFixed(2)}`), ({ b }) => (b.expected ? `\`${b.expected}\`: ${b.isActivated ? 'yes' : 'no'}` : 'None fits')]
+  const cells = [({ task }) => `\`${task}\``, ({ name }) => name, both(({ score }) => score.toFixed(2)), both(({ seconds }) => `${Math.round(seconds)} s`), both(({ output }) => Math.round(output).toLocaleString('en-US')), both(({ cold }) => `$${cold.toFixed(2)}`), ({ b }) => (b.expected ? `\`${b.expected}\`: ${b.isActivated ? 'yes' : 'no'}` : `None fits${b.loaded ? ', but one loaded' : ''}`)]
   const describeCosts = all.map(({ a, b, task, name }) => `${name}, ${task}: $${a.cold.toFixed(2)} and $${b.cold.toFixed(2)}.`).join(' ')
   return [
     '',
-    `### ${TRACKS[id].name}: every run`,
+    `### ${name}: every run`,
     '',
     'Each cell shows A / B. There is one run for each, so a difference between two runs can be chance.',
     '',
@@ -214,6 +215,16 @@ function everyRun(runs, id) {
   ]
 }
 
+// The sets of the controlled track have different tasks, such as the pilot and the harder
+// follow-up. Each has its own tables and charts, so that no figure adds them up.
+function sectionsOf(tracks) {
+  return Object.entries(TRACKS).flatMap(([track, { name }]) => {
+    const sets = track === 'controlled' ? [...new Set(tracks[track].map(({ set }) => set))] : []
+    if (sets.length < 2) return [{ id: track, track, name, runs: tracks[track] }]
+    return sets.map((label, index) => ({ id: index ? `${track}-${label}` : track, track, name: index ? `${name}, ${label}` : name, label, runs: tracks[track].filter(({ set }) => set === label) }))
+  })
+}
+
 const describe = (groups) => groups.map(({ name, rows }) => `${name}: ${rows.map((row) => `${row.name} ${row.correct} of ${row.total}`).join(', ')}.`).join(' ')
 const sourcesOf = (runs) => [...new Set(runs.map(({ source }) => source))]
 
@@ -224,9 +235,10 @@ function readmeBlock(tracks) {
     const count = sourcesOf(tracks[id]).length
     lines.push(`| [${name}](${doc}) | ${what} | ${count ? `[${count} published](docs/RESULTS.md#${id})` : 'None yet'} |`)
   }
-  for (const [id, { name, unit }] of Object.entries(TRACKS)) {
-    if (!tracks[id].length) continue
-    lines.push('', `**${name}.** ${noteOn(tracks[id], id)}`, '', '<picture>', `  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/results-${id}-dark.svg">`, `  <img src="docs/assets/results-${id}-light.svg" width="480" alt="${escape(`${capital(unit)} solved completely. ${describe(summarize(tracks[id]))}`)}">`, '</picture>')
+  for (const { id, track, label, runs } of sectionsOf(tracks)) {
+    if (!runs.length) continue
+    const { name, unit } = TRACKS[track]
+    lines.push('', `**${label ? `${name}, ${label}` : name}.** ${noteOn(runs, track)}`, '', '<picture>', `  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/results-${id}-dark.svg">`, `  <img src="docs/assets/results-${id}-light.svg" width="480" alt="${escape(`${capital(unit)} solved completely. ${describe(summarize(runs))}`)}">`, '</picture>')
   }
   return lines.join('\n')
 }
@@ -243,20 +255,21 @@ const noteOn = (runs, id) => (runs.every(({ correct, total }) => correct === tot
 function resultsPage(tracks) {
   const number = (value) => Math.round(value).toLocaleString('en-US')
   const lines = ['# Results', '', 'Written by `node scripts/results.mjs` from the published files. The three tracks are never combined, and neither are models. [How to read them](BENCHMARK.md#three-tracks)']
-  for (const [id, { name, doc, unit }] of Object.entries(TRACKS)) {
+  for (const { id, track, name, label, runs } of sectionsOf(tracks)) {
+    const { doc, unit } = TRACKS[track]
     lines.push('', `## ${name}`, '')
-    if (!tracks[id].length) {
+    if (!runs.length) {
       lines.push('No results yet.')
       continue
     }
-    lines.push(`${noteOn(tracks[id], id)} [Method](${path.posix.relative('docs', doc)})`)
-    for (const group of summarize(tracks[id])) {
+    lines.push(`${label ? `Set: ${label}. ` : ''}${noteOn(runs, track)} [Method](${path.posix.relative('docs', doc)})`)
+    for (const group of summarize(runs)) {
       lines.push('', `### ${name}: ${group.name}`, '', `| Condition | Solved completely | Median time | Median context | Median output |`, '| :- | -: | -: | -: | -: |')
       for (const row of group.rows) lines.push(`| ${row.letter}: ${row.name} | ${row.correct} of ${row.total} ${unit} | ${row.minutes.toFixed(1)} min | ${number(row.context)} tokens | ${number(row.output)} tokens |`)
     }
-    if (id === 'controlled') lines.push(...everyRun(tracks[id], id))
-    lines.push(...withoutNeed(tracks[id].filter(({ isUnrelated }) => isUnrelated), name))
-    lines.push('', 'Files:', '', ...sourcesOf(tracks[id]).map((source) => `- [${path.posix.basename(source)}](../${source})`))
+    if (track === 'controlled') lines.push(...everyRun(runs, id, name))
+    lines.push(...withoutNeed(runs.filter(({ isUnrelated }) => isUnrelated), name))
+    lines.push('', 'Files:', '', ...sourcesOf(runs).map((source) => `- [${path.posix.basename(source)}](../${source})`))
   }
   return `${lines.join('\n')}\n`
 }
@@ -291,11 +304,13 @@ export function buildResults(root) {
     'README.md': `${readme.slice(0, start + START.length)}\n\n${readmeBlock(tracks)}\n\n${readme.slice(end)}`,
     'docs/RESULTS.md': resultsPage(tracks),
   }
-  for (const [id, { unit }] of Object.entries(TRACKS)) {
-    for (const theme of Object.keys(THEMES)) files[`docs/assets/results-${id}-${theme}.svg`] = tracks[id].length ? drawChart(summarize(tracks[id]), unit, theme) : null
+  for (const { id, track, runs } of sectionsOf(tracks)) {
+    const costs = track === 'controlled' ? pairs(runs) : []
+    for (const theme of Object.keys(THEMES)) {
+      files[`docs/assets/results-${id}-${theme}.svg`] = runs.length ? drawChart(summarize(runs), TRACKS[track].unit, theme) : null
+      if (track === 'controlled') files[`docs/assets/results-${id}-cost-${theme}.svg`] = costs.length ? drawCosts(costs, theme) : null
+    }
   }
-  const costs = pairs(tracks.controlled)
-  for (const theme of Object.keys(THEMES)) files[`docs/assets/results-controlled-cost-${theme}.svg`] = costs.length ? drawCosts(costs, theme) : null
   return files
 }
 

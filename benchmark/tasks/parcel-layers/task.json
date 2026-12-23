@@ -1,0 +1,7 @@
+{
+  "skill": null,
+  "title": "Splitting a program that has grown into one file",
+  "timeoutMinutes": 20,
+  "maxUsd": 2.5,
+  "protected": ["docs/architecture.md", "test/tracker.test.mjs"]
+}

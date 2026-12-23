@@ -13,8 +13,25 @@ export function createRuns({ models, arms, pilot }, tasks) {
       }
     }
   }
-  return runs.map((run, index) => ({ id: `${String(index + 1).padStart(2, '0')}-${run.task}-${run.model}-${run.arm}`, ...run }))
+  return numbered(runs)
 }
+
+// For the follow-up: every task once with every model. Both arms of a pair still run back to
+// back. Chance doesn't choose which one is first, because with few pairs it could favour one
+// arm. Instead, the two models of a task start with different arms, and each model starts with
+// the baseline in half of its tasks, and also in half of its controls.
+export function createBalancedRuns({ arms, followUp }, tasks) {
+  const random = seededRandom(followUp.seed)
+  const alternate = (group) => shuffle(group, random).map((task, index) => ({ task, first: index % 2 }))
+  const order = shuffle([...alternate(tasks.filter(({ skill }) => skill)), ...alternate(tasks.filter(({ skill }) => !skill))], random)
+  const runs = order.flatMap(({ task, first }) => {
+    const pairs = followUp.models.map((model, index) => ({ model, own: (first + index) % 2 ? arms.toReversed() : arms }))
+    return shuffle(pairs, random).flatMap(({ model, own }) => own.map((arm) => ({ task: task.id, model, arm, trial: 1 })))
+  })
+  return numbered(runs)
+}
+
+const numbered = (runs) => runs.map((run, index) => ({ id: `${String(index + 1).padStart(2, '0')}-${run.task}-${run.model}-${run.arm}`, ...run }))
 
 // For the other two tracks: all conditions of a task run one after the other, in random
 // order, and the tasks are in random order too.
@@ -54,12 +71,13 @@ export function estimateRun(assumptions, price, arm, size) {
   return { written, read, generated, usd }
 }
 
-export function estimatePilot(plan, tasks, runs) {
+// `set` is the part of plan.json that the runs belong to, such as plan.pilot.
+export function estimateRuns(plan, set, tasks, runs) {
   const byId = Object.fromEntries(tasks.map((task) => [task.id, task]))
   const total = (size, filter = () => true) =>
     runs.filter(filter).reduce(
       (sum, run) => {
-        const { start, toolkitFactor, tasks: numbers } = plan.pilot.estimate
+        const { start, toolkitFactor, tasks: numbers } = set.estimate
         const { price } = plan.models.find((model) => model.id === run.model)
         const part = estimateRun({ start, toolkitFactor, ...numbers[run.task] }, price, run.arm, size)
         return { written: sum.written + part.written, read: sum.read + part.read, generated: sum.generated + part.generated, usd: sum.usd + part.usd }

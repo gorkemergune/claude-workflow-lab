@@ -1,6 +1,6 @@
 # Benchmark design
 
-**Status: the [pilot](#what-the-pilot-showed) of the controlled track is finished. It is too small to show whether the skills help. The other two tracks have run only with a simulated API.** Any claim about performance must link to a [published result](RESULTS.md) that follows this document.
+**Status: the [pilot](#what-the-pilot-showed) of the controlled track is finished. It is too small to show whether the skills help. Its [follow-up](FOLLOW_UP.md) with harder tasks is ready but not approved. The other two tracks have run only with a simulated API.** Any claim about performance must link to a [published result](RESULTS.md) that follows this document.
 
 ## Three tracks
 
@@ -31,7 +31,7 @@ The [third-party skills](THIRD_PARTY.md) have fixed versions from Superpowers an
 
 ### Tasks that fit no skill
 
-A toolkit also has a price where it can't help. Two community topics, `algorithms-journeys` and `planning-billing`, fit none of our automatic skills, and the full evaluation has 10 unrelated tasks. For these, the results show separately:
+A toolkit also has a price where it can't help. Two community topics, `algorithms-journeys` and `planning-billing`, fit none of our automatic skills. So do two tasks of the [follow-up](FOLLOW_UP.md), and the full evaluation has 10 unrelated tasks. For these, the results show separately:
 
 - **Unnecessary activation:** the number of sessions in which one of our skills loaded anyway.
 - **Overhead:** time, context, and output compared with condition A. Even without a loaded skill, the names and descriptions are part of every request.
@@ -181,7 +181,9 @@ Claude Code's documentation says that the sandbox isn't a security boundary. It 
 | `node benchmark/run.mjs --mock` | Runs all 24 sessions with the real Claude Code and a simulated API on the same computer | Free |
 | `node benchmark/run.mjs --paid --max-total-usd <n>` | Runs the pilot | Paid |
 
-A paid run starts only if all of this is true: `pilot.approvedToRun` is `true` in `benchmark/plan.json`, a spending limit is given, there are no uncommitted changes, and it isn't running in CI. Before each run, the runner checks that the limit can't be passed even if the run uses its whole budget. A stopped pilot continues with `--resume <folder>`.
+With `--set follow-up`, all of these are for the [follow-up](FOLLOW_UP.md) instead.
+
+A paid run starts only if all of this is true: `approvedToRun` is `true` for this set in `benchmark/plan.json`, a spending limit is given, there are no uncommitted changes, and it isn't running in CI. Before each run, the runner checks that the limit can't be passed even if the run uses its whole budget. A stopped set continues with `--resume <folder>`.
 
 It needs macOS, Linux, or WSL2, Node.js 22.15 or later, and Chrome, Chromium, or Edge. Linux also needs `bubblewrap` and `socat`, and Ubuntu needs an [AppArmor profile](https://code.claude.com/docs/en/sandbox-troubleshooting) for them. Node.js can't be unpacked directly into the home folder, because sessions can't read it. A paid run also needs a [sign-in](#sign-in).
 
@@ -220,7 +222,7 @@ For every task, the starting files score 0 and the reference solution scores 1. 
 
 **What it can't show:** whether the toolkit helps. One trial for each combination says nothing reliable about quality, so pilot scores are never used as evidence. `math-check` is left out because its tasks are the shortest and the simplest to grade.
 
-The pilot is the only paid evaluation planned for now, and the first time any model runs these skills. If it leads to changes in a skill, its tasks become practice tasks and aren't scored later.
+The pilot was the first time any model ran these skills. If it leads to changes in a skill, its tasks become practice tasks and aren't scored later.
 
 The maintainer approved it on 2026-12-23, with a limit of $25 in estimated cost.
 
@@ -242,11 +244,15 @@ It ran on 2026-12-23. [Every run](RESULTS.md#controlled-every-run) · [Data](../
 
 **Checked afterwards:** all 24 results were graded again from the saved work, with the same scores. A second review of the recorded events, by another Claude session, came to the same measurements and found no access to hidden checks.
 
-**To fix before the next controlled runs:**
+**To fix before the full evaluation:**
 
-- Harder tasks, which plain Claude Code sometimes fails. The hidden checks also missed real differences: a badge that sticks out of its card, and two reports that left out four other invoices with wrong due dates.
+- Harder tasks, which plain Claude Code sometimes fails. The [follow-up](FOLLOW_UP.md) has six. The hidden checks also missed real differences: a badge that sticks out of its card, and two reports that left out four other invoices with wrong due dates.
 - Compare costs as if the cache had been empty. The second run of a pair reused a part of what the first one had paid for. The results page now does this.
-- `test-strength` needs a description that also loads it on the 5.5 models.
+- `test-strength` needs a description that also loads it on the 5.5 models. The follow-up still uses the skills of the pilot.
+
+## Follow-up: 24 runs, not approved
+
+Six harder tasks on Opus 5.6 and Sonnet 5.6, each with and without the toolkit. Two of them fit none of our skills, to show unnecessary activation. The tasks, the order, the criteria, and the estimated cost were fixed before the first run and have [their own page](FOLLOW_UP.md).
 
 ## Full evaluation: not approved
 

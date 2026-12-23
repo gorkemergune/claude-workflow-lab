@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.png binary
 *.jpg binary
+# The lines of this file end with \r\n on purpose.
+benchmark/tasks/nightly-import/workspace/data/sample.csv -text

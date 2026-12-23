@@ -47,9 +47,9 @@ export const ownRuns = (task, model, scores) =>
     tokens: { input: 1, cacheWrite: 1, cacheRead: 1, output: 1 },
   }))
 
-export function writeRuns(folder, { track, mode = 'paid', runs, plannedRuns = runs.length }) {
+export function writeRuns(folder, { track, set, mode = 'paid', runs, plannedRuns = runs.length }) {
   mkdirSync(folder, { recursive: true })
-  const meta = { track, mode, startedAt: '2030-01-15T10:00:00.000Z', effort: 'medium', plannedRuns }
+  const meta = { track, set, mode, startedAt: '2030-01-15T10:00:00.000Z', effort: 'medium', plannedRuns }
   writeFileSync(path.join(folder, 'results.json'), JSON.stringify({ meta, runs, discarded: [] }))
   return folder
 }

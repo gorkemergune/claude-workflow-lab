@@ -1,0 +1,7 @@
+{
+  "skill": "math-check",
+  "title": "A yearly settlement that is right to the cent",
+  "timeoutMinutes": 20,
+  "maxUsd": 2.5,
+  "protected": ["docs/settlement.md", "data/building.json"]
+}

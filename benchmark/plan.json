@@ -31,6 +31,26 @@
     },
     "approvedToRun": false
   },
+  "followUp": {
+    "models": ["claude-opus-5-6", "claude-sonnet-5-6"],
+    "tasks": ["card-statements", "nightly-import", "job-queue-tests", "shared-costs"],
+    "controls": ["parcel-layers", "offline-sync"],
+    "runs": 24,
+    "seed": 20261223,
+    "estimate": {
+      "start": 14500,
+      "toolkitFactor": 1.15,
+      "tasks": {
+        "card-statements": { "turns": 20, "tokensPerTurn": 1500, "output": 13000 },
+        "nightly-import": { "turns": 18, "tokensPerTurn": 1500, "output": 13000 },
+        "job-queue-tests": { "turns": 14, "tokensPerTurn": 1700, "output": 17000 },
+        "shared-costs": { "turns": 16, "tokensPerTurn": 1700, "output": 15000 },
+        "parcel-layers": { "turns": 20, "tokensPerTurn": 1700, "output": 15000 },
+        "offline-sync": { "turns": 22, "tokensPerTurn": 1800, "output": 18000 }
+      }
+    },
+    "approvedToRun": false
+  },
   "full": {
     "skills": ["visual-polish", "test-strength", "root-cause", "math-check"],
     "tasksPerSkill": 20,
