@@ -4,7 +4,7 @@ Claude Workflow Lab is a set of Claude Code skills and a benchmark for them. Rea
 
 ## Current stage
 
-M1 and M2 in `docs/ROADMAP.md` are built, and so are the runner and the tasks of all three benchmark tracks: controlled (`benchmark/run.mjs`), long-horizon (`benchmark/long-horizon.mjs`), and community (`benchmark/community.mjs`). The 24-run pilot is finished and published. Nothing else that is paid has run. Start a milestone only after the maintainer approves it, and update this section when one is finished.
+M1 and M2 in `docs/ROADMAP.md` are built, and so are the runner and the tasks of all three benchmark tracks: controlled (`benchmark/run.mjs`), long-horizon (`benchmark/long-horizon.mjs`), and community (`benchmark/community.mjs`). The 24-run pilot is finished and published. Its follow-up with harder tasks (`docs/FOLLOW_UP.md`) is rehearsed and waits for approval. Nothing else that is paid has run. Start a milestone only after the maintainer approves it, and update this section when one is finished.
 
 ## Commands
 
@@ -14,13 +14,13 @@ Run the first four before saying that a change is finished, and the last one too
 npm run check            # repository rules
 npm test                 # unit tests, including the graders of the benchmark tasks
 npm run check:claude     # validation and an install test in a temporary folder
-npm run check:benchmark  # all 24 sessions of the pilot with a simulated API
+npm run check:benchmark  # all 48 sessions of the pilot and the follow-up with a simulated API
 npm run check:tracks     # two community topics and one long-horizon task, simulated
 ```
 
 ## Rules
 
-- **Spending:** `claude -p`, `claude plugin eval`, and `--paid` in any benchmark script use a paid account. Ask before every use. The approved 24-run pilot is finished, so nothing more is approved: not the full evaluation, not the long-horizon track, and no second pilot. Never run a model on the maintainer's Mac: paid long-horizon runs belong on the Windows desktop.
+- **Spending:** `claude -p`, `claude plugin eval`, and `--paid` in any benchmark script use a paid account. Ask before every use. The approved 24-run pilot is finished, so nothing more is approved: not the follow-up, not the full evaluation, not the long-horizon track, and no second pilot. Never run a model on the maintainer's Mac: paid long-horizon runs belong on the Windows desktop.
 - **Publishing:** don't commit, push, tag, or release without the maintainer's approval.
 - **Evidence:** never write a performance claim without a link to a result in `benchmark/results/`. Never combine tracks or models in one figure. Community results don't count as evidence for a skill, and are shown only in their own section. Never fill in example numbers, not even in a chart. Label figures from Anthropic as Anthropic's.
 - **Models:** make no claim about a model that hasn't been tested. Fable models are out of scope. Change the model list only in `benchmark/plan.json`, and keep model names out of skills.
@@ -45,7 +45,8 @@ These rules apply to `benchmark/tasks`, `benchmark/long-horizon`, and `community
 - Every hidden check follows from the prompt or a file in `workspace/`. Check for behaviour, never for one way of writing the code.
 - The names of hidden checks have a meaning. `keep: ` worked before, and `must: ` can't be missing, such as rejecting forged payments. If one of them fails, the score is 0. `skill: ` is reported but not scored. In long-horizon tasks, `3: ` was asked for by stage 3.
 - The starting files must score 0 and `hidden/solution` must score 1. `npm test` checks both, for every stage of a long-horizon task.
-- Keep at least two topics that fit none of our skills (`"skill": null`). They measure unnecessary activation and overhead, so don't add a request to them that one of our skills covers.
+- The tasks and criteria of the follow-up are fixed once its first paid run starts. After that, change them only as `docs/FOLLOW_UP.md` allows.
+- Keep at least two topics, and two tasks of the follow-up, that fit none of our skills (`"skill": null`). They measure unnecessary activation and overhead, so don't add a request to them that one of our skills covers.
 - In long-horizon tasks, `"brief"` and `"handoff"` add the requests from `benchmark/lib/steps.mjs`. The text must stay the same in every condition.
 - Third-party skills need a fixed version and hash in `benchmark/third-party.json`, and the same facts in `docs/THIRD_PARTY.md`.
 - A grader never imports the project's code into its own process. Use `runChecks` and `startServer` in `benchmark/lib/grading.mjs`.

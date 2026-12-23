@@ -40,6 +40,16 @@ The pilot was the first time a model ran these skills. Practice runs and loading
 
 **Decision point:** the maintainer uses the measured cost to choose the size of the full evaluation, or to stop. The pilot tasks were too easy, so harder ones come first.
 
+## Follow-up to the pilot (prepared, not approved to run)
+
+- [x] Analysis of the pilot's ceiling effect
+- [x] Four harder tasks for `root-cause`, `test-strength`, and `math-check`, and two that fit none of our skills
+- [x] [Criteria](FOLLOW_UP.md#criteria-fixed-before-the-first-run) and a balanced order, fixed before the first run
+- [x] All 24 sessions rehearsed with a simulated API
+- [ ] The 24 runs on Opus 5.6 and Sonnet 5.6, after approval
+
+**Done when** all 24 runs are published in their own section, with every pair. It can show whether these tasks are hard enough, but not whether the toolkit helps.
+
 ## Community benchmark (topics approved, not yet run)
 
 - [x] Eight [topics](../community-benchmarks/topics/README.md) with prompts, starting files, hidden checks, and reference solutions
