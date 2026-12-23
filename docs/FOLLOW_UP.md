@@ -1,6 +1,6 @@
 # Follow-up to the pilot
 
-**Status: prepared and rehearsed for free. It isn't approved, and no model has seen these tasks.** Everything on this page was written before the first run. The method, isolation, and measurements are those of the [controlled track](BENCHMARK.md).
+**Status: approved by the maintainer on 2026-12-23, with a limit of $19.90 in estimated cost.** Everything on this page was written before the first run. The method, isolation, and measurements are those of the [controlled track](BENCHMARK.md).
 
 ## Why the pilot can't be read
 
