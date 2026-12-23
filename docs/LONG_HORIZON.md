@@ -2,7 +2,7 @@
 
 Short tasks don't show what happens when work goes on for hours: requirements change, an early shortcut causes a bug later, and a new session has to continue without the old conversation. This track tests that.
 
-**Status:** all eight runs work in a rehearsal with a simulated model, in WSL2 on the maintainer's Windows desktop. The maintainer approved phase 1 on 2026-12-23, with a limit of $35 for its four runs. Phase 2 isn't approved.
+**Status:** all eight runs work in a rehearsal with a simulated model, in WSL2 on the maintainer's Windows desktop. The four runs of phase 1 finished on 2026-12-23. None was interrupted or left out, and together they cost an estimated $19.38 of the approved $35. Their results stay closed until the [blind review](#blind-review) is complete. Phase 2 isn't approved.
 
 ## The comparison
 
@@ -83,6 +83,8 @@ Hidden checks can't tell whether a design makes sense. A person therefore judges
 5. `--finish` stores the points. Only then are the results opened, and publishing refuses to work without them.
 
 The points are never added to the score, and never to each other. They are the opinion of one person.
+
+**A change for phase 1, made before the review and before the results were opened:** the numbers of the copies come from the public seed in `plan.json`, so a free rehearsal shows which run is behind a number. The reviewer therefore gets the same copies under the letters A to D, from a new and secret random draw. The questions, the copies, and the results are unchanged.
 
 ## Conditions
 

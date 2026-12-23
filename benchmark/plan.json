@@ -64,7 +64,7 @@
   },
   "longHorizon": {
     "phases": [
-      { "task": "metering", "approvedToRun": true },
+      { "task": "metering", "approvedToRun": false },
       { "task": "helpdesk", "approvedToRun": false }
     ],
     "models": ["claude-opus-5-6", "claude-sonnet-5-6"],

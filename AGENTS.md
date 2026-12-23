@@ -4,7 +4,7 @@ Claude Workflow Lab is a set of Claude Code skills and a benchmark for them. Rea
 
 ## Current stage
 
-M1 and M2 in `docs/ROADMAP.md` are built, and so are the runner and the tasks of all three benchmark tracks: controlled (`benchmark/run.mjs`), long-horizon (`benchmark/long-horizon.mjs`), and community (`benchmark/community.mjs`). The 24-run pilot is finished and published. So is its 24-run follow-up (`docs/FOLLOW_UP.md`), and both had a ceiling effect. Nothing else that is paid has run. The next step is phase 1 of the long-horizon track (`docs/LONG_HORIZON.md`), which is approved with a limit of $35. Phase 2 is not. Start a milestone only after the maintainer approves it, and update this section when one is finished.
+M1 and M2 in `docs/ROADMAP.md` are built, and so are the runner and the tasks of all three benchmark tracks: controlled (`benchmark/run.mjs`), long-horizon (`benchmark/long-horizon.mjs`), and community (`benchmark/community.mjs`). The 24-run pilot is finished and published. So is its 24-run follow-up (`docs/FOLLOW_UP.md`), and both had a ceiling effect. The four runs of phase 1 of the long-horizon track (`docs/LONG_HORIZON.md`) are finished too, and their results stay closed until the blind review is complete. The next step is that review. Phase 2 is not approved. Start a milestone only after the maintainer approves it, and update this section when one is finished.
 
 ## Commands
 
@@ -20,7 +20,7 @@ npm run check:tracks     # two community topics and two long-horizon runs, simul
 
 ## Rules
 
-- **Spending:** `claude -p`, `claude plugin eval`, and `--paid` in any benchmark script use a paid account. Ask before every use. Only the four `metering` runs of the long-horizon track are approved, once and with a limit of $35. Nothing else is: not `helpdesk`, not the full evaluation, not the loading test, and no second pilot. Never run a model on the maintainer's Mac: paid long-horizon runs belong on the Windows desktop.
+- **Spending:** `claude -p`, `claude plugin eval`, and `--paid` in any benchmark script use a paid account. Ask before every use. The approved pilot, follow-up, and `metering` runs are finished, so nothing more is approved: not `helpdesk`, not the full evaluation, not the loading test, and no second pilot. Never run a model on the maintainer's Mac: paid long-horizon runs belong on the Windows desktop.
 - **Publishing:** don't commit, push, tag, or release without the maintainer's approval.
 - **Evidence:** never write a performance claim without a link to a result in `benchmark/results/`. Never combine tracks or models in one figure. Community results don't count as evidence for a skill, and are shown only in their own section. Never fill in example numbers, not even in a chart. Label figures from Anthropic as Anthropic's.
 - **Models:** make no claim about a model that hasn't been tested. Fable models are out of scope. Change the model list only in `benchmark/plan.json`, and keep model names out of skills.

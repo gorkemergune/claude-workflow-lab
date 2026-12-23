@@ -4,11 +4,11 @@ This file lists notable changes. It follows [Keep a Changelog](https://keepachan
 
 ## [Unreleased]
 
-The skills have run with real models only in a [24-run pilot](docs/BENCHMARK.md#what-the-pilot-showed). It can't show whether they help.
+The skills have run with real models only in a [24-run pilot](docs/BENCHMARK.md#what-the-pilot-showed), its [follow-up](docs/FOLLOW_UP.md), and the first phase of the [long-horizon track](docs/LONG_HORIZON.md), whose results are not open yet. So far, nothing shows whether they help.
 
 ### Added
 
-- A plan for [8 long-horizon runs in two phases](docs/LONG_HORIZON.md#the-comparison), with a fixed order, lower limits, and an estimate. None of them has run with a model
+- A plan for [8 long-horizon runs in two phases](docs/LONG_HORIZON.md#the-comparison), with a fixed order, lower limits, and an estimate. The four runs of phase 1 are finished, and their results stay closed until the blind review is complete
 - Measures for long runs: rules that are remembered, notes, effort to take over, and facts about the structure of the code
 - A blind review of the finished long-horizon projects, with a fixed rubric for architecture and notes
 - A stopped long run can go on with stage 4 or 6 instead of starting again

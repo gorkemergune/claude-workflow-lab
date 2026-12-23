@@ -63,14 +63,16 @@ The pilot was the first time a model ran these skills. What it and the follow-up
 
 It runs next to the milestones, and no milestone depends on it.
 
-## Long-horizon benchmark (only phase 1 approved to run)
+## Long-horizon benchmark (phase 1 has run, phase 2 is not approved)
 
 - [x] Two [projects with six stages](LONG_HORIZON.md), rehearsed on macOS with a simulated API
 - [x] Briefs and notes for `task-brief` and `handoff`, with the same requests in every condition
 - [x] A rehearsal in WSL2 on the maintainer's Windows desktop, with the [Windows guide](WINDOWS.md)
 - [x] A fixed plan for [8 runs in two phases](LONG_HORIZON.md#the-comparison), with measures, a blind review, and an estimate
 - [x] All 8 runs rehearsed, including one that was stopped and continued
-- [ ] Phase 1: the 4 `metering` runs, approved with a limit of $35
+- [x] Phase 1: the 4 `metering` runs
+- [ ] Phase 1: blind review and published results
+- [ ] Phase 2: random numbers for the copies that can't be worked out from the public seed
 - [ ] Phase 2: the 4 `helpdesk` runs, after a decision based on phase 1
 
 ## M4: Full evaluation (not approved)
