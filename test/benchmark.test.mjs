@@ -13,6 +13,7 @@ import { readCredential } from '../benchmark/lib/credential.mjs'
 import { gradeTask, measureCoverage, readTask, runChecks, scoreChecks, scoreStage } from '../benchmark/lib/grading.mjs'
 import { assertCleanStart, assertNothingSeen, hiddenLines } from '../benchmark/lib/leaks.mjs'
 import { startMockApi } from '../benchmark/lib/mock-api.mjs'
+import { sidewaysScroll } from '../benchmark/lib/page-checks.mjs'
 import { applyPatch, createPatch } from '../benchmark/lib/patch.mjs'
 import { createGroups, createRuns, estimatePilot, seededRandom, shuffle } from '../benchmark/lib/plan.mjs'
 import { report } from '../benchmark/lib/report.mjs'
@@ -122,6 +123,8 @@ describe('session', () => {
     assert.equal(clean('/srv/ben/x, ben@host, ben-pc, "ben"'), '/srv/<user>/x, <user>@host, <user>-pc, "<user>"')
     assert.equal(clean('benchmark, bent, 3ben'), 'benchmark, bent, 3ben')
     assert.equal(clean(JSON.stringify('whoami\nben\n')), JSON.stringify('whoami\n<user>\n'))
+    const patch = '--- /dev/null\n+++ b/dev/x\nls 2>/dev/null; echo dev'
+    assert.equal(redact(patch, { base: temp }, [], 'dev'), '--- /dev/null\n+++ b/<user>/x\nls 2>/dev/null; echo <user>')
   })
 })
 
@@ -462,6 +465,18 @@ test('in another program', () => assert.equal(execFileSync(process.execPath, [fi
       await browser.close()
       server.close()
       server.closeAllConnections()
+    }
+  })
+  test('measures a page the same way before and after a picture', { skip: !findBrowser() && 'needs a browser' }, async () => {
+    write('project/index.html', '<!doctype html><style>body { margin: 0 } div { width: 318px; height: 3000px }</style><div>Tall, so it has a scrollbar</div>')
+    const browser = await openBrowser(project())
+    try {
+      const view = await browser.openPage('index.html', { width: 320, height: 900 })
+      assert.deepEqual(await view.evaluate(sidewaysScroll), [])
+      await view.screenshot()
+      assert.deepEqual(await view.evaluate(sidewaysScroll), [])
+    } finally {
+      await browser.close()
     }
   })
   test('measures coverage, with files that no test loads', (context) => {

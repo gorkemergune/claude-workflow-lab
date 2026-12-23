@@ -255,14 +255,15 @@ export const removeSession = (session) => rmSync(session.base, { recursive: true
 
 // Results can be published later, so remove everything that identifies this computer.
 // A user name can be part of an ordinary word, such as "ben" in "benchmark", so it counts
-// only when it stands alone. In JSON, a new line before it is written as \n.
+// only when it stands alone. In JSON, a new line before it is written as \n. A user can also
+// be called "dev", and patches need /dev/null.
 export function redact(text, session, secrets = [], user = userInfo().username) {
   const replacements = [
     ...secrets.filter(Boolean).map((secret) => [secret, '<credential>']),
     [session.base, '<session>'],
     [repository, '<repository>'],
     [homedir(), '<home>'],
-    [new RegExp(`(?:(?<![\\p{L}\\p{N}])|(?<=\\\\[nrt]))${user.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'gu'), '<user>'],
+    [new RegExp(`(?:(?<![\\p{L}\\p{N}])|(?<=\\\\[nrt]))${user.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}]|(?<=/dev)/(?:null|std\\w+|fd|tty|u?random|zero)\\b)`, 'gu'), '<user>'],
   ]
   return replacements.reduce((result, [from, to]) => result.replaceAll(from, to), text)
 }

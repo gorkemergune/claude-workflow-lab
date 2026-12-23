@@ -12,7 +12,7 @@ In PowerShell **as an administrator**:
 wsl --install -d Ubuntu
 ```
 
-Restart if Windows asks for it, open **Ubuntu** from the Start menu, and choose a user name and password. Sessions can see the user name, so take a neutral one, such as `dev`. `wsl -l -v` in PowerShell should show version 2.
+Restart if Windows asks for it, open **Ubuntu** from the Start menu, and choose a user name and password. Sessions can see the user name, and results leave it out, so take one that isn't a word, such as `dev7`. `wsl -l -v` in PowerShell should show version 2.
 
 **Recommended** if you use this Ubuntu for nothing else: cut its connection to your Windows files and programs. In Ubuntu:
 
