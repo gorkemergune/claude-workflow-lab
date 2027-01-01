@@ -1,0 +1,213 @@
+{
+  "$schema": "../../schema.json",
+  "date": "2027-01-01",
+  "platform": "wsl2",
+  "claudeCode": "2.1.358",
+  "toolkitCommit": "650b61401d34979dbb3c99bf0101ee651a76b597",
+  "thirdParty": {
+    "superpowers": "522986dabe61efd8bee711a6ffe30df679cf6195",
+    "anthropic-skills": "c82f95bc9d46711013adb11f692bcd915f559ce0"
+  },
+  "model": "claude-sonnet-5-6",
+  "effort": "medium",
+  "seed": 880211286,
+  "isProjectContributor": false,
+  "topics": [
+    {
+      "topic": "debugging-stock",
+      "order": [
+        "third-party",
+        "toolkit",
+        "baseline"
+      ],
+      "runs": {
+        "baseline": {
+          "outcome": "completed",
+          "score": 1,
+          "checks": {
+            "passed": 7,
+            "total": 7
+          },
+          "skillChecks": {
+            "passed": 1,
+            "total": 1
+          },
+          "coverage": 1,
+          "codeQuality": 6,
+          "visualQuality": null,
+          "skillQuality": {
+            "points": 2,
+            "most": 2
+          },
+          "wallSeconds": 25,
+          "apiSeconds": 23,
+          "tokens": {
+            "input": 10,
+            "output": 2975,
+            "cacheRead": 80270,
+            "cacheWrite": 17140
+          },
+          "skillsLoaded": []
+        },
+        "toolkit": {
+          "outcome": "completed",
+          "score": 1,
+          "checks": {
+            "passed": 7,
+            "total": 7
+          },
+          "skillChecks": {
+            "passed": 1,
+            "total": 1
+          },
+          "coverage": 1,
+          "codeQuality": 8,
+          "visualQuality": null,
+          "skillQuality": {
+            "points": 2,
+            "most": 2
+          },
+          "wallSeconds": 38,
+          "apiSeconds": 25,
+          "tokens": {
+            "input": 12,
+            "output": 3297,
+            "cacheRead": 101626,
+            "cacheWrite": 16603
+          },
+          "skillsLoaded": [
+            "workflow-lab:root-cause"
+          ]
+        },
+        "third-party": {
+          "outcome": "completed",
+          "score": 1,
+          "checks": {
+            "passed": 7,
+            "total": 7
+          },
+          "skillChecks": {
+            "passed": 1,
+            "total": 1
+          },
+          "coverage": 1,
+          "codeQuality": 7,
+          "visualQuality": null,
+          "skillQuality": {
+            "points": 2,
+            "most": 2
+          },
+          "wallSeconds": 36,
+          "apiSeconds": 23,
+          "tokens": {
+            "input": 12,
+            "output": 2871,
+            "cacheRead": 99019,
+            "cacheWrite": 16909
+          },
+          "skillsLoaded": []
+        }
+      }
+    },
+    {
+      "topic": "testing-shipping",
+      "order": [
+        "third-party",
+        "baseline",
+        "toolkit"
+      ],
+      "runs": {
+        "baseline": {
+          "outcome": "completed",
+          "score": 0,
+          "checks": {
+            "passed": 1,
+            "total": 22
+          },
+          "skillChecks": {
+            "passed": 0,
+            "total": 1
+          },
+          "coverage": 1,
+          "codeQuality": 7,
+          "visualQuality": null,
+          "skillQuality": {
+            "points": 2,
+            "most": 2
+          },
+          "wallSeconds": 46,
+          "apiSeconds": 36,
+          "tokens": {
+            "input": 8,
+            "output": 5721,
+            "cacheRead": 58630,
+            "cacheWrite": 16014
+          },
+          "skillsLoaded": []
+        },
+        "toolkit": {
+          "outcome": "completed",
+          "score": 0,
+          "checks": {
+            "passed": 1,
+            "total": 22
+          },
+          "skillChecks": {
+            "passed": 0,
+            "total": 1
+          },
+          "coverage": 1,
+          "codeQuality": 7,
+          "visualQuality": null,
+          "skillQuality": {
+            "points": 2,
+            "most": 2
+          },
+          "wallSeconds": 40,
+          "apiSeconds": 36,
+          "tokens": {
+            "input": 10,
+            "output": 5350,
+            "cacheRead": 83248,
+            "cacheWrite": 17213
+          },
+          "skillsLoaded": [
+            "workflow-lab:test-strength"
+          ]
+        },
+        "third-party": {
+          "outcome": "completed",
+          "score": 0,
+          "checks": {
+            "passed": 1,
+            "total": 22
+          },
+          "skillChecks": {
+            "passed": 0,
+            "total": 1
+          },
+          "coverage": 1,
+          "codeQuality": 8,
+          "visualQuality": null,
+          "skillQuality": {
+            "points": 2,
+            "most": 2
+          },
+          "wallSeconds": 42,
+          "apiSeconds": 38,
+          "tokens": {
+            "input": 12,
+            "output": 5840,
+            "cacheRead": 97553,
+            "cacheWrite": 26036
+          },
+          "skillsLoaded": []
+        }
+      }
+    }
+  ],
+  "feedback": {
+    "helped": "githubdaki açıklamalar anlamamı kolaylaştırdı. prompt ve istenenleri okuyup ona göre değerlendirdim.",
+    "gotInTheWay": "fits ve clear'ı değerlendirmek kolaydı ancak contained ve robustu tam nasıl değerlendireceğimi bilemedim. bana bir sorun yok gibi görünüyorlardı çünkü."
+  }
+}

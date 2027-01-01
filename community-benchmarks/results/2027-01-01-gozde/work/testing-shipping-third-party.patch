@@ -1,0 +1,193 @@
+diff --git a/src/shipping.mjs b/src/shipping.mjs
+index 5554e88..fda9fed 100644
+--- a/src/shipping.mjs
++++ b/src/shipping.mjs
+@@ -16,6 +16,7 @@ const ZONES = {
+ const ISLAND = { extra: 890, days: 4 }
+ const EXPRESS = { extra: 750, days: 1, countries: ['DE', 'AT'] }
+ const FREE_FROM = 5000
++const FREE_UP_TO = 20
+ const LATE_FROM = 14
+ 
+ export class ShippingError extends Error {
+@@ -29,12 +30,12 @@ export class ShippingError extends Error {
+ export function quote({ weight, country, postcode = '', value, express = false, orderedAt }) {
+   const [, basePrice] = PRICES.find(([limit]) => weight <= limit) ?? []
+   if (!(weight > 0) || basePrice === undefined) throw new ShippingError('WEIGHT', `Can't ship ${weight} kg`)
+-  const zone = ZONES[country]
++  const zone = Object.hasOwn(ZONES, country) ? ZONES[country] : undefined
+   if (!zone) throw new ShippingError('COUNTRY', `Can't ship to ${country}`)
+   const isIsland = country === 'DE' && /^2[56]9/.test(postcode)
+   if (express && (isIsland || !EXPRESS.countries.includes(country))) throw new ShippingError('EXPRESS', 'Express is not available there')
+ 
+-  const isFree = country === 'DE' && value >= FREE_FROM
++  const isFree = country === 'DE' && value >= FREE_FROM && weight <= FREE_UP_TO
+   let price = isFree ? 0 : basePrice + zone.extra
+   if (isIsland) price += ISLAND.extra
+   if (express) price += EXPRESS.extra
+diff --git a/test/shipping.test.mjs b/test/shipping.test.mjs
+index 8cb3bef..f75afea 100644
+--- a/test/shipping.test.mjs
++++ b/test/shipping.test.mjs
+@@ -1,9 +1,155 @@
++// Expected values come from docs/rules.md, not from the code.
++// Prices are in cents, weights in kilograms.
+ import assert from 'node:assert/strict'
+-import { test } from 'node:test'
+-import { quote } from '../src/shipping.mjs'
++import { describe, test } from 'node:test'
++import { quote, ShippingError } from '../src/shipping.mjs'
+ 
+-test('quotes a parcel', () => {
+-  const result = quote({ weight: 0.8, country: 'DE', postcode: '10115', value: 2999, orderedAt: '2027-02-03T09:30' })
+-  assert.ok(result.price > 0)
+-  assert.ok(result.days > 0)
++// A mainland German parcel below the free shipping threshold, ordered in the morning.
++const parcel = (overrides = {}) =>
++  quote({ weight: 0.8, country: 'DE', postcode: '10115', value: 2000, orderedAt: '2027-02-03T09:30', ...overrides })
++
++const assertRejected = (overrides, code) =>
++  assert.throws(
++    () => parcel(overrides),
++    (error) => error instanceof ShippingError && error.code === code,
++    `expected ${code} for ${JSON.stringify(overrides)}`,
++  )
++
++const ABROAD = [
++  // country, extra price, days
++  ['AT', 500, 4],
++  ['FR', 500, 4],
++  ['NL', 500, 4],
++  ['PL', 500, 4],
++  ['CH', 1200, 7],
++  ['NO', 1200, 7],
++]
++const ISLAND_POSTCODES = ['25946', '25999', '26900', '26999']
++
++describe('weight', () => {
++  for (const [weight, price] of [
++    [0.001, 490],
++    [1, 490],
++    [1.001, 690],
++    [5, 690],
++    [5.001, 1250],
++    [20, 1250],
++    [20.001, 1990],
++    [31.5, 1990],
++  ]) {
++    test(`${weight} kg costs ${price}`, () => assert.equal(parcel({ weight }).price, price))
++  }
++
++  test('rejects parcels that are too heavy or weigh nothing', () => {
++    for (const weight of [31.501, 100, 0, -1, NaN, undefined]) assertRejected({ weight }, 'WEIGHT')
++  })
++})
++
++describe('destination', () => {
++  test('Germany takes 2 days', () => assert.deepEqual(parcel(), { price: 490, days: 2 }))
++
++  for (const [country, extra, days] of ABROAD) {
++    test(`${country} costs ${extra} more and takes ${days} days`, () => {
++      // One weight per price tier, so the surcharge is checked on each.
++      for (const [weight, base] of [[1, 490], [5, 690], [20, 1250], [31.5, 1990]]) {
++        assert.deepEqual(parcel({ country, weight }), { price: base + extra, days })
++      }
++    })
++  }
++
++  test('rejects every other country', () => {
++    // The last three are names that every JavaScript object inherits.
++    for (const country of ['US', 'GB', 'BE', 'de', '', undefined, 'toString', 'constructor', '__proto__']) {
++      assertRejected({ country }, 'COUNTRY')
++    }
++  })
++})
++
++describe('German islands', () => {
++  for (const postcode of ISLAND_POSTCODES) {
++    test(`${postcode} costs 890 more and takes 4 days`, () => {
++      assert.deepEqual(parcel({ postcode }), { price: 1380, days: 4 })
++    })
++  }
++
++  test('other postcodes are mainland', () => {
++    for (const postcode of ['25899', '26000', '26899', '27000', '27900', '24900', '12590', '12690']) {
++      assert.deepEqual(parcel({ postcode }), { price: 490, days: 2 }, postcode)
++    }
++  })
++
++  test('the island rule applies only in Germany', () => {
++    for (const [country, extra, days] of ABROAD) {
++      assert.deepEqual(parcel({ country, postcode: '25946' }), { price: 490 + extra, days }, country)
++    }
++  })
++})
++
++describe('free shipping', () => {
++  test('starts at exactly €50.00', () => {
++    assert.equal(parcel({ value: 4999 }).price, 490)
++    assert.equal(parcel({ value: 5000 }).price, 0)
++    assert.equal(parcel({ value: 100000 }).price, 0)
++  })
++
++  test('applies up to and including 20 kg', () => {
++    assert.equal(parcel({ value: 5000, weight: 20 }).price, 0)
++    assert.equal(parcel({ value: 5000, weight: 20.001 }).price, 1990)
++    assert.equal(parcel({ value: 5000, weight: 31.5 }).price, 1990)
++  })
++
++  test('keeps the island surcharge', () => {
++    assert.equal(parcel({ value: 5000, postcode: '25946' }).price, 890)
++    assert.equal(parcel({ value: 5000, postcode: '25946', weight: 25 }).price, 1990 + 890)
++  })
++
++  test('does not apply outside Germany', () => {
++    for (const [country, extra] of ABROAD) {
++      assert.equal(parcel({ country, value: 5000 }).price, 490 + extra, country)
++    }
++  })
++
++  test('does not change the delivery time', () => assert.equal(parcel({ value: 5000 }).days, 2))
++})
++
++describe('express', () => {
++  test('costs 750 more and takes 1 day in Germany and Austria', () => {
++    assert.deepEqual(parcel({ express: true }), { price: 1240, days: 1 })
++    assert.deepEqual(parcel({ express: true, country: 'AT' }), { price: 1740, days: 1 })
++  })
++
++  test('is still charged when shipping is free', () => {
++    assert.deepEqual(parcel({ express: true, value: 5000 }), { price: 750, days: 1 })
++  })
++
++  test('is charged on top of a heavy parcel that does not ship free', () => {
++    assert.equal(parcel({ express: true, value: 5000, weight: 25 }).price, 1990 + 750)
++  })
++
++  test('is not available in other countries', () => {
++    for (const country of ['FR', 'NL', 'PL', 'CH', 'NO']) assertRejected({ country, express: true }, 'EXPRESS')
++  })
++
++  test('is not available on islands, even with free shipping', () => {
++    for (const postcode of ISLAND_POSTCODES) {
++      assertRejected({ postcode, express: true }, 'EXPRESS')
++      assertRejected({ postcode, express: true, value: 5000 }, 'EXPRESS')
++    }
++  })
++})
++
++describe('order time', () => {
++  for (const [name, overrides, days] of [
++    ['Germany', {}, 2],
++    ['island', { postcode: '25946' }, 4],
++    ['Austria', { country: 'AT' }, 4],
++    ['Switzerland', { country: 'CH' }, 7],
++    ['express', { express: true }, 1],
++  ]) {
++    test(`${name}: one more day from 14:00`, () => {
++      for (const [time, expected] of [['00:00', days], ['13:59', days], ['14:00', days + 1], ['23:59', days + 1]]) {
++        assert.equal(parcel({ ...overrides, orderedAt: `2027-02-03T${time}` }).days, expected, time)
++      }
++    })
++  }
+ })
