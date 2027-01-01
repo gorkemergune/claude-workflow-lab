@@ -1,0 +1,213 @@
+{
+  "$schema": "../../schema.json",
+  "date": "2027-01-01",
+  "platform": "wsl2",
+  "claudeCode": "2.1.358",
+  "toolkitCommit": "650b61401d34979dbb3c99bf0101ee651a76b597",
+  "thirdParty": {
+    "superpowers": "522986dabe61efd8bee711a6ffe30df679cf6195",
+    "anthropic-skills": "c82f95bc9d46711013adb11f692bcd915f559ce0"
+  },
+  "model": "claude-sonnet-5-6",
+  "effort": "medium",
+  "seed": 976019031,
+  "isProjectContributor": false,
+  "topics": [
+    {
+      "topic": "backend-webhooks",
+      "order": [
+        "third-party",
+        "baseline",
+        "toolkit"
+      ],
+      "runs": {
+        "baseline": {
+          "outcome": "completed",
+          "score": 1,
+          "checks": {
+            "passed": 17,
+            "total": 17
+          },
+          "skillChecks": {
+            "passed": 1,
+            "total": 1
+          },
+          "coverage": 0.96,
+          "codeQuality": 6,
+          "visualQuality": null,
+          "skillQuality": {
+            "points": 2,
+            "most": 2
+          },
+          "wallSeconds": 63,
+          "apiSeconds": 52,
+          "tokens": {
+            "input": 8,
+            "output": 8795,
+            "cacheRead": 58737,
+            "cacheWrite": 19349
+          },
+          "skillsLoaded": []
+        },
+        "toolkit": {
+          "outcome": "completed",
+          "score": 1,
+          "checks": {
+            "passed": 17,
+            "total": 17
+          },
+          "skillChecks": {
+            "passed": 1,
+            "total": 1
+          },
+          "coverage": 0.97,
+          "codeQuality": 7,
+          "visualQuality": null,
+          "skillQuality": {
+            "points": 2,
+            "most": 2
+          },
+          "wallSeconds": 68,
+          "apiSeconds": 57,
+          "tokens": {
+            "input": 10,
+            "output": 9886,
+            "cacheRead": 87436,
+            "cacheWrite": 20935
+          },
+          "skillsLoaded": []
+        },
+        "third-party": {
+          "outcome": "completed",
+          "score": 1,
+          "checks": {
+            "passed": 17,
+            "total": 17
+          },
+          "skillChecks": {
+            "passed": 1,
+            "total": 1
+          },
+          "coverage": 0.96,
+          "codeQuality": 6,
+          "visualQuality": null,
+          "skillQuality": {
+            "points": 2,
+            "most": 2
+          },
+          "wallSeconds": 70,
+          "apiSeconds": 56,
+          "tokens": {
+            "input": 12,
+            "output": 9324,
+            "cacheRead": 128334,
+            "cacheWrite": 26468
+          },
+          "skillsLoaded": [
+            "superpowers:test-driven-development"
+          ]
+        }
+      }
+    },
+    {
+      "topic": "testing-shipping",
+      "order": [
+        "third-party",
+        "toolkit",
+        "baseline"
+      ],
+      "runs": {
+        "baseline": {
+          "outcome": "completed",
+          "score": 0,
+          "checks": {
+            "passed": 1,
+            "total": 22
+          },
+          "skillChecks": {
+            "passed": 0,
+            "total": 1
+          },
+          "coverage": 1,
+          "codeQuality": 4,
+          "visualQuality": null,
+          "skillQuality": {
+            "points": 2,
+            "most": 2
+          },
+          "wallSeconds": 52,
+          "apiSeconds": 34,
+          "tokens": {
+            "input": 10,
+            "output": 5670,
+            "cacheRead": 89783,
+            "cacheWrite": 18311
+          },
+          "skillsLoaded": []
+        },
+        "toolkit": {
+          "outcome": "completed",
+          "score": 0,
+          "checks": {
+            "passed": 1,
+            "total": 22
+          },
+          "skillChecks": {
+            "passed": 0,
+            "total": 1
+          },
+          "coverage": 1,
+          "codeQuality": 8,
+          "visualQuality": null,
+          "skillQuality": {
+            "points": 2,
+            "most": 2
+          },
+          "wallSeconds": 46,
+          "apiSeconds": 31,
+          "tokens": {
+            "input": 8,
+            "output": 5338,
+            "cacheRead": 64372,
+            "cacheWrite": 16117
+          },
+          "skillsLoaded": [
+            "workflow-lab:test-strength"
+          ]
+        },
+        "third-party": {
+          "outcome": "completed",
+          "score": 0,
+          "checks": {
+            "passed": 1,
+            "total": 22
+          },
+          "skillChecks": {
+            "passed": 0,
+            "total": 1
+          },
+          "coverage": 1,
+          "codeQuality": 6,
+          "visualQuality": null,
+          "skillQuality": {
+            "points": 1,
+            "most": 2
+          },
+          "wallSeconds": 52,
+          "apiSeconds": 36,
+          "tokens": {
+            "input": 10,
+            "output": 5832,
+            "cacheRead": 73972,
+            "cacheWrite": 25203
+          },
+          "skillsLoaded": []
+        }
+      }
+    }
+  ],
+  "feedback": {
+    "helped": "skilsleri ilk defa denemek keyifliydi",
+    "gotInTheWay": "Kodları okumak zordu"
+  }
+}

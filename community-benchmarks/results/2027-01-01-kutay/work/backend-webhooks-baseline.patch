@@ -1,0 +1,283 @@
+diff --git a/src/app.mjs b/src/app.mjs
+index 3e4db6c..d894998 100644
+--- a/src/app.mjs
++++ b/src/app.mjs
+@@ -1,15 +1,46 @@
++import { isUsedType, parseEvent, toPayment } from './payments.mjs'
++import { signedTime } from './signature.mjs'
++
++const tolerance = 300 // seconds
++
+ // `request` is { method, path, headers, body }. Header names are in lower case, and the
+ // body is the text that was sent. `now` returns the time in milliseconds.
+ export function createApp({ store, secrets, now = Date.now }) {
+-  async function handle(request) {
++  async function receive({ headers, body }) {
++    const time = signedTime(headers['x-signature'], body, secrets)
++    if (time === null) return answer(401, { error: 'signature' })
++    if (Math.abs(Math.floor(now() / 1000) - time) > tolerance) return answer(400, { error: 'timestamp' })
++
++    const event = parseEvent(body)
++    if (!event) return answer(400, { error: 'body' })
++    if (!isUsedType(event.type)) return answer(200, { status: 'ignored' })
++
++    // A single write, so an event is either counted in full or not at all.
++    const added = await store.insert(`events/${event.id}`, event)
++    return answer(200, { status: added ? 'ok' : 'duplicate' })
++  }
++
++  async function route(request) {
+     const { method, path } = request
+     if (method === 'GET' && path === '/health') return answer(200, { status: 'ok' })
++    if (method === 'POST' && path === '/webhooks/payments') return receive(request)
+     if (method === 'GET' && path.startsWith('/payments/')) {
+-      const payment = await store.get(path.slice(1))
+-      return payment ? answer(200, payment) : answer(404, { error: 'not found' })
++      const id = path.slice('/payments/'.length)
++      // Reads every event. A real database should select them by payment.
++      const events = (await store.list('events/')).filter((event) => event.data.payment === id)
++      return events.length ? answer(200, toPayment(id, events)) : answer(404, { error: 'not found' })
+     }
+     return answer(404, { error: 'not found' })
+   }
++
++  async function handle(request) {
++    try {
++      return await route(request)
++    } catch (error) {
++      console.error(error)
++      return answer(500, { error: 'internal' })
++    }
++  }
+   return { handle }
+ }
+ 
+diff --git a/src/payments.mjs b/src/payments.mjs
+new file mode 100644
+index 0000000..ba29d10
+--- /dev/null
++++ b/src/payments.mjs
+@@ -0,0 +1,35 @@
++// The order also decides between events with the same `created`.
++const statuses = { 'payment.created': 'created', 'payment.succeeded': 'succeeded', 'payment.refunded': 'refunded' }
++const ranks = Object.keys(statuses)
++
++export const isUsedType = (type) => Object.hasOwn(statuses, type)
++
++const isText = (value) => typeof value === 'string' && value !== ''
++
++// Returns the event in the body, or null if the body doesn't hold a complete one.
++export function parseEvent(body) {
++  let event
++  try {
++    event = JSON.parse(body)
++  } catch {
++    return null
++  }
++  const { id, type, created, data } = event ?? {}
++  if (!isText(id) || !isText(type) || !Number.isFinite(created)) return null
++  if (!isUsedType(type)) return { id, type, created }
++  if (!isText(data?.payment) || !Number.isSafeInteger(data.amount) || data.amount <= 0) return null
++  return { id, type, created, data: { payment: data.payment, amount: data.amount } }
++}
++
++// Builds a payment from its events, whatever order they arrived in.
++export function toPayment(id, events) {
++  const ordered = [...events].sort((a, b) => a.created - b.created || ranks.indexOf(a.type) - ranks.indexOf(b.type))
++  const latest = (type) => ordered.findLast((event) => event.type === type)
++  const charge = latest('payment.succeeded') ?? latest('payment.created')
++  return {
++    id,
++    status: statuses[ordered.at(-1).type],
++    amount: charge?.data.amount ?? null,
++    refunded: ordered.filter((event) => event.type === 'payment.refunded').reduce((sum, event) => sum + event.data.amount, 0),
++  }
++}
+diff --git a/src/server.mjs b/src/server.mjs
+index f9e8929..8f2e586 100644
+--- a/src/server.mjs
++++ b/src/server.mjs
+@@ -1,3 +1,4 @@
++import { isUtf8 } from 'node:buffer'
+ import { createServer } from 'node:http'
+ import { createApp } from './app.mjs'
+ import { createStore } from './store.mjs'
+@@ -7,6 +8,11 @@ const app = createApp({ store: createStore(), secrets: (process.env.WEBHOOK_SECR
+ createServer(async (request, response) => {
+   const parts = []
+   for await (const part of request) parts.push(part)
+-  const { status, body } = await app.handle({ method: request.method, path: request.url, headers: request.headers, body: Buffer.concat(parts).toString('utf8') })
++  const bytes = Buffer.concat(parts)
++  // Decoding would replace invalid bytes, and the signature would then be checked
++  // against a different body from the one that was sent.
++  const { status, body } = isUtf8(bytes)
++    ? await app.handle({ method: request.method, path: request.url, headers: request.headers, body: bytes.toString('utf8') })
++    : { status: 401, body: { error: 'signature' } }
+   response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
+ }).listen(Number(process.env.PORT ?? 3000))
+diff --git a/src/signature.mjs b/src/signature.mjs
+new file mode 100644
+index 0000000..b216943
+--- /dev/null
++++ b/src/signature.mjs
+@@ -0,0 +1,22 @@
++import { createHmac, timingSafeEqual } from 'node:crypto'
++
++// Returns the `t` of a correctly signed request, or null. Whether `t` is recent enough
++// is for the caller to check.
++export function signedTime(header, body, secrets) {
++  if (typeof header !== 'string') return null
++  const times = []
++  const signatures = []
++  for (const part of header.split(',')) {
++    const [name, value] = part.split(/=(.*)/s)
++    if (name === 't') times.push(value)
++    if (name === 'v1' && /^[0-9a-f]{64}$/i.test(value)) signatures.push(Buffer.from(value, 'hex'))
++  }
++  if (times.length !== 1 || !/^\d+$/.test(times[0])) return null
++
++  // Anyone can sign with an empty secret, so it never counts.
++  const valid = secrets.filter(Boolean).some((secret) => {
++    const expected = createHmac('sha256', secret).update(`${times[0]}.${body}`).digest()
++    return signatures.some((signature) => timingSafeEqual(signature, expected))
++  })
++  return valid ? Number(times[0]) : null
++}
+diff --git a/test/webhooks.test.mjs b/test/webhooks.test.mjs
+new file mode 100644
+index 0000000..9ca04cc
+--- /dev/null
++++ b/test/webhooks.test.mjs
+@@ -0,0 +1,132 @@
++import assert from 'node:assert/strict'
++import { createHmac } from 'node:crypto'
++import { mock, test } from 'node:test'
++import { createApp } from '../src/app.mjs'
++import { createStore } from '../src/store.mjs'
++
++const time = 1798700400
++const sign = (body, secret = 'test', t = time) => createHmac('sha256', secret).update(`${t}.${body}`).digest('hex')
++const header = (body, secret, t = time) => `t=${t},v1=${sign(body, secret, t)}`
++
++const event = (id, type, created, amount = 4990, payment = 'pay_7') => ({ id, type: `payment.${type}`, created, data: { payment, amount } })
++
++function setup({ secrets = ['test'], store = createStore() } = {}) {
++  const app = createApp({ store, secrets, now: () => time * 1000 + 999 })
++  const post = (body, signature = header(body)) =>
++    app.handle({ method: 'POST', path: '/webhooks/payments', headers: signature === null ? {} : { 'x-signature': signature }, body })
++  const send = (value) => post(JSON.stringify(value))
++  const payment = (id = 'pay_7') => app.handle({ method: 'GET', path: `/payments/${id}`, headers: {}, body: '' })
++  return { post, send, payment }
++}
++
++const ok = { status: 200, body: { status: 'ok' } }
++const duplicate = { status: 200, body: { status: 'duplicate' } }
++const badSignature = { status: 401, body: { error: 'signature' } }
++const body = JSON.stringify(event('evt_1', 'succeeded', 100))
++
++test('counts a signed event', async () => {
++  const { post, payment } = setup()
++  assert.deepEqual(await post(body), ok)
++  assert.deepEqual(await payment(), { status: 200, body: { id: 'pay_7', status: 'succeeded', amount: 4990, refunded: 0 } })
++})
++
++test('rejects bad signatures and changes nothing', async () => {
++  const { post, payment } = setup()
++  const good = sign(body)
++  const headers = [
++    null, '', 'nonsense', `t=${time}`, `v1=${good}`, `t=${time},v1=`, `t=${time},v1=${good.slice(2)}`,
++    `t=${time},v1=${good}00`, `t=abc,v1=${good}`, `t=${time},t=${time},v1=${good}`,
++    `t=${time + 1},v1=${good}`, header(body, 'other'), header(`${body} `),
++  ]
++  for (const value of headers) assert.deepEqual(await post(body, value), badSignature, String(value))
++  assert.equal((await payment()).status, 404)
++  // The real event with the same id still counts.
++  assert.deepEqual(await post(body), ok)
++})
++
++test('checks the signature before the time and the body', async () => {
++  const { post } = setup()
++  assert.deepEqual(await post('not json', header(body, 'other', 1)), badSignature)
++})
++
++test('accepts any signature that matches any secret', async () => {
++  const { post } = setup({ secrets: ['new', 'old'] })
++  assert.deepEqual(await post(body, `t=${time},v1=${sign(body, 'unknown')},v1=${sign(body, 'old')}`), ok)
++  assert.deepEqual(await post(body, header(body, 'new')), duplicate)
++})
++
++test('accepts nothing without a secret', async () => {
++  for (const secrets of [[], ['']]) assert.deepEqual(await setup({ secrets }).post(body, header(body, '')), badSignature)
++})
++
++test('allows a time difference of 300 seconds, and no more', async () => {
++  for (const [offset, status] of [[-301, 400], [-300, 200], [300, 200], [301, 400]]) {
++    const answer = await setup().post(body, header(body, 'test', time + offset))
++    assert.equal(answer.status, status, String(offset))
++    if (status === 400) assert.deepEqual(answer.body, { error: 'timestamp' })
++  }
++})
++
++test('rejects incomplete bodies', async () => {
++  const { post, payment } = setup()
++  const good = event('evt_1', 'succeeded', 100)
++  const bodies = ['', 'not json', 'null', '[]', '"text"']
++  for (const change of [{ id: undefined }, { type: undefined }, { created: undefined }, { data: undefined }, { data: { amount: 1 } }])
++    bodies.push(JSON.stringify({ ...good, ...change }))
++  for (const amount of [undefined, 0, -1, 1.5, '4990']) bodies.push(JSON.stringify({ ...good, data: { payment: 'pay_7', amount } }))
++  for (const value of bodies) assert.deepEqual(await post(value), { status: 400, body: { error: 'body' } }, value)
++  assert.equal((await payment()).status, 404)
++})
++
++test('ignores other types', async () => {
++  const { send, payment } = setup()
++  assert.deepEqual(await send({ id: 'evt_1', type: 'customer.created', created: 100 }), { status: 200, body: { status: 'ignored' } })
++  assert.equal((await payment()).status, 404)
++})
++
++test('counts an event once, even when it arrives twice at the same moment', async () => {
++  const { send, payment } = setup()
++  const refund = event('evt_1', 'refunded', 100, 10)
++  const answers = await Promise.all([send(refund), send(refund)])
++  assert.deepEqual(answers.map((answer) => answer.body.status).sort(), ['duplicate', 'ok'])
++  assert.deepEqual(await send(refund), duplicate)
++  assert.equal((await payment()).body.refunded, 10)
++})
++
++test('adds up refunds that arrive at the same moment', async () => {
++  const { send, payment } = setup()
++  await Promise.all([send(event('evt_1', 'refunded', 100, 10)), send(event('evt_2', 'refunded', 101, 20))])
++  assert.deepEqual((await payment()).body, { id: 'pay_7', status: 'refunded', amount: null, refunded: 30 })
++})
++
++test('gives the same result in any order, also for equal times', async () => {
++  const orders = (list) => (list.length < 2 ? [list] : list.flatMap((first, i) => orders(list.toSpliced(i, 1)).map((rest) => [first, ...rest])))
++  for (const times of [[100, 200, 300], [100, 100, 100]]) {
++    const events = [event('evt_1', 'created', times[0], 5000), event('evt_2', 'succeeded', times[1]), event('evt_3', 'refunded', times[2], 90)]
++    for (const order of orders(events)) {
++      const { send, payment } = setup()
++      for (const value of order) await send(value)
++      assert.deepEqual((await payment()).body, { id: 'pay_7', status: 'refunded', amount: 4990, refunded: 90 })
++    }
++  }
++})
++
++test('keeps payments apart', async () => {
++  const { send, payment } = setup()
++  await send(event('evt_1', 'created', 100, 1, 'pay_1'))
++  await send(event('evt_2', 'created', 100, 2, 'pay_10'))
++  assert.deepEqual((await payment('pay_1')).body, { id: 'pay_1', status: 'created', amount: 1, refunded: 0 })
++})
++
++test('answers 500 when the database fails, and counts the repeat', async (t) => {
++  t.mock.method(console, 'error', () => {})
++  const store = createStore()
++  const { post, payment } = setup({ store })
++  const insert = mock.method(store, 'insert', async () => {
++    throw new Error('down')
++  })
++  assert.deepEqual(await post(body), { status: 500, body: { error: 'internal' } })
++  insert.mock.restore()
++  assert.deepEqual(await post(body), ok)
++  assert.equal((await payment()).body.status, 'succeeded')
++})
