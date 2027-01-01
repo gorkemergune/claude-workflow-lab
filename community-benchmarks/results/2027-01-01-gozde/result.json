@@ -33,7 +33,7 @@
             "total": 1
           },
           "coverage": 1,
-          "codeQuality": 6,
+          "codeQuality": 7,
           "visualQuality": null,
           "skillQuality": {
             "points": 2,
@@ -129,7 +129,7 @@
             "total": 1
           },
           "coverage": 1,
-          "codeQuality": 7,
+          "codeQuality": 8,
           "visualQuality": null,
           "skillQuality": {
             "points": 2,
@@ -207,7 +207,7 @@
     }
   ],
   "feedback": {
-    "helped": "githubdaki açıklamalar anlamamı kolaylaştırdı. prompt ve istenenleri okuyup ona göre değerlendirdim.",
-    "gotInTheWay": "fits ve clear'ı değerlendirmek kolaydı ancak contained ve robustu tam nasıl değerlendireceğimi bilemedim. bana bir sorun yok gibi görünüyorlardı çünkü."
+    "helped": "debugging-stock için: answer.md'de iki çıktı sorunu örnek bir senaryo üzerinden açıklamış, anlaşılırlık olarak daha iyi olmuş bence. Diğerinde bu yoktu ancak yine de anlaşılırdı.",
+    "gotInTheWay": "debugging-stock için: yorum satırlarının daha açıklayıcı olmasını isterdim. "
   }
 }
