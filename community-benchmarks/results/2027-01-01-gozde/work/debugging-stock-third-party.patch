@@ -1,0 +1,61 @@
+diff --git a/src/lib/lock.mjs b/src/lib/lock.mjs
+index e5bb08b..8c91fab 100644
+--- a/src/lib/lock.mjs
++++ b/src/lib/lock.mjs
+@@ -5,12 +5,14 @@ export function createLock() {
+   return async function withLock(key, work) {
+     const previous = queue.get(key)
+     let done
+-    queue.set(key, new Promise((resolve) => (done = resolve)))
++    const current = new Promise((resolve) => (done = resolve))
++    queue.set(key, current)
+     await previous
+     try {
+       return await work()
+     } finally {
+-      queue.delete(key)
++      // A later caller may be queued behind us; only the last one clears the entry.
++      if (queue.get(key) === current) queue.delete(key)
+       done()
+     }
+   }
+diff --git a/test/shop.test.mjs b/test/shop.test.mjs
+index 19bc841..4b9b974 100644
+--- a/test/shop.test.mjs
++++ b/test/shop.test.mjs
+@@ -1,5 +1,6 @@
+ import assert from 'node:assert/strict'
+ import { test } from 'node:test'
++import { setTimeout as delay } from 'node:timers/promises'
+ import { createShop } from '../src/shop.mjs'
+ import { createStore } from '../src/store.mjs'
+ 
+@@ -34,3 +35,28 @@ test('50 orders at the same moment sell only what is there', async () => {
+   assert.equal(results.filter(({ status }) => status === 'fulfilled').length, 12)
+   assert.equal(await shop.stock.available('lamp'), 0)
+ })
++
++// Orders arriving while earlier ones are still being handled, as on a busy day.
++test('orders arriving one after another sell only what is there', async () => {
++  const shop = open({ 'stock:lamp': 12 })
++  const orders = []
++  for (let i = 0; i < 50; i++) {
++    // allSettled right away, so an early refusal is never left unhandled.
++    orders.push(Promise.allSettled([shop.orders.place(lamp(`customer-${i}`))]))
++    await delay(3)
++  }
++  const results = (await Promise.all(orders)).flat()
++  assert.equal(results.filter(({ status }) => status === 'fulfilled').length, 12)
++  assert.equal(await shop.stock.available('lamp'), 0)
++})
++
++test('keeps every point when one customer orders repeatedly', async () => {
++  const shop = open({ 'stock:lamp': 50 })
++  const orders = []
++  for (let i = 0; i < 20; i++) {
++    orders.push(shop.orders.place(lamp('ada')))
++    await delay(3)
++  }
++  await Promise.all(orders)
++  assert.equal(await shop.loyalty.points('ada'), 20 * 39)
++})

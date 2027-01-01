@@ -1,0 +1,60 @@
+diff --git a/src/lib/lock.mjs b/src/lib/lock.mjs
+index e5bb08b..270270d 100644
+--- a/src/lib/lock.mjs
++++ b/src/lib/lock.mjs
+@@ -5,12 +5,14 @@ export function createLock() {
+   return async function withLock(key, work) {
+     const previous = queue.get(key)
+     let done
+-    queue.set(key, new Promise((resolve) => (done = resolve)))
++    const current = new Promise((resolve) => (done = resolve))
++    queue.set(key, current)
+     await previous
+     try {
+       return await work()
+     } finally {
+-      queue.delete(key)
++      // Only the last in line may clear the entry, or newcomers would skip those still waiting.
++      if (queue.get(key) === current) queue.delete(key)
+       done()
+     }
+   }
+diff --git a/test/lock.test.mjs b/test/lock.test.mjs
+new file mode 100644
+index 0000000..9621b89
+--- /dev/null
++++ b/test/lock.test.mjs
+@@ -0,0 +1,33 @@
++import assert from 'node:assert/strict'
++import { test } from 'node:test'
++import { setImmediate as settle } from 'node:timers/promises'
++import { createLock } from '../src/lib/lock.mjs'
++
++test('a late arrival waits for those already in line', async () => {
++  const withLock = createLock()
++  const releases = []
++  let running = 0
++  const work = async () => {
++    running++
++    await new Promise((resolve) => releases.push(resolve))
++    running--
++  }
++
++  const first = withLock('lamp', work)
++  const second = withLock('lamp', work)
++  await settle()
++  releases[0]()
++  await first
++  await settle()
++
++  // The second is now working. A third arrives.
++  const third = withLock('lamp', work)
++  await settle()
++  assert.equal(running, 1)
++
++  releases[1]()
++  await second
++  await settle()
++  releases[2]()
++  await third
++})
